@@ -206,7 +206,7 @@ function start(mount) {
   // the glass in two pieces, joined by a straight H-came across the frame
   const glassGroup = new THREE.Group();
   const gp = inset(GLASS_N);
-  const dA = [0.62 * L, -W], dB = [0.5 * L, W]; // the divider runs on the diagonal
+  const dA = [0.8 * L, -W], dB = [0.7 * L, W]; // the divider runs on the diagonal
   const dx = dB[0] - dA[0], dy = dB[1] - dA[1], dl = Math.hypot(dx, dy), pn = [-dy / dl, dx / dl];
   const side = (q) => (q[0] - dA[0]) * pn[0] + (q[1] - dA[1]) * pn[1];
   const DIV_GAP = 0.04 + 0.04;
@@ -255,10 +255,10 @@ function start(mount) {
   scene.add(glassGroup);
 
   // ---------- views ----------
-  const cutPt = M(L * 0.5, W, 0); // the cut, in the middle of the long side
+  const cutFace = M(L * CUT[0], W - 0.7, 0); // the cut face, in the middle of the long side
   const VIEWS = {
     home: { pos: new THREE.Vector3(-36, -92, 150), target: new THREE.Vector3(0, 0, 4) },
-    close: { pos: cutPt.clone().add(new THREE.Vector3(3.4, 2.6, 2.2)), target: cutPt.clone().add(new THREE.Vector3(0, -0.5, 0)) },
+    close: { pos: cutFace.clone().add(new THREE.Vector3(6.2, 2.4, 3.8)), target: cutFace.clone() },
   };
   camera.position.copy(VIEWS.home.pos);
   controls.target.copy(VIEWS.home.target);
