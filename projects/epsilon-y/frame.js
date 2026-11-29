@@ -15,7 +15,7 @@ if (mount) start(mount);
 function start(mount) {
   const EN = {
     fTakeApart: "Take apart", fReset: "Reset view", fClose: "Close-up",
-    fHint2: "Drag to rotate · scroll to zoom · E take apart · C close-up",
+    fHint2: "Drag to rotate · pinch or Ctrl + scroll to zoom · C close-up",
     fAssembled: "assembled", fApart: "taken apart {n}%",
     pFrame: "Frame", nFrame: "10 mm square profile set on edge, bent and welded",
     pCame: "Brass H-came", nCame: "sits with its channel on the inner corner of the profile",
@@ -34,7 +34,7 @@ function start(mount) {
     <style>
       .fs3d{--ink:#1c1c1e;--muted:#8a8a8f;--line:#e2e2e2;--card:#fafafa;max-width:760px;margin:0 auto;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
       .fs3d-card{position:relative;background:var(--card);box-shadow:0 0 0 1px var(--line);padding:44px 0 58px;overflow:hidden}
-      .fs3d-view{position:relative;width:100%;aspect-ratio:4/3;max-height:78vh;cursor:grab;touch-action:none}
+      .fs3d-view{position:relative;width:100%;aspect-ratio:4/3;max-height:78vh;cursor:grab;touch-action:pan-y}
       .fs3d-view:active{cursor:grabbing}
       .fs3d-view canvas{display:block;width:100%!important;height:100%!important;outline:none}
       .fs3d-c{position:absolute;font-size:10.5px;letter-spacing:.06em;color:var(--muted);white-space:nowrap;pointer-events:none}
@@ -56,7 +56,6 @@ function start(mount) {
       <div class="fs3d-c" data-c="readout"></div>
     </div>
     <div class="fs3d-bar">
-      <button type="button" data-act="apart" aria-pressed="false"></button>
       <button type="button" data-act="close" aria-pressed="false"></button>
       <button type="button" data-act="reset"></button>
     </div>
@@ -65,7 +64,6 @@ function start(mount) {
   const readout = mount.querySelector("[data-c=readout]");
   const hintEl = mount.querySelector("[data-c=hint]");
   const titleEl = mount.querySelector("[data-c=title]");
-  const bApart = mount.querySelector("[data-act=apart]");
   const bClose = mount.querySelector("[data-act=close]");
   const bReset = mount.querySelector("[data-act=reset]");
 
@@ -88,9 +86,14 @@ function start(mount) {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
-  controls.minDistance = 1.2;
+  controls.minDistance = 0.8;
   controls.maxDistance = 420;
   controls.zoomSpeed = 1.1;
+
+  // the page scrolls over the figure: plain wheel and one-finger vertical swipes go to the page;
+  // pinch (trackpad or touch) or Ctrl / Cmd + wheel zooms
+  view.addEventListener("wheel", (e) => { if (!e.ctrlKey && !e.metaKey) e.stopPropagation(); }, { capture: true });
+  renderer.domElement.style.touchAction = "pan-y";
   controls.rotateSpeed = 0.7;
   scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d4cc, 1.0));
   const key = new THREE.DirectionalLight(0xffffff, 1.5);
@@ -102,9 +105,8 @@ function start(mount) {
   // ---------- materials ----------
   const steel = new THREE.MeshStandardMaterial({ color: 0x232327, metalness: 0.6, roughness: 0.38, side: THREE.DoubleSide });
   const brass = new THREE.MeshStandardMaterial({ color: 0xd8b25a, metalness: 0.9, roughness: 0.26, emissive: 0x2a1c06, emissiveIntensity: 0.5, side: THREE.DoubleSide });
-  const glassA = new THREE.MeshPhysicalMaterial({ color: 0x2f6fd0, roughness: 0.06, transparent: true, opacity: 0.7, side: THREE.DoubleSide, iridescence: 0.9, iridescenceIOR: 1.3, iridescenceThicknessRange: [220, 760], clearcoat: 0.5, depthWrite: false });
-  const glassB = glassA.clone();
-  glassB.color = new THREE.Color(0x6e2a9a);
+  const glassA = new THREE.MeshPhysicalMaterial({ color: 0x2f6fd0, roughness: 0.25, transparent: true, opacity: 0.8, side: THREE.DoubleSide, specularIntensity: 0.15, envMapIntensity: 0.25, depthWrite: false }); // blue throughout, without glare that washes it out at an angle
+  const glassB = glassA; // both pieces of glass the same blue
 
   // ---------- the frame outline, flat, in cm (s along, t across) ----------
   const L = 110, W = 8, R = 160; // length, half width, bending radius along the length
@@ -164,6 +166,15 @@ function start(mount) {
   // cut open in the middle of the long straight side (the edge from vertex 3 to vertex 0)
   const CUT_EDGE = 3, CUT = [0.47, 0.53];
 
+  // the cut is square to the edge: two planes across the long side, the same for the profile, the came and the glass
+  const CE0 = poly[CUT_EDGE], CE1 = poly[(CUT_EDGE + 1) % poly.length];
+  const CE_L = Math.hypot(CE1[0] - CE0[0], CE1[1] - CE0[1]);
+  const CE_D = [(CE1[0] - CE0[0]) / CE_L, (CE1[1] - CE0[1]) / CE_L]; // along the cut edge
+  const CUT_P = CUT.map((f) => [lerp(CE0[0], CE1[0], f), lerp(CE0[1], CE1[1], f)]); // the two cut planes, on the outline
+  const along = (q) => (q[0] - CE0[0]) * CE_D[0] + (q[1] - CE0[1]) * CE_D[1];
+  // where a line parallel to the cut edge (a -> b) meets a cut plane, as a fraction of a -> b
+  const cutF = (a, b, c) => (along(c) - along(a)) / (along(b) - along(a));
+
   // sweep a convex section around the outline: corners mitred by offsetting the outline per section point
   function sweep(sec, mat) {
     const pos = [];
@@ -171,19 +182,24 @@ function start(mount) {
     for (let i = 0; i < poly.length; i++) {
       const j = (i + 1) % poly.length;
       const len = Math.hypot(poly[j][0] - poly[i][0], poly[j][1] - poly[i][1]);
-      const ranges = i === CUT_EDGE ? [[0, CUT[0]], [CUT[1], 1]] : [[0, 1]];
-      for (const [f0, f1] of ranges) {
-        const m = Math.max(2, Math.ceil((len * (f1 - f0)) / 1.5));
-        const at = (k, f) => { const a = lines[k][i], b = lines[k][j]; return M(lerp(a[0], b[0], f), lerp(a[1], b[1], f), sec[k][1]); };
+      // per section point k: from where to where along its own offset line; on the cut edge both pieces end on the cut planes
+      const fc = (k, c) => cutF(lines[k][i], lines[k][j], c);
+      const ranges = i === CUT_EDGE
+        ? [[() => 0, (k) => fc(k, CUT_P[0]), false, true], [(k) => fc(k, CUT_P[1]), () => 1, true, false]]
+        : [[() => 0, () => 1, false, false]];
+      for (const [lo, hi, capLo, capHi] of ranges) {
+        const share = i === CUT_EDGE ? (capHi ? CUT[0] : 1 - CUT[1]) : 1;
+        const m = Math.max(2, Math.ceil((len * share) / 1.5));
+        const at = (k, g) => { const a = lines[k][i], b = lines[k][j], f = lerp(lo(k), hi(k), g); return M(lerp(a[0], b[0], f), lerp(a[1], b[1], f), sec[k][1]); };
         for (let q = 0; q < m; q++) {
-          const fa = lerp(f0, f1, q / m), fb = lerp(f0, f1, (q + 1) / m);
+          const ga = q / m, gb = (q + 1) / m;
           for (let k = 0; k < sec.length; k++) {
             const k2 = (k + 1) % sec.length;
-            push(pos, at(k, fa), at(k, fb), at(k2, fa), at(k2, fa), at(k, fb), at(k2, fb));
+            push(pos, at(k, ga), at(k, gb), at(k2, ga), at(k2, ga), at(k, gb), at(k2, gb));
           }
         }
-        for (const f of [f0, f1]) if (i === CUT_EDGE && (f === CUT[0] || f === CUT[1])) {
-          for (let k = 1; k < sec.length - 1; k++) push(pos, at(0, f), at(k, f), at(k + 1, f));
+        for (const [g, cap] of [[0, capLo], [1, capHi]]) if (cap) {
+          for (let k = 1; k < sec.length - 1; k++) push(pos, at(0, g), at(k, g), at(k + 1, g));
         }
       }
     }
@@ -212,10 +228,13 @@ function start(mount) {
   const DIV_GAP = 0.04 + 0.04;
   const pieces = [clipHalf(gp, (q) => side(q) - DIV_GAP), clipHalf(gp, (q) => -side(q) - DIV_GAP)];
   pieces.forEach((pc, idx) => {
-    const pos = [], c = pc.reduce((a, q) => [a[0] + q[0] / pc.length, a[1] + q[1] / pc.length], [0, 0]), SUB = 10;
-    for (const h of [GT, -GT]) for (let e = 0; e < pc.length; e++) {
-      const a = pc[e], d = pc[(e + 1) % pc.length];
-      const at = (ia, ib) => { const wc = 1 - (ia + ib) / SUB, wa = ia / SUB, wd = ib / SUB; return M(c[0] * wc + a[0] * wa + d[0] * wd, c[1] * wc + a[1] * wa + d[1] * wd, h); };
+    const pos = [];
+    // the faces: the outline (with its notch) triangulated, each triangle subdivided so it follows the bend
+    const tris = THREE.ShapeUtils.triangulateShape(pc.map(([x, y]) => new THREE.Vector2(x, y)), []);
+    for (const h of [GT, -GT]) for (const [ia0, ib0, ic0] of tris) {
+      const A = pc[ia0], B = pc[ib0], C = pc[ic0];
+      const SUB = Math.max(1, Math.ceil(Math.max(Math.hypot(B[0] - A[0], B[1] - A[1]), Math.hypot(C[0] - B[0], C[1] - B[1]), Math.hypot(A[0] - C[0], A[1] - C[1])) / 4));
+      const at = (ia, ib) => { const wb = ia / SUB, wc = ib / SUB, wa = 1 - wb - wc; return M(A[0] * wa + B[0] * wb + C[0] * wc, A[1] * wa + B[1] * wb + C[1] * wc, h); };
       for (let ia = 0; ia < SUB; ia++) for (let ib = 0; ib < SUB - ia; ib++) {
         push(pos, at(ia, ib), at(ia + 1, ib), at(ia, ib + 1));
         if (ib < SUB - ia - 1) push(pos, at(ia + 1, ib), at(ia + 1, ib + 1), at(ia, ib + 1));
@@ -255,13 +274,13 @@ function start(mount) {
   scene.add(glassGroup);
 
   // ---------- views ----------
-  const cutFace = M(L * CUT[0], W - 0.7, 0); // the cut face, in the middle of the long side
+  const cutFace = M(CUT_P[1][0], CUT_P[1][1] - 0.7, 0); // the cut face, in the middle of the long side
   const VIEWS = {
     home: { pos: new THREE.Vector3(-36, -92, 150), target: new THREE.Vector3(0, 0, 4) },
     close: { pos: cutFace.clone().add(new THREE.Vector3(6.2, 2.4, 3.8)), target: cutFace.clone() },
   };
-  camera.position.copy(VIEWS.home.pos);
-  controls.target.copy(VIEWS.home.target);
+  camera.position.copy(VIEWS.close.pos);
+  controls.target.copy(VIEWS.close.target);
   controls.update();
   const fit = () => {
     const w = view.clientWidth || 700, h = view.clientHeight || 525;
@@ -275,14 +294,13 @@ function start(mount) {
 
   // ---------- interaction ----------
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let apart = 0, apartTo = 0, closeOn = false, fly = null, hot = null, idle = 0;
+  let closeOn = true, fly = null, hot = null, idle = 0;
   const say = () => {
-    const text = hot ? t(hot.userData.k) + " — " + t("n" + hot.userData.k.slice(1)) : (apart > 0.02 ? t("fApart", Math.round(apart * 100)) : t("fAssembled"));
+    const text = hot ? t(hot.userData.k) + " — " + t("n" + hot.userData.k.slice(1)) : "";
     if (readout.textContent !== text) readout.textContent = text;
     hintEl.style.visibility = hot ? "hidden" : "";
   };
   const relabel = () => {
-    bApart.textContent = t("fTakeApart");
     bClose.textContent = t("fClose");
     bReset.textContent = t("fReset");
     hintEl.textContent = t("fHint2");
@@ -292,21 +310,29 @@ function start(mount) {
   relabel();
   new MutationObserver(relabel).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
   const take = () => { controls.autoRotate = false; clearTimeout(idle); idle = setTimeout(() => { controls.autoRotate = !still && !closeOn; }, 12000); };
-  const goTo = (v) => { fly = { from: { pos: camera.position.clone(), target: controls.target.clone() }, to: v, t: still ? 1 : 0 }; };
-  const toggleApart = () => { apartTo = apartTo > 0.5 ? 0 : 1; take(); };
-  const toggleClose = () => { closeOn = !closeOn; goTo(closeOn ? VIEWS.close : VIEWS.home); take(); };
-  const reset = () => { closeOn = false; goTo(VIEWS.home); take(); };
-  bApart.addEventListener("click", toggleApart);
+  const goTo = (v, dur = 1.1, smooth = false) => { fly = { from: { pos: camera.position.clone(), target: controls.target.clone() }, to: v, t: still ? 1 : 0, dur, smooth }; };
+  // the intro, like a short film: it starts on the came at the cut, holds, then pulls back to the whole frame
+  let introTimer = 0;
+  const intro = () => {
+    clearTimeout(introTimer);
+    closeOn = true;
+    fly = null;
+    camera.position.copy(VIEWS.close.pos);
+    controls.target.copy(VIEWS.close.target);
+    if (still) return;
+    introTimer = setTimeout(() => { closeOn = false; goTo(VIEWS.home, 5, true); }, 1600);
+  };
+  const toggleClose = () => { clearTimeout(introTimer); closeOn = !closeOn; goTo(closeOn ? VIEWS.close : VIEWS.home); take(); };
+  const reset = () => { controls.autoRotate = false; intro(); };
   bClose.addEventListener("click", toggleClose);
   bReset.addEventListener("click", reset);
   view.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
-    if (k === "e" || k === "у") { toggleApart(); e.preventDefault(); }
     if (k === "c" || k === "с") { toggleClose(); e.preventDefault(); }
     if (k === "r" || k === "к") { reset(); e.preventDefault(); }
   });
-  controls.addEventListener("start", () => { fly = null; take(); });
-  controls.autoRotate = !still;
+  controls.addEventListener("start", () => { clearTimeout(introTimer); fly = null; take(); });
+  controls.autoRotate = false;
   controls.autoRotateSpeed = 0.5;
 
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
@@ -326,28 +352,25 @@ function start(mount) {
 
   let lastT = 0, visible = true;
   new IntersectionObserver((es) => { visible = es[es.length - 1].isIntersecting; }, { rootMargin: "100px 0px" }).observe(view);
+  // play the intro the first time most of the figure is on screen
+  const introWatch = new IntersectionObserver((es) => { if (es[es.length - 1].isIntersecting) { introWatch.disconnect(); intro(); } }, { threshold: 0.6 });
+  introWatch.observe(view);
   const ease = (x) => x * x * (3 - 2 * x);
   function loop(now) {
     requestAnimationFrame(loop);
     if (!visible) { lastT = 0; return; }
     const dt = lastT ? Math.min((now - lastT) / 1000, 1 / 30) : 1 / 60;
     lastT = now;
-    apart = still ? apartTo : apart + (apartTo - apart) * (1 - Math.exp(-dt / 0.28));
-    // glass lifts out of the came, then the came lifts off the corner of the profile
-    const close = closeOn ? 0.12 : 1;
-    glassGroup.position.copy(N).multiplyScalar(ease(Math.min(1, apart * 1.25)) * 7 * close);
-    cameGroup.position.copy(N).multiplyScalar(ease(Math.max(0, apart * 1.25 - 0.25)) * 3.2 * close);
     if (fly) {
-      fly.t = Math.min(1, fly.t + dt / 1.1);
-      const e = 1 - Math.pow(1 - fly.t, 3);
+      fly.t = Math.min(1, fly.t + dt / fly.dur);
+      const e = fly.smooth ? (fly.t < 0.5 ? 4 * fly.t ** 3 : 1 - (-2 * fly.t + 2) ** 3 / 2) : 1 - Math.pow(1 - fly.t, 3);
       camera.position.lerpVectors(fly.from.pos, fly.to.pos, e);
       controls.target.lerpVectors(fly.from.target, fly.to.target, e);
-      if (fly.t >= 1) fly = null;
+      if (fly.t >= 1) { if (fly.smooth) take(); fly = null; }
     }
     controls.update();
     hover();
     if (!hot) say();
-    bApart.setAttribute("aria-pressed", apartTo > 0.5 ? "true" : "false");
     bClose.setAttribute("aria-pressed", closeOn ? "true" : "false");
     renderer.render(scene, camera);
   }
