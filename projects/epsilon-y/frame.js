@@ -15,7 +15,7 @@ if (mount) start(mount);
 function start(mount) {
   const EN = {
     fTakeApart: "Take apart", fReset: "Reset view", fClose: "Close-up",
-    fHint2: "Drag to rotate · scroll to zoom · E take apart · C close-up",
+    fHint2: "Drag to rotate · scroll to zoom · C close-up",
     fAssembled: "assembled", fApart: "taken apart {n}%",
     pFrame: "Frame", nFrame: "10 mm square profile set on edge, bent and welded",
     pCame: "Brass H-came", nCame: "sits with its channel on the inner corner of the profile",
@@ -56,7 +56,6 @@ function start(mount) {
       <div class="fs3d-c" data-c="readout"></div>
     </div>
     <div class="fs3d-bar">
-      <button type="button" data-act="apart" aria-pressed="false"></button>
       <button type="button" data-act="close" aria-pressed="false"></button>
       <button type="button" data-act="reset"></button>
     </div>
@@ -65,7 +64,6 @@ function start(mount) {
   const readout = mount.querySelector("[data-c=readout]");
   const hintEl = mount.querySelector("[data-c=hint]");
   const titleEl = mount.querySelector("[data-c=title]");
-  const bApart = mount.querySelector("[data-act=apart]");
   const bClose = mount.querySelector("[data-act=close]");
   const bReset = mount.querySelector("[data-act=reset]");
 
@@ -88,7 +86,7 @@ function start(mount) {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
-  controls.minDistance = 1.2;
+  controls.minDistance = 0.8;
   controls.maxDistance = 420;
   controls.zoomSpeed = 1.1;
   controls.rotateSpeed = 0.7;
@@ -219,20 +217,7 @@ function start(mount) {
 
   // the glass in two pieces, joined by a straight H-came across the frame
   const glassGroup = new THREE.Group();
-  // the glass is cut open with the frame: a notch at the cut, so at the cut face its edge is seen inside the came channel
-  const NOTCH = 2.6; // how far into the glass the notch goes, from the outline, cm
-  const gp = (() => {
-    const g = inset(GLASS_N), a = g[CUT_EDGE], b = g[(CUT_EDGE + 1) % g.length];
-    const c = g.reduce((s, q) => [s[0] + q[0] / g.length, s[1] + q[1] / g.length], [0, 0]);
-    let inN = [-CE_D[1], CE_D[0]]; // the inward normal of the cut edge
-    if ((c[0] - a[0]) * inN[0] + (c[1] - a[1]) * inN[1] < 0) inN = [-inN[0], -inN[1]];
-    const on = (cp) => { const f = cutF(a, b, cp); return [lerp(a[0], b[0], f), lerp(a[1], b[1], f)]; };
-    const p0 = on(CUT_P[0]), p1 = on(CUT_P[1]), dn = NOTCH - GLASS_N;
-    const deep = (p) => [p[0] + inN[0] * dn, p[1] + inN[1] * dn];
-    const out = [];
-    g.forEach((q, i) => { out.push(q); if (i === CUT_EDGE) out.push(p0, deep(p0), deep(p1), p1); });
-    return out;
-  })();
+  const gp = inset(GLASS_N);
   const dA = [0.8 * L, -W], dB = [0.7 * L, W]; // the divider runs on the diagonal
   const dx = dB[0] - dA[0], dy = dB[1] - dA[1], dl = Math.hypot(dx, dy), pn = [-dy / dl, dx / dl];
   const side = (q) => (q[0] - dA[0]) * pn[0] + (q[1] - dA[1]) * pn[1];
@@ -285,13 +270,13 @@ function start(mount) {
   scene.add(glassGroup);
 
   // ---------- views ----------
-  const cutFace = M(L * CUT[0], W - 0.7, 0); // the cut face, in the middle of the long side
+  const cutFace = M(CUT_P[1][0], CUT_P[1][1] - 0.7, 0); // the cut face, in the middle of the long side
   const VIEWS = {
     home: { pos: new THREE.Vector3(-36, -92, 150), target: new THREE.Vector3(0, 0, 4) },
     close: { pos: cutFace.clone().add(new THREE.Vector3(6.2, 2.4, 3.8)), target: cutFace.clone() },
   };
-  camera.position.copy(VIEWS.home.pos);
-  controls.target.copy(VIEWS.home.target);
+  camera.position.copy(VIEWS.close.pos);
+  controls.target.copy(VIEWS.close.target);
   controls.update();
   const fit = () => {
     const w = view.clientWidth || 700, h = view.clientHeight || 525;
@@ -305,14 +290,13 @@ function start(mount) {
 
   // ---------- interaction ----------
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let apart = 0, apartTo = 0, closeOn = false, fly = null, hot = null, idle = 0;
+  let closeOn = true, fly = null, hot = null, idle = 0;
   const say = () => {
-    const text = hot ? t(hot.userData.k) + " — " + t("n" + hot.userData.k.slice(1)) : (apart > 0.02 ? t("fApart", Math.round(apart * 100)) : t("fAssembled"));
+    const text = hot ? t(hot.userData.k) + " — " + t("n" + hot.userData.k.slice(1)) : "";
     if (readout.textContent !== text) readout.textContent = text;
     hintEl.style.visibility = hot ? "hidden" : "";
   };
   const relabel = () => {
-    bApart.textContent = t("fTakeApart");
     bClose.textContent = t("fClose");
     bReset.textContent = t("fReset");
     hintEl.textContent = t("fHint2");
@@ -323,20 +307,17 @@ function start(mount) {
   new MutationObserver(relabel).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
   const take = () => { controls.autoRotate = false; clearTimeout(idle); idle = setTimeout(() => { controls.autoRotate = !still && !closeOn; }, 12000); };
   const goTo = (v) => { fly = { from: { pos: camera.position.clone(), target: controls.target.clone() }, to: v, t: still ? 1 : 0 }; };
-  const toggleApart = () => { apartTo = apartTo > 0.5 ? 0 : 1; take(); };
   const toggleClose = () => { closeOn = !closeOn; goTo(closeOn ? VIEWS.close : VIEWS.home); take(); };
-  const reset = () => { closeOn = false; goTo(VIEWS.home); take(); };
-  bApart.addEventListener("click", toggleApart);
+  const reset = () => { closeOn = true; goTo(VIEWS.close); take(); };
   bClose.addEventListener("click", toggleClose);
   bReset.addEventListener("click", reset);
   view.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
-    if (k === "e" || k === "у") { toggleApart(); e.preventDefault(); }
     if (k === "c" || k === "с") { toggleClose(); e.preventDefault(); }
     if (k === "r" || k === "к") { reset(); e.preventDefault(); }
   });
   controls.addEventListener("start", () => { fly = null; take(); });
-  controls.autoRotate = !still;
+  controls.autoRotate = false;
   controls.autoRotateSpeed = 0.5;
 
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
@@ -362,11 +343,6 @@ function start(mount) {
     if (!visible) { lastT = 0; return; }
     const dt = lastT ? Math.min((now - lastT) / 1000, 1 / 30) : 1 / 60;
     lastT = now;
-    apart = still ? apartTo : apart + (apartTo - apart) * (1 - Math.exp(-dt / 0.28));
-    // glass lifts out of the came, then the came lifts off the corner of the profile
-    const close = closeOn ? 0.12 : 1;
-    glassGroup.position.copy(N).multiplyScalar(ease(Math.min(1, apart * 1.25)) * 7 * close);
-    cameGroup.position.copy(N).multiplyScalar(ease(Math.max(0, apart * 1.25 - 0.25)) * 3.2 * close);
     if (fly) {
       fly.t = Math.min(1, fly.t + dt / 1.1);
       const e = 1 - Math.pow(1 - fly.t, 3);
@@ -377,7 +353,6 @@ function start(mount) {
     controls.update();
     hover();
     if (!hot) say();
-    bApart.setAttribute("aria-pressed", apartTo > 0.5 ? "true" : "false");
     bClose.setAttribute("aria-pressed", closeOn ? "true" : "false");
     renderer.render(scene, camera);
   }
