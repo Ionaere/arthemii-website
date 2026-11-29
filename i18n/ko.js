@@ -5,6 +5,8 @@ window.I18N_DATA["ko"] = {
   "How it's made: a detailed breakdown →": "제작 과정 상세 해설 →",
   "How it's made: explore it in 3D": "제작 과정: 3D로 살펴보기",
   "How it's made: a detailed breakdown": "제작 과정 상세 해설",
+  "How it's made": "제작 과정",
+  "Epsilon Y: a detailed breakdown": "Epsilon Y 상세 해설",
   "Epsilon Y, 2020: an ellipsoid light sculpture from the Frame Sculpting series, about 180 × 50 × 50 cm, in steel, brass and glass covered with dichroic film, lit from within. Here it is taken apart, layer by layer.": "Epsilon Y, 2020: Frame Sculpting 시리즈의 타원체 빛 조각으로, 크기는 약 180 × 50 × 50 cm입니다. 강철과 황동, 다이크로익 필름을 입힌 유리로 만들었으며 안에서 빛을 발합니다. 여기서는 이 작품을 한 겹씩 분해해 봅니다.",
   "Press “Take apart” to lift the glass out of its frames and “Light” to switch the lamps on. Move the pointer across the sculpture to see the dichroic glass change colour; hover over any part to see what it is.": "‘분해’를 누르면 유리가 프레임에서 들려 나오고, ‘조명’을 누르면 램프가 켜집니다. 조각 위로 포인터를 움직이면 다이크로익 유리의 색이 바뀌고, 각 부품에 마우스를 올리면 이름이 표시됩니다.",
   "How it is built": "구조와 제작",

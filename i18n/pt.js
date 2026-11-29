@@ -5,6 +5,8 @@ window.I18N_DATA["pt"] = {
   "How it's made: a detailed breakdown →": "Como é feita: a construção em pormenor →",
   "How it's made: explore it in 3D": "Como é feita: explore-a em 3D",
   "How it's made: a detailed breakdown": "Como é feita: a construção em pormenor",
+  "How it's made": "Como é feita",
+  "Epsilon Y: a detailed breakdown": "Epsilon Y: a construção em pormenor",
   "Epsilon Y, 2020: an ellipsoid light sculpture from the Frame Sculpting series, about 180 × 50 × 50 cm, in steel, brass and glass covered with dichroic film, lit from within. Here it is taken apart, layer by layer.": "Epsilon Y, 2020: uma escultura de luz elipsoidal da série Frame Sculpting, com cerca de 180 × 50 × 50 cm, em aço, latão e vidro revestido com película dicroica, iluminada por dentro. Aqui é desmontada, camada a camada.",
   "Press “Take apart” to lift the glass out of its frames and “Light” to switch the lamps on. Move the pointer across the sculpture to see the dichroic glass change colour; hover over any part to see what it is.": "Prima «Desmontar» para retirar o vidro das molduras e «Luz» para acender as lâmpadas. Mova o cursor sobre a escultura para ver o vidro dicroico mudar de cor; passe-o sobre qualquer peça para ver o que é.",
   "How it is built": "Como é construída",

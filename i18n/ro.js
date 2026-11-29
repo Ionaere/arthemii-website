@@ -5,6 +5,8 @@ window.I18N_DATA["ro"] = {
   "How it's made: a detailed breakdown →": "Cum a fost realizată: o prezentare detaliată →",
   "How it's made: explore it in 3D": "Cum este făcută: explorează în 3D",
   "How it's made: a detailed breakdown": "Cum a fost realizată: o prezentare detaliată",
+  "How it's made": "Cum a fost realizată",
+  "Epsilon Y: a detailed breakdown": "Epsilon Y: o prezentare detaliată",
   "Epsilon Y, 2020: an ellipsoid light sculpture from the Frame Sculpting series, about 180 × 50 × 50 cm, in steel, brass and glass covered with dichroic film, lit from within. Here it is taken apart, layer by layer.": "Epsilon Y, 2020: o sculptură luminoasă elipsoidală din seria Frame Sculpting, de aproximativ 180 × 50 × 50 cm, din oțel, alamă și sticlă acoperită cu folie dicroică, luminată din interior. Aici este desfăcută strat cu strat.",
   "Press “Take apart” to lift the glass out of its frames and “Light” to switch the lamps on. Move the pointer across the sculpture to see the dichroic glass change colour; hover over any part to see what it is.": "Apăsați „Desfă” ca să ridicați sticla din rame și „Lumină” ca să aprindeți lămpile. Mișcați cursorul peste sculptură ca să vedeți cum sticla dicroică își schimbă culoarea; treceți peste orice piesă pentru a vedea ce este.",
   "How it is built": "Cum este construită",
