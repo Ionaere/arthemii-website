@@ -159,15 +159,16 @@ function start(mount) {
     PAR: [[0, -1], [0.11, 1], [1, 1], [0.89, -1]],
   };
   const BANDS = [
-    // the upper arc is two frames with a slanted slit over the middle of the tube: the suspension rod passes through it
-    { id: "topArcL", key: "panelTop", xa: -84, xb: 2.508, t0: 92, t1: 88.873, W: 5.5, s: 1.0, tilt: 0.05, shape: "PAR", out: 16, slant: 0.9, glass: ["cobalt", "sky", "clear"] },
-    { id: "topArcR", key: "panelTop", xa: -2.508, xb: 84, t0: 89.054, t1: 85.928, W: 5.5, s: 1.0, tilt: 0.05, shape: "PAR", out: 16, slant: 0.9, glass: ["cobalt", "aubergine", "cobalt"] },
+    { id: "topArc", key: "panelTop", xa: -84, xb: 82, t0: 92, t1: 86, W: 5.5, s: 1.0, tilt: 0.05, shape: "PAR", out: 16, slant: 0.9, glass: ["cobalt", "sky", "clear", "cobalt", "aubergine", "cobalt"] },
     { id: "bottomArc", key: "panelBottom", xa: -80, xb: 80, t0: -88, t1: -94, W: 5, s: 1.0, tilt: -0.05, shape: "PAR", flipV: true, out: 16, slant: -0.9, glass: ["cobalt", "ruby", "plum", "ruby", "cobalt"] },
     { id: "backUpper", key: "panelBackUp", xa: -66, xb: 80, t0: 132, t1: 150, W: 7, s: 0.95, tilt: 0.08, shape: "REF", out: 30, slant: 1.1, glass: ["aubergine", "emerald", "cobalt", "sky"] },
     { id: "backLower", key: "panelBackLow", xa: -60, xb: 76, t0: -142, t1: -124, W: 6.5, s: 0.96, tilt: -0.08, shape: "REF", flipV: true, flipU: true, out: 30, slant: -1.1, glass: ["plum", "cobalt", "teal", "plum"] },
     { id: "upperFront", key: "panelUpper", xa: -84, xb: 72, t0: 18, t1: 50, W: 8.5, s: 0.98, tilt: 0.1, shape: "REF", flipU: true, out: 42, slant: 1.0, glass: ["emerald", "ruby", "aubergine", "cobalt", "sky"] },
     { id: "lowerFront", key: "panelLower", xa: -54, xb: 84, t0: -38, t1: -8, W: 7.5, s: 1.0, tilt: -0.1, shape: "REF", out: 52, slant: 1.0, glass: ["amber", "garnet", "olive", "emerald"] },
   ];
+  // the frames are turned about the tube so that the gap between the upper arc and the upper back band comes
+  // straight above the middle of the tube: the suspension rod goes up through that gap, not through the glass
+  const ROT = -22.5 * D2R;
   const PROFILE = 0.62; // half size of the 10 mm frame profile; drawn turned 45°, a corner pointing into the frame
   const CAME_A = 0.5, CAME_B = 1.6; // the visible brass came: from just inside the frame line to over the glass edge, cm
   const GLASS_IN = 1.25; // the glass edge sits in the came channel, this far inside the frame line, cm
@@ -223,7 +224,7 @@ function start(mount) {
     // wrap a flat point (s, t) onto the ellipsoid; lift (cm) moves it out along the surface normal-ish
     const M = (s, t, lift = 0) => {
       const x = b.xa + s;
-      const th = lerp(b.t0, b.t1, s / Lcm) * D2R;
+      const th = lerp(b.t0, b.t1, s / Lcm) * D2R + ROT;
       const R = Math.max(10, 0.5 * (B + C) * r(x) * b.s);
       const sr = b.s * (1 + (b.tilt * t) / b.W);
       const p = P(x, th + t / R, sr);
@@ -231,7 +232,7 @@ function start(mount) {
       return p;
     };
     const dens = (a, c, step = 2) => { const n = Math.max(2, Math.ceil(Math.hypot(c[0] - a[0], c[1] - a[1]) / step)); return Array.from({ length: n + 1 }, (_, i) => [lerp(a[0], c[0], i / n), lerp(a[1], c[1], i / n)]); };
-    const mid = lerp(b.t0, b.t1, 0.5) * D2R;
+    const mid = lerp(b.t0, b.t1, 0.5) * D2R + ROT;
     const dir = new THREE.Vector3(0, Math.sin(mid), Math.cos(mid));
 
     // the welded frame: straight lengths, corners cut at an angle and welded; stays on the tube
@@ -321,7 +322,7 @@ function start(mount) {
       const ch = lineThrough(poly, (q) => q[0] - s);
       if (!ch) continue;
       const edge = ch[0][1] > ch[1][1] ? ch[0] : ch[1];
-      const a = lerp(b.t0, b.t1, f) * D2R;
+      const a = lerp(b.t0, b.t1, f) * D2R + ROT;
       const from = new THREE.Vector3(x, Math.sin(a) * 1.0, Math.cos(a) * 1.0);
       const tie = beam(from, M(edge[0], edge[1]), 0.5, steel);
       tie.userData = { k: "pTie" };
