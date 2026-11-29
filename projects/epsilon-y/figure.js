@@ -128,6 +128,7 @@ function start(mount) {
   // ---------- materials ----------
   const steel = new THREE.MeshStandardMaterial({ color: 0x1d1d20, metalness: 0.55, roughness: 0.42 });
   const brass = new THREE.MeshStandardMaterial({ color: 0xc9a24f, metalness: 1, roughness: 0.28 });
+  const cameMat = new THREE.MeshStandardMaterial({ color: 0xd8b25a, metalness: 0.85, roughness: 0.3, emissive: 0x3a2808, emissiveIntensity: 0.6, side: THREE.DoubleSide });
   const socketMat = new THREE.MeshStandardMaterial({ color: 0xece5d4, roughness: 0.6 });
   const TINT = { cobalt: 0x1636a8, sky: 0x2f86d0, clear: 0xb8d4dc, ruby: 0xb01836, plum: 0x6e1f5c, aubergine: 0x4e1f86, emerald: 0x0e7a46, teal: 0x0f7e86, amber: 0xd06a08, garnet: 0x7a0e22, olive: 0x6a7a12 };
   const glassMats = [];
@@ -143,105 +144,180 @@ function start(mount) {
   };
 
   // ---------- bands ----------
-  // each band runs from xa to xb; its centre angle drifts from t0 to t1 (degrees), its half width tapers to the tips
+  // Every frame is a long strip welded from straight lengths of 10 mm profile, the ends cut at an angle
+  // (see the artist's photo of a frame before bending): one end runs to a point through a kink, the other
+  // is a short skewed cut. The flat frame is then bent along the ellipsoid, so the straight lengths follow
+  // the surface. Outlines are drawn flat in centimetres (s along the strip, t across it) and then wrapped.
+  // u 0..1 along, v -1..1 across; REF is traced from the photo, PAR is a strip with both ends cut at an angle.
+  const SHAPES = {
+    REF: [[0, 1], [0.17, -1], [0.97, 0.36], [1, 1]],
+    PAR: [[0, -1], [0.11, 1], [1, 1], [0.89, -1]],
+  };
   const BANDS = [
-    { id: "topArc", key: "panelTop", xa: -86, xb: 86, t0: 92, t1: 88, W: 11, s: 1.0, out: 16, glass: ["cobalt", "sky", "clear", "cobalt", "aubergine", "cobalt"] },
-    { id: "bottomArc", key: "panelBottom", xa: -82, xb: 80, t0: -88, t1: -92, W: 10, s: 1.0, out: 16, glass: ["cobalt", "ruby", "plum", "ruby", "cobalt"] },
-    { id: "backUpper", key: "panelBackUp", xa: -62, xb: 78, t0: 132, t1: 150, W: 15, s: 0.95, out: 30, glass: ["aubergine", "emerald", "cobalt"] },
-    { id: "backLower", key: "panelBackLow", xa: -52, xb: 74, t0: -142, t1: -124, W: 14, s: 0.96, out: 30, glass: ["plum", "cobalt", "teal"] },
-    { id: "upperFront", key: "panelUpper", xa: -86, xb: 68, t0: 18, t1: 52, W: 19, s: 0.98, out: 42, glass: ["emerald", "ruby", "aubergine", "cobalt", "sky"] },
-    { id: "lowerFront", key: "panelLower", xa: -44, xb: 89, t0: -38, t1: -8, W: 16, s: 1.0, out: 52, glass: ["amber", "garnet", "olive", "emerald"] },
-    { id: "lowSmall", key: "panelSmall", xa: -66, xb: -18, t0: -58, t1: -52, W: 11, s: 0.99, out: 36, glass: ["ruby", "plum"] },
-    { id: "tail", key: "panelTail", xa: -92, xb: -66, t0: 4, t1: 14, W: 24, s: 0.995, out: 30, glass: ["cobalt", "sky"] },
+    { id: "topArc", key: "panelTop", xa: -84, xb: 82, t0: 92, t1: 86, W: 5.5, s: 1.0, tilt: 0.05, shape: "PAR", out: 16, slant: 0.9, glass: ["cobalt", "sky", "clear", "cobalt", "aubergine", "cobalt"] },
+    { id: "bottomArc", key: "panelBottom", xa: -80, xb: 80, t0: -88, t1: -94, W: 5, s: 1.0, tilt: -0.05, shape: "PAR", flipV: true, out: 16, slant: -0.9, glass: ["cobalt", "ruby", "plum", "ruby", "cobalt"] },
+    { id: "backUpper", key: "panelBackUp", xa: -66, xb: 80, t0: 132, t1: 150, W: 7, s: 0.95, tilt: 0.08, shape: "REF", out: 30, slant: 1.1, glass: ["aubergine", "emerald", "cobalt", "sky"] },
+    { id: "backLower", key: "panelBackLow", xa: -60, xb: 76, t0: -142, t1: -124, W: 6.5, s: 0.96, tilt: -0.08, shape: "REF", flipV: true, flipU: true, out: 30, slant: -1.1, glass: ["plum", "cobalt", "teal", "plum"] },
+    { id: "upperFront", key: "panelUpper", xa: -84, xb: 72, t0: 18, t1: 50, W: 8.5, s: 0.98, tilt: 0.1, shape: "REF", flipU: true, out: 42, slant: 1.0, glass: ["emerald", "ruby", "aubergine", "cobalt", "sky"] },
+    { id: "lowerFront", key: "panelLower", xa: -54, xb: 84, t0: -38, t1: -8, W: 7.5, s: 1.0, tilt: -0.1, shape: "REF", out: 52, slant: 1.0, glass: ["amber", "garnet", "olive", "emerald"] },
+    { id: "lowSmall", key: "panelSmall", xa: -72, xb: -20, t0: -60, t1: -52, W: 4.5, s: 0.99, tilt: 0.06, shape: "PAR", out: 36, slant: 1.2, glass: ["ruby", "plum"] },
   ];
-  const PROFILE = 0.62; // half size of the 10 mm frame profile (drawn as a square on edge)
-  const CAME_IN = 1.25; // how far inside the frame line the came and the glass edge sit, in cm
+  const PROFILE = 0.62; // half size of the 10 mm frame profile; drawn turned 45°, a corner pointing into the frame
+  const CAME_A = 0.5, CAME_B = 1.6; // the visible brass came: from just inside the frame line to over the glass edge, cm
+  const GLASS_IN = 1.25; // the glass edge sits in the came channel, this far inside the frame line, cm
   const pickable = [];
   const movers = []; // { obj, dir, dist, delay ... }
 
-  // a closed square-section tube along a smooth curve, its corners pointing in and out (the profile "on edge")
-  function squareTube(curve, half, segs, mat, closed = true) {
+  // flat-pattern helpers (2D convex polygons in cm)
+  const area2 = (p) => p.reduce((a, q, i) => { const n = p[(i + 1) % p.length]; return a + q[0] * n[1] - n[0] * q[1]; }, 0);
+  function insetPoly(p, d) {
+    const sg = area2(p) > 0 ? 1 : -1, n = p.length, lines = [];
+    for (let i = 0; i < n; i++) {
+      const a = p[i], b = p[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
+      const nx = (-dy / L) * sg, ny = (dx / L) * sg; // inward normal
+      lines.push([a[0] + nx * d, a[1] + ny * d, dx, dy]);
+    }
+    return lines.map((l, i) => {
+      const m = lines[(i + n - 1) % n];
+      const den = m[2] * l[3] - m[3] * l[2];
+      if (Math.abs(den) < 1e-9) return [l[0], l[1]];
+      const k = ((l[0] - m[0]) * l[3] - (l[1] - m[1]) * l[2]) / den;
+      return [m[0] + m[2] * k, m[1] + m[3] * k];
+    });
+  }
+  function clipHalf(p, f) { // keep points with f(q) >= 0
+    const out = [];
+    for (let i = 0; i < p.length; i++) {
+      const a = p[i], b = p[(i + 1) % p.length], fa = f(a), fb = f(b);
+      if (fa >= 0) out.push(a);
+      if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
+    }
+    return out;
+  }
+  function lineThrough(p, f) { // the chord of a convex polygon where f = 0
+    const pts = [];
+    for (let i = 0; i < p.length; i++) {
+      const a = p[i], b = p[(i + 1) % p.length], fa = f(a), fb = f(b);
+      if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); pts.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
+    }
+    return pts.length >= 2 ? [pts[0], pts[1]] : null;
+  }
+  const centroid = (p) => p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length], [0, 0]);
+  const meshFrom = (pos) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; };
+
+  // a closed square-section tube along a curve, its corners pointing in and out (the profile turned 45°)
+  function squareTube(curve, half, segs, mat, closed = false) {
     const g = new THREE.TubeGeometry(curve, segs, half * Math.SQRT2, 4, closed);
     return new THREE.Mesh(g, mat);
   }
 
   for (const b of BANDS) {
-    const th = (f) => lerp(b.t0, b.t1, f) * D2R;
-    const w = (f) => b.W * D2R * Math.pow(Math.max(0, Math.sin(Math.PI * f)), 0.55);
-    const X = (f) => lerp(b.xa, b.xb, f);
-    const inset = (f, cm) => Math.max(0, w(f) - cm / Math.max(3, Math.hypot(B, C) * 0.7 * r(X(f)) * b.s));
-    const N = 140;
-    const loop = (halfFn) => {
-      const pts = [];
-      for (let i = 0; i <= N; i++) { const f = i / N; pts.push(P(X(f), th(f) + halfFn(f), b.s)); }
-      for (let i = N - 1; i > 0; i--) { const f = i / N; pts.push(P(X(f), th(f) - halfFn(f), b.s)); }
-      return new THREE.CatmullRomCurve3(pts, true, "centripetal", 0.5);
+    const Lcm = b.xb - b.xa;
+    const poly = SHAPES[b.shape].map(([u, v]) => [(b.flipU ? 1 - u : u) * Lcm, (b.flipV ? -v : v) * b.W]);
+    // wrap a flat point (s, t) onto the ellipsoid; lift (cm) moves it out along the surface normal-ish
+    const M = (s, t, lift = 0) => {
+      const x = b.xa + s;
+      const th = lerp(b.t0, b.t1, s / Lcm) * D2R;
+      const R = Math.max(10, 0.5 * (B + C) * r(x) * b.s);
+      const sr = b.s * (1 + (b.tilt * t) / b.W);
+      const p = P(x, th + t / R, sr);
+      if (lift) { const yz = Math.hypot(p.y, p.z) || 1; p.y *= (yz + lift) / yz; p.z *= (yz + lift) / yz; }
+      return p;
     };
-    const mid = th(0.5);
+    const dens = (a, c, step = 2) => { const n = Math.max(2, Math.ceil(Math.hypot(c[0] - a[0], c[1] - a[1]) / step)); return Array.from({ length: n + 1 }, (_, i) => [lerp(a[0], c[0], i / n), lerp(a[1], c[1], i / n)]); };
+    const mid = lerp(b.t0, b.t1, 0.5) * D2R;
     const dir = new THREE.Vector3(0, Math.sin(mid), Math.cos(mid));
 
-    // the welded frame: stays on the tube
-    const frame = squareTube(loop(w), PROFILE, 520, steel);
-    frame.userData = { k: "pFrame", p: b.key, band: b.id };
-    scene.add(frame);
-    pickable.push(frame);
+    // the welded frame: straight lengths, corners cut at an angle and welded; stays on the tube
+    const frameGroup = new THREE.Group();
+    poly.forEach((a, i) => {
+      const c = poly[(i + 1) % poly.length];
+      const pts = dens(a, c).map(([s, t]) => M(s, t));
+      const seg = squareTube(new THREE.CatmullRomCurve3(pts), PROFILE, Math.max(8, pts.length * 2), steel);
+      seg.userData = { k: "pFrame", p: b.key, band: b.id };
+      frameGroup.add(seg);
+      pickable.push(seg);
+      const weld = new THREE.Mesh(new THREE.SphereGeometry(PROFILE * 1.35, 10, 8), steel);
+      weld.position.copy(M(a[0], a[1]));
+      weld.userData = { k: "pFrame", p: b.key, band: b.id };
+      frameGroup.add(weld);
+    });
+    scene.add(frameGroup);
 
-    // the brass came, just inside the frame line
+    // the brass H-came along the whole outline, seen as a gold line between the frame and the glass,
+    // on both faces of the glass
     const cameGroup = new THREE.Group();
-    const came = new THREE.Mesh(new THREE.TubeGeometry(loop((f) => inset(f, CAME_IN * 0.55)), 520, 0.32, 6, true), brass);
-    came.userData = { k: "pCame", p: b.key, band: b.id };
-    cameGroup.add(came);
-    scene.add(cameGroup);
-    pickable.push(came);
-    movers.push({ obj: cameGroup, dir, dist: b.out * 0.5, kind: "came", band: b });
-
-    // the glass, cut into pieces by straight H-came dividers across the band
-    const glassGroup = new THREE.Group();
-    const n = b.glass.length;
-    const cuts = Array.from({ length: n + 1 }, (_, i) => i / n);
-    for (let i = 0; i < n; i++) {
-      const fa = cuts[i], fb = cuts[i + 1];
-      const nu = Math.max(10, Math.round((fb - fa) * 80)), nv = 12;
-      const pos = [], idx = [];
-      for (let a = 0; a <= nu; a++) {
-        const f = lerp(fa, fb, a / nu);
-        const hw = inset(f, CAME_IN);
-        for (let c = 0; c <= nv; c++) {
-          const v = P(X(f), th(f) + lerp(-hw, hw, c / nv), b.s * 0.998);
-          pos.push(v.x, v.y, v.z);
+    const pa = insetPoly(poly, CAME_A), pb = insetPoly(poly, CAME_B);
+    for (const lift of [0.22, -0.22]) {
+      const pos = [];
+      for (let i = 0; i < poly.length; i++) {
+        const j = (i + 1) % poly.length;
+        const n = Math.max(2, Math.ceil(Math.hypot(poly[j][0] - poly[i][0], poly[j][1] - poly[i][1]) / 2));
+        for (let k = 0; k < n; k++) {
+          const f0 = k / n, f1 = (k + 1) / n;
+          const A0 = M(lerp(pa[i][0], pa[j][0], f0), lerp(pa[i][1], pa[j][1], f0), lift), A1 = M(lerp(pa[i][0], pa[j][0], f1), lerp(pa[i][1], pa[j][1], f1), lift);
+          const B0 = M(lerp(pb[i][0], pb[j][0], f0), lerp(pb[i][1], pb[j][1], f0), lift), B1 = M(lerp(pb[i][0], pb[j][0], f1), lerp(pb[i][1], pb[j][1], f1), lift);
+          pos.push(A0.x, A0.y, A0.z, B0.x, B0.y, B0.z, A1.x, A1.y, A1.z, A1.x, A1.y, A1.z, B0.x, B0.y, B0.z, B1.x, B1.y, B1.z);
         }
       }
-      for (let a = 0; a < nu; a++) for (let c = 0; c < nv; c++) {
-        const p0 = a * (nv + 1) + c, p1 = p0 + nv + 1;
-        idx.push(p0, p1, p0 + 1, p1, p1 + 1, p0 + 1);
+      const came = new THREE.Mesh(meshFrom(pos), cameMat);
+      came.userData = { k: "pCame", p: b.key, band: b.id };
+      cameGroup.add(came);
+      pickable.push(came);
+    }
+    scene.add(cameGroup);
+    movers.push({ obj: cameGroup, dir, dist: b.out * 0.5, kind: "came", band: b });
+
+    // the glass, cut into pieces along slanted H-came dividers, as in the photos
+    const glassGroup = new THREE.Group();
+    const gp = insetPoly(poly, GLASS_IN);
+    const n = b.glass.length;
+    const kOf = ([s, t]) => s - b.slant * t;
+    const ks = gp.map(kOf), k0 = Math.min(...ks), k1 = Math.max(...ks);
+    const cutK = Array.from({ length: n + 1 }, (_, i) => lerp(k0, k1, i / n));
+    for (let i = 0; i < n; i++) {
+      let piece = clipHalf(gp, (q) => kOf(q) - cutK[i]);
+      piece = clipHalf(piece, (q) => cutK[i + 1] - kOf(q));
+      if (piece.length < 3) continue;
+      const c = centroid(piece), pos = [], SUB = 6;
+      for (let e = 0; e < piece.length; e++) {
+        const a = piece[e], d = piece[(e + 1) % piece.length];
+        const at = (ia, ib) => { const wc = 1 - (ia + ib) / SUB, wa = ia / SUB, wd = ib / SUB; return M(c[0] * wc + a[0] * wa + d[0] * wd, c[1] * wc + a[1] * wa + d[1] * wd); };
+        for (let ia = 0; ia < SUB; ia++) for (let ib = 0; ib < SUB - ia; ib++) {
+          const p0 = at(ia, ib), p1 = at(ia + 1, ib), p2 = at(ia, ib + 1);
+          pos.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
+          if (ib < SUB - ia - 1) { const p3 = at(ia + 1, ib + 1); pos.push(p1.x, p1.y, p1.z, p3.x, p3.y, p3.z, p2.x, p2.y, p2.z); }
+        }
       }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-      g.setIndex(idx);
-      g.computeVertexNormals();
-      const mesh = new THREE.Mesh(g, glassMat(b.glass[i]));
+      const mesh = new THREE.Mesh(meshFrom(pos), glassMat(b.glass[i]));
       mesh.renderOrder = 2;
       mesh.userData = { k: "pGlass", p: b.key, band: b.id, glass: true };
       glassGroup.add(mesh);
       pickable.push(mesh);
       if (i > 0) {
-        const hw = w(fa);
-        const pts = Array.from({ length: 13 }, (_, j) => P(X(fa), th(fa) + lerp(-hw, hw, j / 12), b.s));
-        const div = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.3, 6, false), brass);
-        div.userData = { k: "pCame", p: b.key, band: b.id };
-        glassGroup.add(div);
+        const ch = lineThrough(insetPoly(poly, CAME_A), (q) => kOf(q) - cutK[i]);
+        if (ch) {
+          const pts = dens(ch[0], ch[1], 1.5).map(([s, t]) => M(s, t, 0.1));
+          const div = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.42, 6, false), cameMat);
+          div.userData = { k: "pCame", p: b.key, band: b.id };
+          glassGroup.add(div);
+          pickable.push(div);
+        }
       }
     }
     scene.add(glassGroup);
     movers.push({ obj: glassGroup, dir, dist: b.out, kind: "glass", band: b });
 
     // ties of 10 mm profile from the tube to the frame
-    for (const f of b.xb - b.xa > 60 ? [0.3, 0.7] : [0.5]) {
-      const x = X(f), a = th(f);
+    for (const f of Lcm > 60 ? [0.3, 0.7] : [0.5]) {
+      const s = f * Lcm, x = b.xa + s;
       if (Math.abs(x) > 80) continue;
+      const ch = lineThrough(poly, (q) => q[0] - s);
+      if (!ch) continue;
+      const edge = ch[0][1] > ch[1][1] ? ch[0] : ch[1];
+      const a = lerp(b.t0, b.t1, f) * D2R;
       const from = new THREE.Vector3(x, Math.sin(a) * 1.0, Math.cos(a) * 1.0);
-      const to = P(x, a + w(f) * 0.98, b.s);
-      const tie = beam(from, to, 0.5, steel);
+      const tie = beam(from, M(edge[0], edge[1]), 0.5, steel);
       tie.userData = { k: "pTie" };
       scene.add(tie);
       pickable.push(tie);
