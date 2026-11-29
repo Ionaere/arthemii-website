@@ -1,7 +1,7 @@
 /* Arthemii Ionaere — Português translations, loaded by i18n.js on demand. Keys are the English texts. */
 window.I18N_DATA = window.I18N_DATA || {};
 window.I18N_DATA["pt"] = {
-  "Drag to turn the sculpture and scroll or pinch to zoom in: as it turns, the dichroic glass changes colour. “Take apart” lifts the glass out of its frames, “Light” switches the lamps on, and hovering over a part tells you what it is.": "Arraste para rodar a escultura e role ou afaste os dedos para ampliar: ao rodar, o vidro dicroico muda de cor. «Desmontar» retira o vidro das molduras, «Luz» acende as lâmpadas e, ao passar o cursor sobre uma peça, vê o que é.",
+  "Drag to turn the sculpture and pinch or use Ctrl + scroll to zoom in: as it turns, the dichroic glass changes colour. “Take apart” lifts the glass out of its frames, “Light” switches the lamps on, and hovering over a part tells you what it is.": "Arraste para rodar a escultura e afaste os dedos ou use Ctrl + roda para ampliar: ao rodar, o vidro dicroico muda de cor. «Desmontar» retira o vidro das molduras, «Luz» acende as lâmpadas e, ao passar o cursor sobre uma peça, vê o que é.",
   "How it's made: a detailed breakdown →": "Como é feita: a construção em pormenor →",
   "How it's made: a detailed breakdown": "Como é feita: a construção em pormenor",
   "Epsilon Y, 2020: an ellipsoid light sculpture from the Frame Sculpting series, about 180 × 50 × 50 cm, in steel, brass and glass covered with dichroic film, lit from within. Here it is taken apart, layer by layer.": "Epsilon Y, 2020: uma escultura de luz elipsoidal da série Frame Sculpting, com cerca de 180 × 50 × 50 cm, em aço, latão e vidro revestido com película dicroica, iluminada por dentro. Aqui é desmontada, camada a camada.",

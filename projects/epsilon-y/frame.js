@@ -15,7 +15,7 @@ if (mount) start(mount);
 function start(mount) {
   const EN = {
     fTakeApart: "Take apart", fReset: "Reset view", fClose: "Close-up",
-    fHint2: "Drag to rotate · scroll to zoom · C close-up",
+    fHint2: "Drag to rotate · pinch or Ctrl + scroll to zoom · C close-up",
     fAssembled: "assembled", fApart: "taken apart {n}%",
     pFrame: "Frame", nFrame: "10 mm square profile set on edge, bent and welded",
     pCame: "Brass H-came", nCame: "sits with its channel on the inner corner of the profile",
@@ -34,7 +34,7 @@ function start(mount) {
     <style>
       .fs3d{--ink:#1c1c1e;--muted:#8a8a8f;--line:#e2e2e2;--card:#fafafa;max-width:760px;margin:0 auto;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
       .fs3d-card{position:relative;background:var(--card);box-shadow:0 0 0 1px var(--line);padding:44px 0 58px;overflow:hidden}
-      .fs3d-view{position:relative;width:100%;aspect-ratio:4/3;max-height:78vh;cursor:grab;touch-action:none}
+      .fs3d-view{position:relative;width:100%;aspect-ratio:4/3;max-height:78vh;cursor:grab;touch-action:pan-y}
       .fs3d-view:active{cursor:grabbing}
       .fs3d-view canvas{display:block;width:100%!important;height:100%!important;outline:none}
       .fs3d-c{position:absolute;font-size:10.5px;letter-spacing:.06em;color:var(--muted);white-space:nowrap;pointer-events:none}
@@ -89,6 +89,11 @@ function start(mount) {
   controls.minDistance = 0.8;
   controls.maxDistance = 420;
   controls.zoomSpeed = 1.1;
+
+  // the page scrolls over the figure: plain wheel and one-finger vertical swipes go to the page;
+  // pinch (trackpad or touch) or Ctrl / Cmd + wheel zooms
+  view.addEventListener("wheel", (e) => { if (!e.ctrlKey && !e.metaKey) e.stopPropagation(); }, { capture: true });
+  renderer.domElement.style.touchAction = "pan-y";
   controls.rotateSpeed = 0.7;
   scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d4cc, 1.0));
   const key = new THREE.DirectionalLight(0xffffff, 1.5);
@@ -101,8 +106,7 @@ function start(mount) {
   const steel = new THREE.MeshStandardMaterial({ color: 0x232327, metalness: 0.6, roughness: 0.38, side: THREE.DoubleSide });
   const brass = new THREE.MeshStandardMaterial({ color: 0xd8b25a, metalness: 0.9, roughness: 0.26, emissive: 0x2a1c06, emissiveIntensity: 0.5, side: THREE.DoubleSide });
   const glassA = new THREE.MeshPhysicalMaterial({ color: 0x2f6fd0, roughness: 0.06, transparent: true, opacity: 0.7, side: THREE.DoubleSide, iridescence: 0.9, iridescenceIOR: 1.3, iridescenceThicknessRange: [220, 760], clearcoat: 0.5, depthWrite: false });
-  const glassB = glassA.clone();
-  glassB.color = new THREE.Color(0x6e2a9a);
+  const glassB = glassA; // both pieces of glass the same blue
 
   // ---------- the frame outline, flat, in cm (s along, t across) ----------
   const L = 110, W = 8, R = 160; // length, half width, bending radius along the length
@@ -306,9 +310,20 @@ function start(mount) {
   relabel();
   new MutationObserver(relabel).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
   const take = () => { controls.autoRotate = false; clearTimeout(idle); idle = setTimeout(() => { controls.autoRotate = !still && !closeOn; }, 12000); };
-  const goTo = (v) => { fly = { from: { pos: camera.position.clone(), target: controls.target.clone() }, to: v, t: still ? 1 : 0 }; };
-  const toggleClose = () => { closeOn = !closeOn; goTo(closeOn ? VIEWS.close : VIEWS.home); take(); };
-  const reset = () => { closeOn = true; goTo(VIEWS.close); take(); };
+  const goTo = (v, dur = 1.1, smooth = false) => { fly = { from: { pos: camera.position.clone(), target: controls.target.clone() }, to: v, t: still ? 1 : 0, dur, smooth }; };
+  // the intro, like a short film: it starts on the came at the cut, holds, then pulls back to the whole frame
+  let introTimer = 0;
+  const intro = () => {
+    clearTimeout(introTimer);
+    closeOn = true;
+    fly = null;
+    camera.position.copy(VIEWS.close.pos);
+    controls.target.copy(VIEWS.close.target);
+    if (still) return;
+    introTimer = setTimeout(() => { closeOn = false; goTo(VIEWS.home, 5, true); }, 1600);
+  };
+  const toggleClose = () => { clearTimeout(introTimer); closeOn = !closeOn; goTo(closeOn ? VIEWS.close : VIEWS.home); take(); };
+  const reset = () => { controls.autoRotate = false; intro(); };
   bClose.addEventListener("click", toggleClose);
   bReset.addEventListener("click", reset);
   view.addEventListener("keydown", (e) => {
@@ -316,7 +331,7 @@ function start(mount) {
     if (k === "c" || k === "с") { toggleClose(); e.preventDefault(); }
     if (k === "r" || k === "к") { reset(); e.preventDefault(); }
   });
-  controls.addEventListener("start", () => { fly = null; take(); });
+  controls.addEventListener("start", () => { clearTimeout(introTimer); fly = null; take(); });
   controls.autoRotate = false;
   controls.autoRotateSpeed = 0.5;
 
@@ -337,6 +352,9 @@ function start(mount) {
 
   let lastT = 0, visible = true;
   new IntersectionObserver((es) => { visible = es[es.length - 1].isIntersecting; }, { rootMargin: "100px 0px" }).observe(view);
+  // play the intro the first time most of the figure is on screen
+  const introWatch = new IntersectionObserver((es) => { if (es[es.length - 1].isIntersecting) { introWatch.disconnect(); intro(); } }, { threshold: 0.6 });
+  introWatch.observe(view);
   const ease = (x) => x * x * (3 - 2 * x);
   function loop(now) {
     requestAnimationFrame(loop);
@@ -344,11 +362,11 @@ function start(mount) {
     const dt = lastT ? Math.min((now - lastT) / 1000, 1 / 30) : 1 / 60;
     lastT = now;
     if (fly) {
-      fly.t = Math.min(1, fly.t + dt / 1.1);
-      const e = 1 - Math.pow(1 - fly.t, 3);
+      fly.t = Math.min(1, fly.t + dt / fly.dur);
+      const e = fly.smooth ? (fly.t < 0.5 ? 4 * fly.t ** 3 : 1 - (-2 * fly.t + 2) ** 3 / 2) : 1 - Math.pow(1 - fly.t, 3);
       camera.position.lerpVectors(fly.from.pos, fly.to.pos, e);
       controls.target.lerpVectors(fly.from.target, fly.to.target, e);
-      if (fly.t >= 1) fly = null;
+      if (fly.t >= 1) { if (fly.smooth) take(); fly = null; }
     }
     controls.update();
     hover();

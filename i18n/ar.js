@@ -1,7 +1,7 @@
 /* Arthemii Ionaere — العربية translations, loaded by i18n.js on demand. Keys are the English texts. */
 window.I18N_DATA = window.I18N_DATA || {};
 window.I18N_DATA["ar"] = {
-  "Drag to turn the sculpture and scroll or pinch to zoom in: as it turns, the dichroic glass changes colour. “Take apart” lifts the glass out of its frames, “Light” switches the lamps on, and hovering over a part tells you what it is.": "اسحب لتدوير المنحوتة، ومرّر عجلة الفأرة أو باعد بين إصبعيك للتكبير: مع الدوران يتبدّل لون الزجاج ثنائي اللون. «تفكيك» يرفع الزجاج من أطره، و«إضاءة» تشغّل المصابيح، وعند تمرير المؤشر فوق أي جزء يظهر لك ما هو.",
+  "Drag to turn the sculpture and pinch or use Ctrl + scroll to zoom in: as it turns, the dichroic glass changes colour. “Take apart” lifts the glass out of its frames, “Light” switches the lamps on, and hovering over a part tells you what it is.": "اسحب لتدوير المنحوتة، وباعد بين إصبعيك أو اضغط Ctrl مع تمرير العجلة للتكبير: مع الدوران يتبدّل لون الزجاج ثنائي اللون. «تفكيك» يرفع الزجاج من أطره، و«إضاءة» تشغّل المصابيح، وعند تمرير المؤشر فوق أي جزء يظهر لك ما هو.",
   "How it's made: a detailed breakdown →": "كيف صُنعت: شرح مفصّل →",
   "How it's made: a detailed breakdown": "كيف صُنعت: شرح مفصّل",
   "Epsilon Y, 2020: an ellipsoid light sculpture from the Frame Sculpting series, about 180 × 50 × 50 cm, in steel, brass and glass covered with dichroic film, lit from within. Here it is taken apart, layer by layer.": "Epsilon Y، 2020: منحوتة ضوئية إهليلجية الشكل من سلسلة Frame Sculpting، أبعادها نحو 180 × 50 × 50 cm، من الفولاذ والنحاس الأصفر والزجاج المكسوّ بغشاء ثنائي اللون، مضاءة من الداخل. وهنا نفكّكها طبقةً تلو الأخرى.",
