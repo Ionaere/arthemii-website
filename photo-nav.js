@@ -1,4 +1,36 @@
 /*
+ * Artwork pages page through the artworks only (that is what the page links to).
+ * Opened from the Gallery (?from=gallery), they page through the whole gallery
+ * instead: the gallery neighbours, count and back link are kept in data-* attributes.
+ * Runs before i18n.js, so the swapped texts are still translated.
+ */
+(function () {
+  'use strict';
+  if (!/[?&]from=gallery(&|$)/.test(location.search)) return;
+  var nav = document.querySelector('.photo-nav[data-gallery]');
+  var back = document.querySelector('a[data-gallery-back]');
+  if (back) {
+    back.textContent = back.getAttribute('data-gallery-back');
+    back.setAttribute('href', '../');
+  }
+  if (!nav) return;
+  var d;
+  try { d = JSON.parse(nav.getAttribute('data-gallery')); } catch (e) { return; }
+  ['prev', 'next'].forEach(function (dir) {
+    if (!d[dir]) return;
+    document.querySelectorAll('a[rel="' + dir + '"]').forEach(function (a) {
+      a.setAttribute('href', d[dir][0]);
+      var t = a.querySelector('.photo-nav__title');
+      if (t) t.textContent = d[dir][1];
+      var al = a.getAttribute('aria-label');
+      if (al && al.indexOf(':') !== -1) a.setAttribute('aria-label', al.slice(0, al.indexOf(':') + 1) + ' ' + d[dir][1]);
+    });
+  });
+  var c = nav.querySelector('.photo-nav__count');
+  if (c && d.count) c.textContent = d.count;
+})();
+
+/*
  * Gallery photo pages: go to the previous / next photo with the keyboard
  * (← →) or a swipe on the photo, and prefetch the next page so it opens fast.
  * The links themselves are plain <a rel="prev|next"> in the page.
