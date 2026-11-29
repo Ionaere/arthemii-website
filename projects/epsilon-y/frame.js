@@ -164,6 +164,15 @@ function start(mount) {
   // cut open in the middle of the long straight side (the edge from vertex 3 to vertex 0)
   const CUT_EDGE = 3, CUT = [0.47, 0.53];
 
+  // the cut is square to the edge: two planes across the long side, the same for the profile, the came and the glass
+  const CE0 = poly[CUT_EDGE], CE1 = poly[(CUT_EDGE + 1) % poly.length];
+  const CE_L = Math.hypot(CE1[0] - CE0[0], CE1[1] - CE0[1]);
+  const CE_D = [(CE1[0] - CE0[0]) / CE_L, (CE1[1] - CE0[1]) / CE_L]; // along the cut edge
+  const CUT_P = CUT.map((f) => [lerp(CE0[0], CE1[0], f), lerp(CE0[1], CE1[1], f)]); // the two cut planes, on the outline
+  const along = (q) => (q[0] - CE0[0]) * CE_D[0] + (q[1] - CE0[1]) * CE_D[1];
+  // where a line parallel to the cut edge (a -> b) meets a cut plane, as a fraction of a -> b
+  const cutF = (a, b, c) => (along(c) - along(a)) / (along(b) - along(a));
+
   // sweep a convex section around the outline: corners mitred by offsetting the outline per section point
   function sweep(sec, mat) {
     const pos = [];
@@ -171,19 +180,24 @@ function start(mount) {
     for (let i = 0; i < poly.length; i++) {
       const j = (i + 1) % poly.length;
       const len = Math.hypot(poly[j][0] - poly[i][0], poly[j][1] - poly[i][1]);
-      const ranges = i === CUT_EDGE ? [[0, CUT[0]], [CUT[1], 1]] : [[0, 1]];
-      for (const [f0, f1] of ranges) {
-        const m = Math.max(2, Math.ceil((len * (f1 - f0)) / 1.5));
-        const at = (k, f) => { const a = lines[k][i], b = lines[k][j]; return M(lerp(a[0], b[0], f), lerp(a[1], b[1], f), sec[k][1]); };
+      // per section point k: from where to where along its own offset line; on the cut edge both pieces end on the cut planes
+      const fc = (k, c) => cutF(lines[k][i], lines[k][j], c);
+      const ranges = i === CUT_EDGE
+        ? [[() => 0, (k) => fc(k, CUT_P[0]), false, true], [(k) => fc(k, CUT_P[1]), () => 1, true, false]]
+        : [[() => 0, () => 1, false, false]];
+      for (const [lo, hi, capLo, capHi] of ranges) {
+        const share = i === CUT_EDGE ? (capHi ? CUT[0] : 1 - CUT[1]) : 1;
+        const m = Math.max(2, Math.ceil((len * share) / 1.5));
+        const at = (k, g) => { const a = lines[k][i], b = lines[k][j], f = lerp(lo(k), hi(k), g); return M(lerp(a[0], b[0], f), lerp(a[1], b[1], f), sec[k][1]); };
         for (let q = 0; q < m; q++) {
-          const fa = lerp(f0, f1, q / m), fb = lerp(f0, f1, (q + 1) / m);
+          const ga = q / m, gb = (q + 1) / m;
           for (let k = 0; k < sec.length; k++) {
             const k2 = (k + 1) % sec.length;
-            push(pos, at(k, fa), at(k, fb), at(k2, fa), at(k2, fa), at(k, fb), at(k2, fb));
+            push(pos, at(k, ga), at(k, gb), at(k2, ga), at(k2, ga), at(k, gb), at(k2, gb));
           }
         }
-        for (const f of [f0, f1]) if (i === CUT_EDGE && (f === CUT[0] || f === CUT[1])) {
-          for (let k = 1; k < sec.length - 1; k++) push(pos, at(0, f), at(k, f), at(k + 1, f));
+        for (const [g, cap] of [[0, capLo], [1, capHi]]) if (cap) {
+          for (let k = 1; k < sec.length - 1; k++) push(pos, at(0, g), at(k, g), at(k + 1, g));
         }
       }
     }
@@ -205,17 +219,33 @@ function start(mount) {
 
   // the glass in two pieces, joined by a straight H-came across the frame
   const glassGroup = new THREE.Group();
-  const gp = inset(GLASS_N);
+  // the glass is cut open with the frame: a notch at the cut, so at the cut face its edge is seen inside the came channel
+  const NOTCH = 2.6; // how far into the glass the notch goes, from the outline, cm
+  const gp = (() => {
+    const g = inset(GLASS_N), a = g[CUT_EDGE], b = g[(CUT_EDGE + 1) % g.length];
+    const c = g.reduce((s, q) => [s[0] + q[0] / g.length, s[1] + q[1] / g.length], [0, 0]);
+    let inN = [-CE_D[1], CE_D[0]]; // the inward normal of the cut edge
+    if ((c[0] - a[0]) * inN[0] + (c[1] - a[1]) * inN[1] < 0) inN = [-inN[0], -inN[1]];
+    const on = (cp) => { const f = cutF(a, b, cp); return [lerp(a[0], b[0], f), lerp(a[1], b[1], f)]; };
+    const p0 = on(CUT_P[0]), p1 = on(CUT_P[1]), dn = NOTCH - GLASS_N;
+    const deep = (p) => [p[0] + inN[0] * dn, p[1] + inN[1] * dn];
+    const out = [];
+    g.forEach((q, i) => { out.push(q); if (i === CUT_EDGE) out.push(p0, deep(p0), deep(p1), p1); });
+    return out;
+  })();
   const dA = [0.8 * L, -W], dB = [0.7 * L, W]; // the divider runs on the diagonal
   const dx = dB[0] - dA[0], dy = dB[1] - dA[1], dl = Math.hypot(dx, dy), pn = [-dy / dl, dx / dl];
   const side = (q) => (q[0] - dA[0]) * pn[0] + (q[1] - dA[1]) * pn[1];
   const DIV_GAP = 0.04 + 0.04;
   const pieces = [clipHalf(gp, (q) => side(q) - DIV_GAP), clipHalf(gp, (q) => -side(q) - DIV_GAP)];
   pieces.forEach((pc, idx) => {
-    const pos = [], c = pc.reduce((a, q) => [a[0] + q[0] / pc.length, a[1] + q[1] / pc.length], [0, 0]), SUB = 10;
-    for (const h of [GT, -GT]) for (let e = 0; e < pc.length; e++) {
-      const a = pc[e], d = pc[(e + 1) % pc.length];
-      const at = (ia, ib) => { const wc = 1 - (ia + ib) / SUB, wa = ia / SUB, wd = ib / SUB; return M(c[0] * wc + a[0] * wa + d[0] * wd, c[1] * wc + a[1] * wa + d[1] * wd, h); };
+    const pos = [];
+    // the faces: the outline (with its notch) triangulated, each triangle subdivided so it follows the bend
+    const tris = THREE.ShapeUtils.triangulateShape(pc.map(([x, y]) => new THREE.Vector2(x, y)), []);
+    for (const h of [GT, -GT]) for (const [ia0, ib0, ic0] of tris) {
+      const A = pc[ia0], B = pc[ib0], C = pc[ic0];
+      const SUB = Math.max(1, Math.ceil(Math.max(Math.hypot(B[0] - A[0], B[1] - A[1]), Math.hypot(C[0] - B[0], C[1] - B[1]), Math.hypot(A[0] - C[0], A[1] - C[1])) / 4));
+      const at = (ia, ib) => { const wb = ia / SUB, wc = ib / SUB, wa = 1 - wb - wc; return M(A[0] * wa + B[0] * wb + C[0] * wc, A[1] * wa + B[1] * wb + C[1] * wc, h); };
       for (let ia = 0; ia < SUB; ia++) for (let ib = 0; ib < SUB - ia; ib++) {
         push(pos, at(ia, ib), at(ia + 1, ib), at(ia, ib + 1));
         if (ib < SUB - ia - 1) push(pos, at(ia + 1, ib), at(ia + 1, ib + 1), at(ia, ib + 1));
