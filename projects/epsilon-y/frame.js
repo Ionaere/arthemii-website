@@ -105,7 +105,7 @@ function start(mount) {
   // ---------- materials ----------
   const steel = new THREE.MeshStandardMaterial({ color: 0x232327, metalness: 0.6, roughness: 0.38, side: THREE.DoubleSide });
   const brass = new THREE.MeshStandardMaterial({ color: 0xd8b25a, metalness: 0.9, roughness: 0.26, emissive: 0x2a1c06, emissiveIntensity: 0.5, side: THREE.DoubleSide });
-  const glassA = new THREE.MeshPhysicalMaterial({ color: 0x2f6fd0, roughness: 0.12, transparent: true, opacity: 0.78, side: THREE.DoubleSide, iridescence: 0.3, iridescenceIOR: 1.3, iridescenceThicknessRange: [220, 760], clearcoat: 0.15, envMapIntensity: 0.35, depthWrite: false }); // blue throughout; light glare so it does not wash out
+  const glassA = new THREE.MeshPhysicalMaterial({ color: 0x2f6fd0, roughness: 0.25, transparent: true, opacity: 0.8, side: THREE.DoubleSide, specularIntensity: 0.15, envMapIntensity: 0.25, depthWrite: false }); // blue throughout, without glare that washes it out at an angle
   const glassB = glassA; // both pieces of glass the same blue
 
   // ---------- the frame outline, flat, in cm (s along, t across) ----------
