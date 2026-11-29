@@ -1,6 +1,7 @@
 /* Arthemii Ionaere — Nederlands translations, loaded by i18n.js on demand. Keys are the English texts. */
 window.I18N_DATA = window.I18N_DATA || {};
 window.I18N_DATA["nl"] = {
+  "Drag to turn the sculpture and scroll or pinch to zoom in: as it turns, the dichroic glass changes colour. “Take apart” lifts the glass out of its frames, “Light” switches the lamps on, and hovering over a part tells you what it is.": "Sleep om de sculptuur te draaien en scroll of knijp om in te zoomen: tijdens het draaien verandert het dichroïsche glas van kleur. “Uit elkaar” tilt het glas uit de frames, “Licht” zet de lampen aan; beweeg over een onderdeel om te zien wat het is.",
   "How it's made: a detailed breakdown →": "Hoe het gemaakt is: de opbouw in detail →",
   "How it's made: a detailed breakdown": "Hoe het gemaakt is: de opbouw in detail",
   "Epsilon Y, 2020: an ellipsoid light sculpture from the Frame Sculpting series, about 180 × 50 × 50 cm, in steel, brass and glass covered with dichroic film, lit from within. Here it is taken apart, layer by layer.": "Epsilon Y, 2020: een ellipsoïde lichtsculptuur uit de serie Frame Sculpting, ca. 180 × 50 × 50 cm, in staal, messing en glas bekleed met dichroïsche folie, van binnenuit verlicht. Hier wordt ze laag voor laag uit elkaar gehaald.",

@@ -1,6 +1,7 @@
 /* Arthemii Ionaere — Svenska translations, loaded by i18n.js on demand. Keys are the English texts. */
 window.I18N_DATA = window.I18N_DATA || {};
 window.I18N_DATA["sv"] = {
+  "Drag to turn the sculpture and scroll or pinch to zoom in: as it turns, the dichroic glass changes colour. “Take apart” lifts the glass out of its frames, “Light” switches the lamps on, and hovering over a part tells you what it is.": "Dra för att vrida skulpturen och scrolla eller nyp för att zooma in: när den vrids skiftar det dikroiska glaset färg. ”Ta isär” lyfter ut glaset ur ramarna, ”Ljus” tänder lamporna, och håll pekaren över en del för att se vad den är.",
   "How it's made: a detailed breakdown →": "Så är den gjord: en detaljerad genomgång →",
   "How it's made: a detailed breakdown": "Så är den gjord: en detaljerad genomgång",
   "Epsilon Y, 2020: an ellipsoid light sculpture from the Frame Sculpting series, about 180 × 50 × 50 cm, in steel, brass and glass covered with dichroic film, lit from within. Here it is taken apart, layer by layer.": "Epsilon Y, 2020: en ellipsoidformad ljusskulptur ur serien Frame Sculpting, ca 180 × 50 × 50 cm, i stål, mässing och glas belagt med dikroisk film, upplyst inifrån. Här plockas den isär, lager för lager.",

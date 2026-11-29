@@ -1,6 +1,7 @@
 /* Arthemii Ionaere — Polski translations, loaded by i18n.js on demand. Keys are the English texts. */
 window.I18N_DATA = window.I18N_DATA || {};
 window.I18N_DATA["pl"] = {
+  "Drag to turn the sculpture and scroll or pinch to zoom in: as it turns, the dichroic glass changes colour. “Take apart” lifts the glass out of its frames, “Light” switches the lamps on, and hovering over a part tells you what it is.": "Przeciągnij, aby obrócić rzeźbę, i przewiń lub rozsuń palce, aby powiększyć: podczas obracania szkło dichroiczne zmienia kolor. „Rozłóż” wyjmuje szkło z ram, „Światło” zapala lampy, a po najechaniu na element zobaczysz, czym jest.",
   "How it's made: a detailed breakdown →": "Jak to jest zrobione: szczegółowe omówienie →",
   "How it's made: a detailed breakdown": "Jak to jest zrobione: szczegółowe omówienie",
   "Epsilon Y, 2020: an ellipsoid light sculpture from the Frame Sculpting series, about 180 × 50 × 50 cm, in steel, brass and glass covered with dichroic film, lit from within. Here it is taken apart, layer by layer.": "Epsilon Y, 2020: elipsoidalna rzeźba świetlna z serii Frame Sculpting o wymiarach około 180 × 50 × 50 cm, ze stali, mosiądzu i szkła pokrytego folią dichroiczną, podświetlona od wewnątrz. Tutaj rozłożona na części, warstwa po warstwie.",
