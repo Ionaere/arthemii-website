@@ -359,6 +359,8 @@ function start(mount) {
   scene.add(rodGroup);
 
   const LAMP_X = [-63, -45, -27, -9, 9, 27, 45, 63];
+  // lamps under the tube and on top of it; in each pair the two sockets sit back to back and the bulbs point away from each other
+  const LAMPS = [-1, 1].flatMap((side) => LAMP_X.map((x, k) => ({ x, side, dirX: k % 2 ? 1 : -1 })));
   const bulbs = [], lampLights = [], halos = [];
   const haloTex = (() => {
     const c = document.createElement("canvas"); c.width = c.height = 128;
@@ -367,11 +369,10 @@ function start(mount) {
     g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
     const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx;
   })();
-  const SZ = -2.8;
-  LAMP_X.forEach((x, i) => {
-    const dirX = i % 2 ? -1 : 1;
+  LAMPS.forEach(({ x, side, dirX }, i) => {
+    const SZ = 2.8 * side;
     const bracket = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.4, 0.5), steel);
-    bracket.position.set(x, -1.6, 0);
+    bracket.position.set(x, 1.6 * side, 0);
     const socket = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 2.6, 20), socketMat);
     socket.rotation.z = Math.PI / 2;
     socket.position.set(x, SZ, 0);
@@ -392,9 +393,9 @@ function start(mount) {
     pickable.push(box);
     scene.add(box);
     movers.push({ obj: box, dir: new THREE.Vector3(-dirX, 0, 0), dist: 6, kind: "box", lamp: i });
-    if (i % 2 === 0) {
+    if (i % 4 === 0) { // one light for every four lamps, in the middle of them
       const pl = new THREE.PointLight(0xffb866, 0, 90, 1.6);
-      pl.position.set(x + 9, SZ - 2, 0);
+      pl.position.set(x + 27, SZ + 2 * side, 0);
       scene.add(pl);
       lampLights.push(pl);
     }
@@ -415,7 +416,7 @@ function start(mount) {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const MAXOUT = Math.max(...BANDS.map((b) => b.out));
   for (const m of movers) { m.s = 0; m.v = 0; m.want = 0; m.delay = 0; m.base = m.obj.position.clone(); }
-  const lamps = LAMP_X.map(() => ({ on: 0, want: 0, delay: 0 }));
+  const lamps = LAMPS.map(() => ({ on: 0, want: 0, delay: 0 }));
   let apartTo = 0, glowTo = 0, since = 1e9, lightSince = 1e9, touring = !still, clock = 0, idle = 0, hot = null;
   const TOUR = [[0, 0, 4], [1, 0, 5], [1, 1, 5], [0, 1, 5], [0, 0, 2]];
   const tour = (tt) => { let s = tt % TOUR.reduce((a, x) => a + x[2], 0); for (const [a, g, d] of TOUR) { if (s < d) return [a, g]; s -= d; } return [0, 0]; };
@@ -540,7 +541,7 @@ function start(mount) {
       glowSum += l.on;
     });
     const glow = glowSum / lamps.length;
-    lampLights.forEach((pl, j) => { pl.intensity = (lamps[j * 2].on + lamps[j * 2 + 1].on) * 0.5 * 2600; });
+    lampLights.forEach((pl, j) => { let o = 0; for (let q = 0; q < 4; q++) o += lamps[j * 4 + q].on; pl.intensity = o * 0.25 * 2600; });
     for (const m of glassMats) { m.emissiveIntensity = glow * 0.9; }
     hemi.intensity = 1.1 - glow * 0.45;
     key.intensity = 1.4 - glow * 0.6;
