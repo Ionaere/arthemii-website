@@ -92,11 +92,11 @@
     <main style="padding-top:calc(72px + 2rem)">
         <section class="section">
             <div class="container" style="max-width:1000px">
-                <a href="../" style="font-size:0.875rem;color:var(--text-secondary);display:inline-block;margin-bottom:var(--spacing-md)">← Zurück zur Galerie</a>
+                <a href="../../artworks/" data-gallery-back="← Zurück zur Galerie" style="font-size:0.875rem;color:var(--text-secondary);display:inline-block;margin-bottom:var(--spacing-md)">← Zurück zu den Kunstwerken</a>
                 <div class="photo-view" style="border-radius:12px;overflow:hidden;margin-bottom:var(--spacing-md);background:var(--bg-alt)">
                     <picture><source type="image/webp" srcset="../../../img/opt/double-vitrage-01-800.webp?v=2 800w, ../../../img/opt/double-vitrage-01-1600.webp?v=2 1600w, ../../../img/opt/double-vitrage-01-2400.webp?v=2 2400w" sizes="(max-width: 1000px) 100vw, 1000px"><img src="../../../img/opt/double-vitrage-01-1600.jpg?v=2" alt="Double Vitrage — Arthemii Ionaere" style="width:100%;display:block"></picture>
                     <a class="photo-view__arrow photo-view__arrow--prev" href="../flame/" rel="prev" aria-label="Previous photo: Flame"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
-                    <a class="photo-view__arrow photo-view__arrow--next" href="../exhibition-piece/" rel="next" aria-label="Next photo: Epsilon Y"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+                    <a class="photo-view__arrow photo-view__arrow--next" href="../glass-lamp-sculpture/" rel="next" aria-label="Next photo: Frame Sculpting"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
                 </div>
                 <div class="photo-more">
                     <div class="photo-more__item" style="flex:2.492 1 0"><picture><source type="image/webp" srcset="../../img/opt/double-vitrage-02-800.webp?v=3 800w, ../../img/opt/double-vitrage-02-1600.webp?v=3 1600w, ../../img/opt/double-vitrage-02-2400.webp?v=3 2400w" sizes="(max-width: 640px) 100vw, 1000px"><img src="../../img/opt/double-vitrage-02-1600.jpg?v=3" alt="Double Vitrage — Arthemii Ionaere" loading="lazy" decoding="async"></picture></div>
@@ -104,10 +104,10 @@
                 <h1 style="font-family:var(--font-serif);font-size:clamp(1.25rem,3vw,1.75rem);font-weight:400;margin-bottom:var(--spacing-xs)">Double Vitrage</h1>
                 <p style="color:var(--text-secondary);font-size:0.9375rem;line-height:1.7">Ein doppeltes Glasbild: Zwei Schichten Bleiglas liegen übereinander, sodass sich Linien und Farben überlagern und eine Tiefenwirkung entsteht, die sich mit dem Licht und dem Blickwinkel verändert.</p>
                 <p style="color:var(--text-tertiary);font-size:0.8125rem;margin-top:var(--spacing-sm)">2020 · ca. 60 × 180 cm · zwei Schichten Bleiglas</p>
-                <nav class="photo-nav" aria-label="Gallery photos">
+                <nav class="photo-nav" data-gallery='{&quot;prev&quot;: [&quot;../flame/?from=gallery&quot;, &quot;Flame&quot;], &quot;next&quot;: [&quot;../exhibition-piece/?from=gallery&quot;, &quot;Epsilon Y&quot;], &quot;count&quot;: &quot;20 / 32&quot;}' aria-label="Gallery photos">
                     <a class="photo-nav__link photo-nav__link--prev" href="../flame/" rel="prev"><span class="photo-nav__dir">&larr; <span>Zurück</span></span><span class="photo-nav__title">Flame</span></a>
-                    <span class="photo-nav__count">18 / 31</span>
-                    <a class="photo-nav__link photo-nav__link--next" href="../exhibition-piece/" rel="next"><span class="photo-nav__dir"><span>Weiter</span> &rarr;</span><span class="photo-nav__title">Epsilon Y</span></a>
+                    <span class="photo-nav__count">13 / 26</span>
+                    <a class="photo-nav__link photo-nav__link--next" href="../glass-lamp-sculpture/" rel="next"><span class="photo-nav__dir"><span>Weiter</span> &rarr;</span><span class="photo-nav__title">Frame Sculpting</span></a>
                 </nav>
             </div>
         </section>
@@ -159,7 +159,7 @@
         c.onmouseleave=function(){v.pause();v.currentTime=0};
     })(vcs[i])};
     </script>
-    <script src="../../../photo-nav.js?v=20261123p"></script>
+    <script src="../../../photo-nav.js?v=20261129a"></script>
     <script src="../../../smooth-scroll.js?v=20261124saf" defer></script>
     <script src="../../../i18n.js?v=20261126gv"></script>
 </body>

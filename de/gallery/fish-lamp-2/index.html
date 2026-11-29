@@ -92,10 +92,10 @@
     <main style="padding-top:calc(72px + 2rem)">
         <section class="section">
             <div class="container" style="max-width:1000px">
-                <a href="../" style="font-size:0.875rem;color:var(--text-secondary);display:inline-block;margin-bottom:var(--spacing-md)">← Zurück zur Galerie</a>
+                <a href="../../artworks/" data-gallery-back="← Zurück zur Galerie" style="font-size:0.875rem;color:var(--text-secondary);display:inline-block;margin-bottom:var(--spacing-md)">← Zurück zu den Kunstwerken</a>
                 <div class="photo-view" style="border-radius:12px;overflow:hidden;margin-bottom:var(--spacing-md);background:var(--bg-alt)">
                     <picture><source type="image/webp" srcset="../../../img/opt/fish-lamp-2-main-800.webp 800w, ../../../img/opt/fish-lamp-2-main-1600.webp 1600w, ../../../img/opt/fish-lamp-2-main-2400.webp 2400w" sizes="(max-width: 1000px) 100vw, 1000px"><img src="../../../img/opt/fish-lamp-2-main-1600.jpg" alt="Fish Lamp 2 — Arthemii Ionaere" style="width:100%;display:block"></picture>
-                    <a class="photo-view__arrow photo-view__arrow--prev" href="../fish-lamp/" rel="prev" aria-label="Previous photo: Fish Lamp 1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+                    <a class="photo-view__arrow photo-view__arrow--prev" href="../workshop-scene/" rel="prev" aria-label="Previous photo: Albert Hofmann"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
                     <a class="photo-view__arrow photo-view__arrow--next" href="../flame/" rel="next" aria-label="Next photo: Flame"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
                 </div>
                 <div class="photo-more">
@@ -105,9 +105,9 @@
                 <h1 style="font-family:var(--font-serif);font-size:clamp(1.25rem,3vw,1.75rem);font-weight:400;margin-bottom:var(--spacing-xs)">Fish Lamp 2</h1>
                 <p style="color:var(--text-secondary);font-size:0.9375rem;line-height:1.7">Eine horizontale Lichtskulptur aus dem Projekt Glass Parts Sculpting, aus gebogenem Farbglas mit dichroitischer Folie und eingebauten Lampen. Je nach Blickwinkel und Licht wechseln die dichroitischen Flächen durch das ganze Farbspektrum.</p>
                 <p style="color:var(--text-tertiary);font-size:0.8125rem;margin-top:var(--spacing-sm)">2023 · Glass Parts Sculpting · ca. 150 × 35 × 45 cm · gebogenes Farbglas, dichroitische Folie, eingebaute Lampen · Berlin</p>
-                <nav class="photo-nav" aria-label="Gallery photos">
-                    <a class="photo-nav__link photo-nav__link--prev" href="../fish-lamp/" rel="prev"><span class="photo-nav__dir">&larr; <span>Zurück</span></span><span class="photo-nav__title">Fish Lamp 1</span></a>
-                    <span class="photo-nav__count">16 / 29</span>
+                <nav class="photo-nav" data-gallery='{&quot;prev&quot;: [&quot;../fish-lamp/?from=gallery&quot;, &quot;Fish Lamp 1&quot;], &quot;next&quot;: [&quot;../flame/?from=gallery&quot;, &quot;Flame&quot;], &quot;count&quot;: &quot;18 / 32&quot;}' aria-label="Gallery photos">
+                    <a class="photo-nav__link photo-nav__link--prev" href="../workshop-scene/" rel="prev"><span class="photo-nav__dir">&larr; <span>Zurück</span></span><span class="photo-nav__title">Albert Hofmann</span></a>
+                    <span class="photo-nav__count">11 / 26</span>
                     <a class="photo-nav__link photo-nav__link--next" href="../flame/" rel="next"><span class="photo-nav__dir"><span>Weiter</span> &rarr;</span><span class="photo-nav__title">Flame</span></a>
                 </nav>
             </div>
@@ -160,7 +160,7 @@
         c.onmouseleave=function(){v.pause();v.currentTime=0};
     })(vcs[i])};
     </script>
-    <script src="../../../photo-nav.js?v=20261123p"></script>
+    <script src="../../../photo-nav.js?v=20261129a"></script>
     <script src="../../../smooth-scroll.js?v=20261124saf" defer></script>
     <script src="../../../i18n.js?v=20261126gv"></script>
 </body>
