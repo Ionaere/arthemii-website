@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="How Arthemii Ionaere's Epsilon Y is built: a steel tube spine, frames of square profile set on edge, brass H-came and dichroic slumped glass, lit from within. An interactive exploded view.">
+    <meta name="theme-color" content="#fafafa">
+    <title>Epsilon Y — How It's Made: A Detailed Breakdown | Arthemii Ionaere</title>
+    <meta name="i18n-title" content="Epsilon Y — Arthemii Ionaere">
+    <link rel="canonical" href="https://ionaere.com/projects/epsilon-y/">
+    <link rel="alternate" hreflang="en" href="https://ionaere.com/projects/epsilon-y/">
+    <link rel="alternate" hreflang="de" href="https://ionaere.com/de/projects/epsilon-y/">
+    <link rel="alternate" hreflang="es" href="https://ionaere.com/es/projects/epsilon-y/">
+    <link rel="alternate" hreflang="fr" href="https://ionaere.com/fr/projects/epsilon-y/">
+    <link rel="alternate" hreflang="it" href="https://ionaere.com/it/projects/epsilon-y/">
+    <link rel="alternate" hreflang="x-default" href="https://ionaere.com/projects/epsilon-y/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Arthemii Ionaere">
+    <meta property="og:title" content="Epsilon Y — How It's Made: A Detailed Breakdown | Arthemii Ionaere">
+    <meta property="og:description" content="How Arthemii Ionaere's Epsilon Y is built: a steel tube spine, frames of square profile set on edge, brass H-came and dichroic slumped glass, lit from within. An interactive exploded view.">
+    <meta property="og:url" content="https://ionaere.com/projects/epsilon-y/">
+    <meta property="og:image" content="https://ionaere.com/img/opt/2024-02-IMG_1542-1600.jpg">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300..700;1,300..700&family=Italiana&family=Manrope:wght@300..700&display=swap" rel="stylesheet">
+    <link rel="icon" href="../../img/2024-05-cropped-Screenshot-2024-05-25-at-06.54.34-32x32.jpg" sizes="32x32">
+    <link rel="stylesheet" href="../../styles.css?v=20261126dv">
+    <style>
+        .header { transform: none !important; animation: none !important; }
+        .reveal, .video-card, .work-card, .philosophy-card, .exhibition-block, .tech-block {
+            opacity: 1 !important; transform: none !important; transition: none !important;
+        }
+        .hero__eyebrow, .hero__title, .hero__subtitle, .hero__desc, .hero__actions, .hero__image {
+            opacity: 1 !important; transform: none !important; animation: none !important;
+        }
+        /* ===== Projects page: all photos visible inside the screen, uncropped =====
+           Photos sit in rows of equal height that fill the width exactly (each keeps its proportions, --r);
+           the row grouping is computed by the script at the bottom and redone on resize. */
+        .tech-block__inner { grid-template-columns: 1fr; gap: var(--spacing-md); }
+        .tech-block__inner > div:first-child { max-width: 720px; }
+        .tech-gallery { display: flex; flex-wrap: wrap; gap: var(--gap); --gap: 8px; min-width: 0; }
+        /* Fallback before the script runs: proportional flex rows */
+        .tech-gallery .tech-block__photo {
+            flex: var(--r) 1 calc(var(--r) * 220px);
+            aspect-ratio: var(--r);
+            min-width: 0;
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+            cursor: zoom-in;
+        }
+        .tech-gallery .tech-video {
+            flex: var(--r) 1 calc(var(--r) * 220px);
+            aspect-ratio: var(--r);
+            min-width: 0;
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+            background: #111;
+        }
+        .tech-gallery .tech-video video { display: block; width: 100%; height: 100%; object-fit: cover; }
+        .tech-gallery.is-laid-out .tech-block__photo, .tech-gallery.is-laid-out .tech-video { flex: none; }
+        .tech-gallery .tech-block__photo picture,
+        .tech-gallery .tech-block__photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+        @media (max-width: 768px) { .tech-gallery { --gap: 6px; } }
+        /* Subtitle in the Ionaere Studio style: wide-spaced capitals with rules on both sides */
+        .page-top .section__header .section__title {
+            display: inline-flex; align-items: center; gap: 0.9rem; flex-wrap: nowrap;
+            font-family: 'Italiana', var(--font-serif) !important; font-weight: 400 !important;
+            text-transform: uppercase; letter-spacing: 0.3em !important; line-height: 1.2 !important;
+            font-size: clamp(0.95rem, 1.45vw, 1.35rem) !important; color: var(--text);
+        }
+        .page-top .section__header .section__title::before,
+        .page-top .section__header .section__title::after { content: ""; flex: none; width: clamp(20px, 2.4vw, 40px); height: 1px; background: #bdbdbd; }
+        .page-top .section__header .section__title::after { margin-left: -0.3em; }
+        @media (max-width: 640px) {
+            .page-top .section__header .section__title { font-size: 0.85rem !important; letter-spacing: 0.2em !important; gap: 0.5rem; }
+            .page-top .section__header .section__title::before, .page-top .section__header .section__title::after { width: 14px; }
+            .page-top .section__header .section__title::after { margin-left: -0.2em; }
+        }
+        .tech-block__more { display: inline-block; margin-top: var(--spacing-sm); font-size: 0.875rem; letter-spacing: 0.04em; color: var(--text); border-bottom: 1px solid currentColor; padding-bottom: 2px; }
+        .tech-block__more:hover { opacity: 0.6; }
+        /* ===== Kinetic Prizm page ===== */
+        .kp-back { display: inline-block; font-size: 0.8125rem; color: var(--text-secondary); margin-bottom: var(--spacing-md); }
+        .kp-back:hover { color: var(--text); }
+        .kp-videos { grid-template-columns: repeat(2, 1fr); margin: var(--spacing-lg) 0; }
+        .kp-videos .video-card__embed { aspect-ratio: 16/9; }
+        .kp-videos .video-card__title { margin: 0.6rem 0 0; font-family: var(--font-serif); font-size: 1.0625rem; font-weight: 400; }
+        .kp-videos .video-card__desc { margin: 0.15rem 0 0; font-size: 0.8125rem; color: var(--text-tertiary); }
+        @media (max-width: 768px) { .kp-videos { grid-template-columns: 1fr; gap: var(--spacing-md); } }
+        .kp-text { max-width: 720px; margin: 0 0 var(--spacing-lg); }
+        .kp-h { font-family: var(--font-serif); font-size: clamp(1.25rem, 2.5vw, 1.75rem); font-weight: 400; margin: var(--spacing-lg) 0 var(--spacing-sm); }
+        .kp-text p, .kp-list { color: var(--text-secondary); line-height: 1.7; }
+        .kp-list { padding-left: 1.1rem; margin: 0 0 var(--spacing-sm); }
+        .kp-list li { margin-bottom: 0.4rem; }
+        .kp-yt { margin-top: var(--spacing-md); font-size: 0.875rem; }
+        .kp-yt a { border-bottom: 1px solid currentColor; padding-bottom: 2px; }
+        .kp-yt a:hover { opacity: 0.6; }
+        /* ===== Frame Sculpting: how it's made ===== */
+        .fs-hint { max-width: 720px; margin: 0 0 var(--spacing-md); font-size: 0.875rem; color: var(--text-tertiary); line-height: 1.6; }
+        .fs-figure { margin: var(--spacing-md) 0 var(--spacing-lg); min-height: 520px; }
+        .fs-steps { list-style: none; padding: 0; margin: 0 0 var(--spacing-sm); counter-reset: fs; }
+        .fs-steps li { counter-increment: fs; position: relative; padding-left: 2.4rem; margin-bottom: var(--spacing-sm); }
+        .fs-steps li::before { content: counter(fs, decimal-leading-zero); position: absolute; left: 0; top: 0.2rem; font-size: 0.75rem; letter-spacing: 0.08em; color: var(--text-tertiary); }
+        .fs-step-t { font-family: var(--font-serif); font-size: 1.125rem; font-weight: 400; margin: 0 0 0.2rem; color: var(--text); }
+        .fs-steps p { margin: 0; color: var(--text-secondary); line-height: 1.7; }
+        .fs-spec { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1.6rem; margin: 0 0 var(--spacing-md); color: var(--text-secondary); }
+        .fs-spec dt { color: var(--text-tertiary); }
+        .fs-spec dd { margin: 0; }
+        .fs-note { font-size: 0.8125rem; color: var(--text-tertiary); line-height: 1.6; }
+        html[dir="rtl"] .fs-steps li { padding-left: 0; padding-right: 2.4rem; }
+        html[dir="rtl"] .fs-steps li::before { left: auto; right: 0; }
+        @media (max-width: 640px) { .fs-figure { min-height: 0; } }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <a href="../../" class="header__logo">Ionaere Studio</a>
+        <nav class="header__nav">
+            <a href="../../about/" class="header__link">About</a>
+            <a href="../../works/" class="header__link">Works</a>
+            <a href="../../projects/" class="header__link">Projects</a>
+            <a href="../../exhibitions/" class="header__link">Exhibitions</a>
+            <a href="../../artworks/" class="header__link">Artworks</a>
+            <a href="../../architecture/" class="header__link">Architecture</a>
+            <a href="../../drawings/" class="header__link">Drawings</a>
+            <a href="../../working-moments/" class="header__link">Workshop</a>
+            <a href="../../videos/" class="header__link">Videos</a>
+            <a href="../../gallery/" class="header__link">Gallery</a>
+            <a href="../../contact/" class="header__link">Contact</a>
+            <div class="header__lang" role="group" aria-label="Language">
+                <button type="button" class="header__lang-btn is-active" data-lang="en" aria-label="English">EN</button>
+                <button type="button" class="header__lang-btn" data-lang="de" aria-label="Deutsch">DE</button>
+                <button type="button" class="header__lang-btn" data-lang="es" aria-label="Español">ES</button>
+                <button type="button" class="header__lang-btn" data-lang="fr" aria-label="Français">FR</button>
+                <button type="button" class="header__lang-btn" data-lang="ru" aria-label="Русский">RU</button>
+            </div>
+        </nav>
+        <button class="header__menu-btn" id="menuBtn" aria-label="Menu"><span></span><span></span></button>
+    </header>
+    <div class="mobile-nav" id="mobileNav">
+        <button class="mobile-nav__close" id="mobileNavClose" aria-label="Close"></button>
+        <a href="../../about/" class="mobile-nav__link">About</a>
+        <a href="../../works/" class="mobile-nav__link">Works</a>
+        <a href="../../projects/" class="mobile-nav__link">Projects</a>
+        <a href="../../exhibitions/" class="mobile-nav__link">Exhibitions</a>
+        <a href="../../artworks/" class="mobile-nav__link">Artworks</a>
+        <a href="../../architecture/" class="mobile-nav__link">Architecture</a>
+        <a href="../../drawings/" class="mobile-nav__link">Drawings</a>
+        <a href="../../working-moments/" class="mobile-nav__link">Workshop</a>
+        <a href="../../videos/" class="mobile-nav__link">Videos</a>
+        <a href="../../gallery/" class="mobile-nav__link">Gallery</a>
+        <a href="../../contact/" class="mobile-nav__link">Contact</a>
+        <div class="header__lang" role="group" aria-label="Language">
+            <button type="button" class="header__lang-btn is-active" data-lang="en" aria-label="English">EN</button>
+            <button type="button" class="header__lang-btn" data-lang="de" aria-label="Deutsch">DE</button>
+            <button type="button" class="header__lang-btn" data-lang="es" aria-label="Español">ES</button>
+            <button type="button" class="header__lang-btn" data-lang="fr" aria-label="Français">FR</button>
+            <button type="button" class="header__lang-btn" data-lang="ru" aria-label="Русский">RU</button>
+        </div>
+    </div>
+    <main style="padding-top:calc(72px + 2rem)">
+        <section class="section" id="epsilon-y">
+            <div class="container">
+                <a href="../../#projects" class="kp-back">← Back to Projects</a>
+                <div class="page-top page-top--stack">
+                    <div class="page-wordmark"><div class="page-wordmark__inner"><span class="page-wordmark__rule" aria-hidden="true"></span><div class="page-wordmark__name">Epsilon Y</div><span class="page-wordmark__rule" aria-hidden="true"></span></div></div>
+                    <header class="section__header reveal">
+                        <h1 class="section__title">How it's made: a detailed breakdown</h1>
+                        <p class="section__desc">Epsilon Y, 2020: an ellipsoid light sculpture from the Frame Sculpting series, about 180 × 50 × 50 cm, in steel, brass and glass covered with dichroic film, lit from within. Here it is taken apart, layer by layer.</p>
+                    </header>
+                </div>
+                <p class="fs-hint">Press “Take apart” to lift the glass out of its frames and “Light” to switch the lamps on. Move the pointer across the sculpture to see the dichroic glass change colour; hover over any part to see what it is.</p>
+                <div id="fs-figure" class="fs-figure"></div>
+                <div class="kp-text">
+                    <h2 class="kp-h">How it is built</h2>
+                    <ol class="fs-steps">
+                        <li><h3 class="fs-step-t">The tube is the spine</h3><p>A 20 mm square steel tube runs the full length of the piece. The wiring runs inside it, and the sculpture hangs from it on a single rod.</p></li>
+                        <li><h3 class="fs-step-t">Frames welded on</h3><p>The frames are made of 10 mm square profile set on edge, welded from straight lengths and bent along the ellipsoid. They are welded to the tube and to each other with 10 mm profile.</p></li>
+                        <li><h3 class="fs-step-t">Brass came on the edge</h3><p>A brass H-came sits with one channel centred on the inner corner of the profile, its flanges resting on the two faces.</p></li>
+                        <li><h3 class="fs-step-t">Glass in the channel</h3><p>The glass is slumped in the kiln to the radius of its frame, covered with dichroic film and set into the second channel of the came. The film shifts through the whole spectrum as the angle changes.</p></li>
+                        <li><h3 class="fs-step-t">Light from within</h3><p>Through holes in the tube the wire reaches the lamp sockets on welded brackets under it. Each lamp lies along the tube; its socket is hidden in a small steel box.</p></li>
+                    </ol>
+                    <h2 class="kp-h">The frame edge in section</h2>
+                    <p>A 10 mm square profile turned on edge offers the came a corner. The H-came sits on it with its outer channel, and the glass in the inner channel is held along the whole outline of the frame.</p>
+                    <h2 class="kp-h">Specification</h2>
+                    <dl class="fs-spec">
+                        <dt>Year</dt><dd>2020</dd>
+                        <dt>Size</dt><dd>≈ 180 × 50 × 50 cm</dd>
+                        <dt>Materials</dt><dd>steel, brass, glass, dichroic film</dd>
+                        <dt>Structure</dt><dd>20 mm tube, 10 mm ties</dd>
+                        <dt>Frames</dt><dd>10 mm square profile on edge</dd>
+                        <dt>Light</dt><dd>built-in lamps, wiring inside the tube</dd>
+                        <dt>Display</dt><dd>suspended or on a pedestal</dd>
+                    </dl>
+                    <p class="fs-note">Construction as described by the artist for the Frame Sculpting series. The shapes and colours of the panels, the positions of the ties and lamps, and the suspension are drawn from photographs of Epsilon Y.</p>
+                    <p class="kp-yt"><a href="../../gallery/exhibition-piece/">View Epsilon Y in the gallery →</a></p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <div class="footer__inner">
+                <div class="footer__brand">Arthemii Ionaere</div>
+                <nav class="footer__nav">
+                    <a href="../../about/" class="footer__link">About</a>
+                    <a href="../../works/" class="footer__link">Works</a>
+                    <a href="../../exhibitions/" class="footer__link">Exhibitions</a>
+                    <a href="../../gallery/" class="footer__link">Gallery</a>
+                    <a href="../../contact/" class="footer__link">Contact</a>
+                </nav>
+                <div class="footer__contacts">
+                    <a class="footer__instagram" href="https://www.instagram.com/ionaerestudio/" target="_blank" rel="noopener" aria-label="Instagram @ionaerestudio">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><defs><radialGradient id="footerIgGradient" cx="30%" cy="107%" r="150%"><stop offset="0" stop-color="#fdf497"/><stop offset="0.05" stop-color="#fdf497"/><stop offset="0.45" stop-color="#fd5949"/><stop offset="0.6" stop-color="#d6249f"/><stop offset="0.9" stop-color="#285aeb"/></radialGradient></defs><rect width="24" height="24" rx="6.5" fill="url(#footerIgGradient)"/><rect x="5" y="5" width="14" height="14" rx="4.2" fill="none" stroke="#fff" stroke-width="1.7"/><circle cx="12" cy="12" r="3.3" fill="none" stroke="#fff" stroke-width="1.7"/><circle cx="16.4" cy="7.6" r="1.05" fill="#fff"/></svg>
+                        <span>@ionaerestudio</span>
+                    </a>
+                    <a class="footer__email" href="mailto:info@ionaere.com">info@ionaere.com</a>
+                </div>
+                <div class="footer__copy">&copy; 2026 Arthemii Ionaere</div>
+            </div>
+        </div>
+    </footer>
+    <script>
+    var mb=document.getElementById("menuBtn"),mn=document.getElementById("mobileNav"),mc=document.getElementById("mobileNavClose");
+    if(mb&&mn)mb.onclick=function(){mn.classList.add("is-open")};
+    if(mc&&mn)mc.onclick=function(){mn.classList.remove("is-open")};
+    if(mn){var ls=mn.querySelectorAll("a");for(var i=0;i<ls.length;i++)ls[i].onclick=function(){mn.classList.remove("is-open")}};
+    var yts=document.querySelectorAll(".yt-placeholder");
+    for(var i=0;i<yts.length;i++){(function(el){
+        el.onclick=function(){
+            var id=this.getAttribute("data-yt");
+            var f=document.createElement("iframe");
+            f.src="https://www.youtube.com/embed/"+id+"?autoplay=1&mute=0&controls=1&rel=0";
+            f.allow="accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture";
+            f.allowFullscreen=true;
+            f.style.cssText="width:100%;height:100%;border:none";
+            this.parentNode.replaceChild(f,this);
+        };
+    })(yts[i])};
+    var vcs=document.querySelectorAll(".video-card");
+    for(var i=0;i<vcs.length;i++){(function(c){
+        var v=c.querySelector("video");if(!v)return;
+        c.onmouseenter=function(){v.play().catch(function(){})};
+        c.onmouseleave=function(){v.pause();v.currentTime=0};
+    })(vcs[i])};
+    </script>
+    <script>
+    /* Projects page: justified rows — every photo visible, uncropped, nothing wider than the screen */
+    (function () {
+        var galleries = document.querySelectorAll('.tech-gallery');
+        function target(w) { return w < 500 ? 150 : w < 900 ? 210 : 300; }   // preferred row height (px)
+        function layout(g) {
+            var W = g.clientWidth; if (!W) return;
+            var gap = parseFloat(getComputedStyle(g).columnGap) || 8;
+            var items = Array.prototype.slice.call(g.querySelectorAll('.tech-block__photo, .tech-video'));
+            var H = target(W);
+            var maxH = Math.min(H * 1.6, window.innerHeight * 0.8);
+            var row = [], sum = 0, lastH = 0;
+            function place(r, h) {
+                lastH = h;
+                r.forEach(function (it) {
+                    it.style.width = Math.floor(it._r * h * 100) / 100 + 'px';
+                    it.style.height = Math.floor(h * 100) / 100 + 'px';
+                });
+            }
+            items.forEach(function (it) {
+                it._r = parseFloat(getComputedStyle(it).getPropertyValue('--r')) || 1.5;
+                row.push(it); sum += it._r;
+                var h = (W - gap * (row.length - 1)) / sum;
+                if (h <= H) { place(row, Math.min(h, maxH)); row = []; sum = 0; }
+            });
+            if (row.length) {
+                // last row: same height as the rows above (fills the width only if that makes it smaller)
+                var h = (W - gap * (row.length - 1)) / sum;
+                place(row, Math.min(h, lastH || H, maxH));
+            }
+            g.classList.add('is-laid-out');
+        }
+        function all() { for (var i = 0; i < galleries.length; i++) layout(galleries[i]); }
+        all();
+        var t; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(all, 100); });
+    })();
+    </script>
+    <script src="../../lightbox.js"></script>
+    <script src="../../tech-video.js"></script>
+    <script src="../../video-lightbox.js"></script>
+    <script src="../../yt-autoplay.js?v=20261123a"></script>
+    <script src="../../smooth-scroll.js?v=20261124saf" defer></script>
+    <script src="../../i18n.js?v=20261129fs"></script>
+    <script src="../../page-wordmark.js?v=20261126st" defer></script>
+    <script src="../../projects/epsilon-y/figure.js?v=20261129fs" defer></script>
+</body>
+</html>
