@@ -16,7 +16,7 @@ window.I18N_DATA["ko"] = {
   "Glass in the channel": "홈 속의 유리",
   "The glass is slumped in the kiln to the radius of its frame, covered with dichroic film and set into the second channel of the came. The film shifts through the whole spectrum as the angle changes.": "유리는 가마에서 해당 프레임의 곡률에 맞춰 구부리고 다이크로익 필름을 입힌 뒤 케임의 다른 쪽 홈에 끼웁니다. 보는 각도가 바뀌면 필름의 색이 스펙트럼 전체에 걸쳐 변합니다.",
   "Light from within": "안에서 나오는 빛",
-  "Through holes in the tube the wire reaches the lamp sockets on welded brackets under it. Each lamp lies along the tube; its socket is hidden in a small steel box.": "전선은 파이프의 구멍을 통해 그 아래에 용접된 브래킷 위의 소켓으로 이어집니다. 램프는 모두 파이프를 따라 누워 있고, 소켓은 작은 강철 상자 안에 숨겨져 있습니다.",
+  "Through holes in the tube the wire reaches the lamp sockets on welded brackets above and below it. The lamps lie along the tube in pairs, their sockets back to back and the bulbs pointing away from each other; each socket is hidden in a small steel box.": "전선은 파이프의 구멍을 통해 그 위아래에 용접된 브래킷 위의 소켓으로 이어집니다. 램프는 두 개씩 짝을 지어 파이프를 따라 누워 있으며, 소켓은 서로 등을 맞대고 전구는 서로 반대 방향을 향합니다. 소켓은 각각 작은 강철 상자 안에 숨겨져 있습니다.",
   "The frame edge in section": "프레임 가장자리 단면",
   "A 10 mm square profile turned on edge offers the came a corner. The H-came sits on it with its outer channel, and the glass in the inner channel is held along the whole outline of the frame.": "모서리를 세운 10 mm 각관은 케임 쪽으로 모서리 하나를 내밉니다. H형 케임은 바깥쪽 홈으로 그 모서리에 올라앉고, 안쪽 홈에 끼운 유리는 프레임의 윤곽 전체를 따라 고정됩니다.",
   "Specification": "사양",

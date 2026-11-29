@@ -16,7 +16,7 @@ window.I18N_DATA["ar"] = {
   "Glass in the channel": "الزجاج في القناة",
   "The glass is slumped in the kiln to the radius of its frame, covered with dichroic film and set into the second channel of the came. The film shifts through the whole spectrum as the angle changes.": "يُشكَّل الزجاج في الفرن وفق نصف قطر إطاره، ويُكسى بغشاء ثنائي اللون، ثم يُثبَّت في القناة الثانية من شريط H. ومع تغيّر الزاوية يتنقّل لون الغشاء عبر الطيف كله.",
   "Light from within": "ضوء من الداخل",
-  "Through holes in the tube the wire reaches the lamp sockets on welded brackets under it. Each lamp lies along the tube; its socket is hidden in a small steel box.": "عبر ثقوب في الأنبوب يصل السلك إلى قواعد المصابيح المثبّتة على حوامل ملحومة أسفله. يمتد كل مصباح بمحاذاة الأنبوب، وتختفي قاعدته داخل علبة فولاذية صغيرة.",
+  "Through holes in the tube the wire reaches the lamp sockets on welded brackets above and below it. The lamps lie along the tube in pairs, their sockets back to back and the bulbs pointing away from each other; each socket is hidden in a small steel box.": "عبر ثقوب في الأنبوب يصل السلك إلى قواعد المصابيح المثبّتة على حوامل ملحومة أعلاه وأسفله. تمتد المصابيح بمحاذاة الأنبوب أزواجًا، قواعدها متلاصقة الظهر ومصابيحها متجهة بعيدًا عن بعضها، وتختفي كل قاعدة داخل علبة فولاذية صغيرة.",
   "The frame edge in section": "مقطع عرضي لحافة الإطار",
   "A 10 mm square profile turned on edge offers the came a corner. The H-came sits on it with its outer channel, and the glass in the inner channel is held along the whole outline of the frame.": "يوفّر المقطع المربّع قياس 10 mm المُدار على حرفه زاويةً يرتكز عليها الشريط. يجلس شريط H عليها بقناته الخارجية، ويُمسَك الزجاج في القناة الداخلية على امتداد محيط الإطار كله.",
   "Specification": "المواصفات",
