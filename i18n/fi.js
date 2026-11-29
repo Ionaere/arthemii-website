@@ -5,6 +5,8 @@ window.I18N_DATA["fi"] = {
   "How it's made: a detailed breakdown →": "Näin teos on tehty: yksityiskohtainen erittely →",
   "How it's made: explore it in 3D": "Näin se on tehty: tutki sitä 3D:nä",
   "How it's made: a detailed breakdown": "Näin teos on tehty: yksityiskohtainen erittely",
+  "How it's made": "Näin teos on tehty",
+  "Epsilon Y: a detailed breakdown": "Epsilon Y: yksityiskohtainen erittely",
   "Epsilon Y, 2020: an ellipsoid light sculpture from the Frame Sculpting series, about 180 × 50 × 50 cm, in steel, brass and glass covered with dichroic film, lit from within. Here it is taken apart, layer by layer.": "Epsilon Y, 2020: Frame Sculpting -sarjan ellipsoidin muotoinen valoveistos teräksestä, messingistä ja dikroisella kalvolla päällystetystä lasista, kooltaan noin 180 × 50 × 50 cm ja valaistu sisältä. Tässä teos on purettu osiin kerros kerrokselta.",
   "Press “Take apart” to lift the glass out of its frames and “Light” to switch the lamps on. Move the pointer across the sculpture to see the dichroic glass change colour; hover over any part to see what it is.": "Paina ”Pura osiin”, niin lasit nousevat irti kehyksistään, ja ”Valo”, niin lamput syttyvät. Liikuta osoitinta veistoksen yli, niin näet dikroisen lasin vaihtavan väriä; vie osoitin minkä tahansa osan päälle nähdäksesi, mikä se on.",
   "How it is built": "Miten teos on rakennettu",

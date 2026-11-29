@@ -5,6 +5,8 @@ window.I18N_DATA["tr"] = {
   "How it's made: a detailed breakdown →": "Nasıl yapıldı: ayrıntılı bir inceleme →",
   "How it's made: explore it in 3D": "Nasıl yapıldı: 3D olarak keşfedin",
   "How it's made: a detailed breakdown": "Nasıl yapıldı: ayrıntılı bir inceleme",
+  "How it's made": "Nasıl yapıldı",
+  "Epsilon Y: a detailed breakdown": "Epsilon Y: ayrıntılı bir inceleme",
   "Epsilon Y, 2020: an ellipsoid light sculpture from the Frame Sculpting series, about 180 × 50 × 50 cm, in steel, brass and glass covered with dichroic film, lit from within. Here it is taken apart, layer by layer.": "Epsilon Y, 2020: Frame Sculpting serisinden, çelik, pirinç ve dikroik film kaplı camdan yapılmış, yaklaşık 180 × 50 × 50 cm boyutlarında, elipsoit biçimli ve içten aydınlatmalı bir ışık heykeli. Burada katman katman parçalarına ayrılıyor.",
   "Press “Take apart” to lift the glass out of its frames and “Light” to switch the lamps on. Move the pointer across the sculpture to see the dichroic glass change colour; hover over any part to see what it is.": "“Parçalarına ayır” düğmesine bastığınızda camlar çerçevelerinden çıkar, “Işık” düğmesine bastığınızda lambalar yanar. Dikroik camın renk değiştirdiğini görmek için imleci heykelin üzerinde gezdirin; bir parçanın ne olduğunu görmek için imleci üzerine getirin.",
   "How it is built": "Yapım aşamaları",

@@ -5,6 +5,8 @@ window.I18N_DATA["ar"] = {
   "How it's made: a detailed breakdown →": "كيف صُنعت: شرح مفصّل →",
   "How it's made: explore it in 3D": "كيف صُنعت: استكشفها بالأبعاد الثلاثية",
   "How it's made: a detailed breakdown": "كيف صُنعت: شرح مفصّل",
+  "How it's made": "كيف صُنعت",
+  "Epsilon Y: a detailed breakdown": "Epsilon Y: شرح مفصّل",
   "Epsilon Y, 2020: an ellipsoid light sculpture from the Frame Sculpting series, about 180 × 50 × 50 cm, in steel, brass and glass covered with dichroic film, lit from within. Here it is taken apart, layer by layer.": "Epsilon Y، 2020: منحوتة ضوئية إهليلجية الشكل من سلسلة Frame Sculpting، أبعادها نحو 180 × 50 × 50 cm، من الفولاذ والنحاس الأصفر والزجاج المكسوّ بغشاء ثنائي اللون، مضاءة من الداخل. وهنا نفكّكها طبقةً تلو الأخرى.",
   "Press “Take apart” to lift the glass out of its frames and “Light” to switch the lamps on. Move the pointer across the sculpture to see the dichroic glass change colour; hover over any part to see what it is.": "اضغط «تفكيك» لرفع الزجاج من أطره، و«إضاءة» لتشغيل المصابيح. حرّك المؤشر فوق المنحوتة لترى الزجاج ثنائي اللون يتبدّل لونه، ومرّر المؤشر فوق أي جزء لمعرفة ماهيته.",
   "How it is built": "كيف بُنيت",
