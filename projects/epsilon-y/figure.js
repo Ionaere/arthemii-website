@@ -159,7 +159,9 @@ function start(mount) {
     PAR: [[0, -1], [0.11, 1], [1, 1], [0.89, -1]],
   };
   const BANDS = [
-    { id: "topArc", key: "panelTop", xa: -84, xb: 82, t0: 92, t1: 86, W: 5.5, s: 1.0, tilt: 0.05, shape: "PAR", out: 16, slant: 0.9, glass: ["cobalt", "sky", "clear", "cobalt", "aubergine", "cobalt"] },
+    // the upper arc is two frames with a slanted slit over the middle of the tube: the suspension rod passes through it
+    { id: "topArcL", key: "panelTop", xa: -84, xb: 2.508, t0: 92, t1: 88.873, W: 5.5, s: 1.0, tilt: 0.05, shape: "PAR", out: 16, slant: 0.9, glass: ["cobalt", "sky", "clear"] },
+    { id: "topArcR", key: "panelTop", xa: -2.508, xb: 84, t0: 89.054, t1: 85.928, W: 5.5, s: 1.0, tilt: 0.05, shape: "PAR", out: 16, slant: 0.9, glass: ["cobalt", "aubergine", "cobalt"] },
     { id: "bottomArc", key: "panelBottom", xa: -80, xb: 80, t0: -88, t1: -94, W: 5, s: 1.0, tilt: -0.05, shape: "PAR", flipV: true, out: 16, slant: -0.9, glass: ["cobalt", "ruby", "plum", "ruby", "cobalt"] },
     { id: "backUpper", key: "panelBackUp", xa: -66, xb: 80, t0: 132, t1: 150, W: 7, s: 0.95, tilt: 0.08, shape: "REF", out: 30, slant: 1.1, glass: ["aubergine", "emerald", "cobalt", "sky"] },
     { id: "backLower", key: "panelBackLow", xa: -60, xb: 76, t0: -142, t1: -124, W: 6.5, s: 0.96, tilt: -0.08, shape: "REF", flipV: true, flipU: true, out: 30, slant: -1.1, glass: ["plum", "cobalt", "teal", "plum"] },
