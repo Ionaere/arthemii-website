@@ -97,7 +97,7 @@
         .kp-yt a:hover { opacity: 0.6; }
         /* ===== Frame Sculpting: how it's made ===== */
         .fs-hint { max-width: 720px; margin: 0 0 var(--spacing-md); font-size: 0.875rem; color: var(--text-tertiary); line-height: 1.6; }
-        .fs-figure { margin: var(--spacing-md) 0 var(--spacing-lg); min-height: 520px; }
+        .fs-figure { margin: var(--spacing-md) 0 var(--spacing-lg); min-height: 420px; }
         .fs-steps { list-style: none; padding: 0; margin: 0 0 var(--spacing-sm); counter-reset: fs; }
         .fs-steps li { counter-increment: fs; position: relative; padding-left: 2.4rem; margin-bottom: var(--spacing-sm); }
         .fs-steps li::before { content: counter(fs, decimal-leading-zero); position: absolute; left: 0; top: 0.2rem; font-size: 0.75rem; letter-spacing: 0.08em; color: var(--text-tertiary); }
@@ -169,7 +169,7 @@
                         <p class="section__desc">Epsilon Y, 2020: una escultura de luz elipsoidal de la serie Frame Sculpting, de unos 180 × 50 × 50 cm, en acero, latón y vidrio cubierto con película dicroica, iluminada desde dentro. Aquí la desmontamos capa a capa.</p>
                     </header>
                 </div>
-                <p class="fs-hint">Pulsa «Desmontar» para sacar el vidrio de sus marcos y «Luz» para encender las lámparas. Mueve el cursor sobre la escultura para ver cómo cambia de color el vidrio dicroico; pásalo por cualquier pieza para ver qué es.</p>
+                <p class="fs-hint">Arrastra para girar la escultura y desplázate o pellizca para ampliar: al girar, el vidrio dicroico cambia de color. «Desmontar» saca el vidrio de sus marcos, «Luz» enciende las lámparas y, al pasar el cursor por una pieza, verás qué es.</p>
                 <div id="fs-figure" class="fs-figure"></div>
                 <div class="kp-text">
                     <h2 class="kp-h">Cómo está construida</h2>
@@ -287,8 +287,8 @@
     <script src="../../../video-lightbox.js"></script>
     <script src="../../../yt-autoplay.js?v=20261123a"></script>
     <script src="../../../smooth-scroll.js?v=20261124saf" defer></script>
-    <script src="../../../i18n.js?v=20261129fs"></script>
+    <script src="../../../i18n.js?v=20261129e3d"></script>
     <script src="../../../page-wordmark.js?v=20261126st" defer></script>
-    <script src="../../../projects/epsilon-y/figure.js?v=20261129fs" defer></script>
+    <script type="module" src="../../../projects/epsilon-y/figure.js?v=20261129e3d"></script>
 </body>
 </html>

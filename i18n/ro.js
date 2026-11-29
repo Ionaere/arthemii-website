@@ -1,6 +1,7 @@
 /* Arthemii Ionaere — Română translations, loaded by i18n.js on demand. Keys are the English texts. */
 window.I18N_DATA = window.I18N_DATA || {};
 window.I18N_DATA["ro"] = {
+  "Drag to turn the sculpture and scroll or pinch to zoom in: as it turns, the dichroic glass changes colour. “Take apart” lifts the glass out of its frames, “Light” switches the lamps on, and hovering over a part tells you what it is.": "Trageți pentru a roti sculptura și derulați sau depărtați degetele pentru a mări: pe măsură ce se rotește, sticla dicroică își schimbă culoarea. „Desfă” ridică sticla din rame, „Lumină” aprinde lămpile, iar dacă treceți peste o piesă, vedeți ce este.",
   "How it's made: a detailed breakdown →": "Cum a fost realizată: o prezentare detaliată →",
   "How it's made: a detailed breakdown": "Cum a fost realizată: o prezentare detaliată",
   "Epsilon Y, 2020: an ellipsoid light sculpture from the Frame Sculpting series, about 180 × 50 × 50 cm, in steel, brass and glass covered with dichroic film, lit from within. Here it is taken apart, layer by layer.": "Epsilon Y, 2020: o sculptură luminoasă elipsoidală din seria Frame Sculpting, de aproximativ 180 × 50 × 50 cm, din oțel, alamă și sticlă acoperită cu folie dicroică, luminată din interior. Aici este desfăcută strat cu strat.",
