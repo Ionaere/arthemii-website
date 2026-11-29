@@ -167,7 +167,6 @@ function start(mount) {
     { id: "backLower", key: "panelBackLow", xa: -60, xb: 76, t0: -142, t1: -124, W: 6.5, s: 0.96, tilt: -0.08, shape: "REF", flipV: true, flipU: true, out: 30, slant: -1.1, glass: ["plum", "cobalt", "teal", "plum"] },
     { id: "upperFront", key: "panelUpper", xa: -84, xb: 72, t0: 18, t1: 50, W: 8.5, s: 0.98, tilt: 0.1, shape: "REF", flipU: true, out: 42, slant: 1.0, glass: ["emerald", "ruby", "aubergine", "cobalt", "sky"] },
     { id: "lowerFront", key: "panelLower", xa: -54, xb: 84, t0: -38, t1: -8, W: 7.5, s: 1.0, tilt: -0.1, shape: "REF", out: 52, slant: 1.0, glass: ["amber", "garnet", "olive", "emerald"] },
-    { id: "lowSmall", key: "panelSmall", xa: -72, xb: -20, t0: -60, t1: -52, W: 4.5, s: 0.99, tilt: 0.06, shape: "PAR", out: 36, slant: 1.2, glass: ["ruby", "plum"] },
   ];
   const PROFILE = 0.62; // half size of the 10 mm frame profile; drawn turned 45°, a corner pointing into the frame
   const CAME_A = 0.5, CAME_B = 1.6; // the visible brass came: from just inside the frame line to over the glass edge, cm
