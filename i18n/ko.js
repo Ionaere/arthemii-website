@@ -32,6 +32,7 @@ window.I18N_DATA["ko"] = {
   "suspended or on a pedestal": "매달기 또는 받침대",
   "Construction as described by the artist for the Frame Sculpting series. The shapes and colours of the panels, the positions of the ties and lamps, and the suspension are drawn from photographs of Epsilon Y.": "구조는 작가가 Frame Sculpting 시리즈에 대해 설명한 내용을 따랐습니다. 패널의 형태와 색, 연결재와 램프의 위치, 매다는 방식은 Epsilon Y의 사진을 바탕으로 그렸습니다.",
   "View Epsilon Y in the gallery →": "갤러리에서 Epsilon Y 보기 →",
+  "The installation is made in the Glass Parts Sculpting technique: many coloured glass parts assembled on metal frames.": "이 설치 작품은 Glass Parts Sculpting 기법으로 제작되었습니다. 수많은 색유리 조각을 금속 프레임에 조립했습니다.",
   "A sculpture from the Glass Parts Sculpting series: coloured glass parts are assembled on one frame and set on a stand. It has no built-in lamps, but works as a prism: when light is aimed at it correctly, the glass casts coloured shadows onto the wall behind it.": "Glass Parts Sculpting 시리즈의 조각 작품으로, 색유리 조각들을 하나의 프레임에 조립해 받침대 위에 세웠습니다. 내장 조명은 없지만 프리즘처럼 작동합니다. 빛을 올바르게 비추면 유리가 뒤쪽 벽에 색색의 그림자를 드리웁니다.",
   "2026 · Glass Parts Sculpting · approx. 65 × 35 × 15 cm · coloured glass, brass · Berlin": "2026 · Glass Parts Sculpting · 약 65 × 35 × 15 cm · 색유리, 황동 · 베를린",
   "Rotating glass sculptures — 2024": "회전하는 유리 조각 — 2024",

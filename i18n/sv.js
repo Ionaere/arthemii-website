@@ -32,6 +32,7 @@ window.I18N_DATA["sv"] = {
   "suspended or on a pedestal": "hängande eller på sockel",
   "Construction as described by the artist for the Frame Sculpting series. The shapes and colours of the panels, the positions of the ties and lamps, and the suspension are drawn from photographs of Epsilon Y.": "Konstruktionen enligt konstnärens beskrivning för serien Frame Sculpting. Panelernas former och färger, stagens och lampornas placering samt upphängningen är ritade efter fotografier av Epsilon Y.",
   "View Epsilon Y in the gallery →": "Se Epsilon Y i galleriet →",
+  "The installation is made in the Glass Parts Sculpting technique: many coloured glass parts assembled on metal frames.": "Installationen är gjord i tekniken Glass Parts Sculpting: många färgade glasdelar monterade på metallramar.",
   "A sculpture from the Glass Parts Sculpting series: coloured glass parts are assembled on one frame and set on a stand. It has no built-in lamps, but works as a prism: when light is aimed at it correctly, the glass casts coloured shadows onto the wall behind it.": "En skulptur ur serien Glass Parts Sculpting: färgade glasdelar är monterade på en ram och placerade på ett stativ. Den har inga inbyggda lampor, men fungerar som ett prisma: när ljuset riktas rätt mot den kastar glaset färgade skuggor på väggen bakom.",
   "2026 · Glass Parts Sculpting · approx. 65 × 35 × 15 cm · coloured glass, brass · Berlin": "2026 · Glass Parts Sculpting · ca 65 × 35 × 15 cm · färgat glas, mässing · Berlin",
   "Rotating glass sculptures — 2024": "Roterande glasskulpturer — 2024",
