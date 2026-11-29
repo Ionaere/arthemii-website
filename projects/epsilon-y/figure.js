@@ -168,7 +168,7 @@ function start(mount) {
   ];
   // the frames are turned about the tube so that the gap between the upper arc and the upper back band comes
   // straight above the middle of the tube: the suspension rod goes up through that gap, not through the glass
-  const ROT = -22.5 * D2R;
+  const ROT = -26.5 * D2R;
   const PROFILE = 0.62; // half size of the 10 mm frame profile; drawn turned 45°, a corner pointing into the frame
   const CAME_A = 0.5, CAME_B = 1.6; // the visible brass came: from just inside the frame line to over the glass edge, cm
   const GLASS_IN = 1.25; // the glass edge sits in the came channel, this far inside the frame line, cm
