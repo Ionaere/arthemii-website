@@ -34,6 +34,10 @@
         .hero__eyebrow, .hero__title, .hero__subtitle, .hero__desc, .hero__actions, .hero__image {
             opacity: 1 !important; transform: none !important; animation: none !important;
         }
+            .photo-more { display: flex; gap: var(--spacing-sm, 12px); margin-bottom: var(--spacing-md); }
+        .photo-more__item { border-radius: 12px; overflow: hidden; background: var(--bg-alt); min-width: 0; }
+        .photo-more__item img { width: 100%; height: 100%; display: block; object-fit: cover; }
+        @media (max-width: 640px) { .photo-more { flex-direction: column; } .photo-more__item { flex: none !important; } }
     </style>
     <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "VisualArtwork", "name": "Glass Parts n. 3", "url": "https://ionaere.com/it/gallery/huweado-artwork/", "image": "https://ionaere.com/img/opt/2024-12-Arthemii-Ionaere-huweado-1600.jpg?v=2", "description": "Un'opera della serie Glass Parts: ali e lastre di vetro colorato montate su un'unica struttura in una composizione tridimensionale densa con luce integrata.", "artform": "Stained glass", "artMedium": "Glass", "creator": {"@type": "Person", "@id": "https://ionaere.com/#artist", "name": "Arthemii Ionaere", "url": "https://ionaere.com/"}}
@@ -97,7 +101,11 @@
                 <h1 style="font-family:var(--font-serif);font-size:clamp(1.25rem,3vw,1.75rem);font-weight:400;margin-bottom:var(--spacing-xs)">Glass Parts n. 3</h1>
                 <p style="color:var(--text-secondary);font-size:0.9375rem;line-height:1.7">Un&#x27;opera della serie Glass Parts: ali e lastre di vetro colorato montate su un&#x27;unica struttura in una composizione tridimensionale densa con luce integrata.</p>
                 <p style="color:var(--text-tertiary);font-size:0.8125rem;margin-top:var(--spacing-sm)">ca. 60 × 60 × 25 cm · vetro, struttura metallica, illuminazione integrata · Esposta: Enter the Void, Bashmet Centre (2023)</p>
-                <div class="photo-extra" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--spacing-sm);margin-top:var(--spacing-md);align-items:start"><div style="border-radius:12px;overflow:hidden;background:var(--bg-alt)"><picture><source type="image/webp" srcset="../../../img/opt/2024-12-Arthemii-Ionaere-huweado-800.webp?v=2 800w, ../../../img/opt/2024-12-Arthemii-Ionaere-huweado-1600.webp?v=2 1600w, ../../../img/opt/2024-12-Arthemii-Ionaere-huweado-2400.webp?v=2 2400w" sizes="(max-width: 1000px) 100vw, 1000px"><img src="../../../img/opt/2024-12-Arthemii-Ionaere-huweado-1600.jpg?v=2" alt="Glass Parts n. 3 — Arthemii Ionaere" loading="lazy" decoding="async" style="width:100%;display:block"></picture></div></div>
+                <div class="photo-extra" style="margin-top:var(--spacing-md)">
+                    <div class="photo-more">
+                        <div class="photo-more__item" style="flex:1.491 1 0"><picture><source type="image/webp" srcset="../../../img/opt/2024-12-Arthemii-Ionaere-huweado-800.webp?v=2 800w, ../../../img/opt/2024-12-Arthemii-Ionaere-huweado-1600.webp?v=2 1600w, ../../../img/opt/2024-12-Arthemii-Ionaere-huweado-2400.webp?v=2 2400w" sizes="(max-width: 640px) 100vw, 910px"><img src="../../../img/opt/2024-12-Arthemii-Ionaere-huweado-1600.jpg?v=2" alt="Glass Parts n. 3 — Arthemii Ionaere" loading="lazy" decoding="async" style="width:100%;display:block"></picture></div>
+                    </div>
+                </div>
                 <nav class="photo-nav" aria-label="Gallery photos">
                     <a class="photo-nav__link photo-nav__link--prev" href="../colored-glass-sculpture/" rel="prev"><span class="photo-nav__dir">&larr; <span>Precedente</span></span><span class="photo-nav__title">Epsilon S</span></a>
                     <span class="photo-nav__count">17 / 26</span>
