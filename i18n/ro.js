@@ -479,7 +479,6 @@ window.I18N_DATA["ro"] = {
   "Composition of three works": "Compoziție din trei lucrări",
   "Enter the Void — winter garden": "Enter the Void — grădina de iarnă",
   "Glass Kaleidoscope (36 panels)": "Glass Kaleidoscope (36 de panouri)",
-  "Stained Glass Aquarium": "Acvariu din vitraliu",
   "Architecture of Light — exhibition view": "Architecture of Light — vedere a expoziției",
   "Group exhibition, Bashmet Centre": "Expoziție de grup, Centrul Bașmet",
   "Experimental sculpture": "Sculptură experimentală",

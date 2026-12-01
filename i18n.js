@@ -147,7 +147,6 @@
     "Composition of three works": ["Komposition aus drei Arbeiten", "Composición de tres obras", "Composition de trois œuvres", "Композиция из трёх работ", "三件作品的组合", "3作品のコンポジション"],
     "Enter the Void — winter garden": ["Enter the Void — Wintergarten", "Enter the Void — jardín de invierno", "Enter the Void — jardin d'hiver", "Enter the Void — зимний сад", "Enter the Void — 冬季花园", "Enter the Void — ウィンターガーデン"],
     "Glass Kaleidoscope (36 panels)": ["Glass Kaleidoscope (36 Paneele)", "Glass Kaleidoscope (36 paneles)", "Glass Kaleidoscope (36 panneaux)", "Glass Kaleidoscope (36 панелей)", "Glass Kaleidoscope（36 块面板）", "Glass Kaleidoscope（パネル36枚）"],
-    "Stained Glass Aquarium": ["Glasmalerei-Aquarium", "Acuario de vitral", "Aquarium en vitrail", "Витражный аквариум", "彩色玻璃水族箱", "ステンドグラスの水槽"],
     "Architecture of Light — exhibition view": ["Architecture of Light — Ausstellungsansicht", "Architecture of Light — vista de la exposición", "Architecture of Light — vue de l'exposition", "Architecture of Light — вид экспозиции", "Architecture of Light — 展览现场", "Architecture of Light — 展示風景"],
     "Group exhibition, Bashmet Centre": ["Gruppenausstellung, Bashmet Centre", "Exposición colectiva, Bashmet Centre", "Exposition collective, Bashmet Centre", "Групповая выставка, Центр Башмета", "群展，巴什梅特中心", "グループ展、バシュメット・センター"],
     "Experimental sculpture": ["Experimentelle Skulptur", "Escultura experimental", "Sculpture expérimentale", "Экспериментальная скульптура", "实验雕塑", "実験的な彫刻"],

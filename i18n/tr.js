@@ -479,7 +479,6 @@ window.I18N_DATA["tr"] = {
   "Composition of three works": "Üç eserden kompozisyon",
   "Enter the Void — winter garden": "Enter the Void — kış bahçesi",
   "Glass Kaleidoscope (36 panels)": "Glass Kaleidoscope (36 panel)",
-  "Stained Glass Aquarium": "Vitray akvaryum",
   "Architecture of Light — exhibition view": "Architecture of Light — sergi görünümü",
   "Group exhibition, Bashmet Centre": "Karma sergi, Başmet Merkezi",
   "Experimental sculpture": "Deneysel heykel",

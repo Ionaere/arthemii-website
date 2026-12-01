@@ -479,7 +479,6 @@ window.I18N_DATA["nl"] = {
   "Composition of three works": "Compositie van drie werken",
   "Enter the Void — winter garden": "Enter the Void — wintertuin",
   "Glass Kaleidoscope (36 panels)": "Glass Kaleidoscope (36 panelen)",
-  "Stained Glass Aquarium": "Glas-in-lood-aquarium",
   "Architecture of Light — exhibition view": "Architecture of Light — tentoonstellingsbeeld",
   "Group exhibition, Bashmet Centre": "Groepstentoonstelling, Basjmet Centrum",
   "Experimental sculpture": "Experimentele sculptuur",

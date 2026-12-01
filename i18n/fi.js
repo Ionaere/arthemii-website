@@ -479,7 +479,6 @@ window.I18N_DATA["fi"] = {
   "Composition of three works": "Kolmen teoksen sommitelma",
   "Enter the Void — winter garden": "Enter the Void — talvipuutarha",
   "Glass Kaleidoscope (36 panels)": "Glass Kaleidoscope (36 paneelia)",
-  "Stained Glass Aquarium": "Lasimaalausakvaario",
   "Architecture of Light — exhibition view": "Architecture of Light — näyttelynäkymä",
   "Group exhibition, Bashmet Centre": "Yhteisnäyttely, Bašmet-keskus",
   "Experimental sculpture": "Kokeellinen veistos",

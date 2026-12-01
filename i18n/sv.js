@@ -479,7 +479,6 @@ window.I18N_DATA["sv"] = {
   "Composition of three works": "Komposition av tre verk",
   "Enter the Void — winter garden": "Enter the Void — vinterträdgård",
   "Glass Kaleidoscope (36 panels)": "Glass Kaleidoscope (36 paneler)",
-  "Stained Glass Aquarium": "Akvarium i blyinfattat glas",
   "Architecture of Light — exhibition view": "Architecture of Light — utställningsvy",
   "Group exhibition, Bashmet Centre": "Grupputställning, Basjmet-centret",
   "Experimental sculpture": "Experimentell skulptur",

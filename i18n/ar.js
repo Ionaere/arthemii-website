@@ -68,7 +68,6 @@ window.I18N_DATA["ar"] = {
   "Composition of three works": "تكوين من ثلاثة أعمال",
   "Enter the Void — winter garden": "Enter the Void — الحديقة الشتوية",
   "Glass Kaleidoscope (36 panels)": "Glass Kaleidoscope (36 لوحة)",
-  "Stained Glass Aquarium": "حوض زجاج معشّق",
   "Architecture of Light — exhibition view": "Architecture of Light — منظر المعرض",
   "Group exhibition, Bashmet Centre": "معرض جماعي، مركز باشميت",
   "Experimental sculpture": "منحوتة تجريبية",

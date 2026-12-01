@@ -479,7 +479,6 @@ window.I18N_DATA["ko"] = {
   "Composition of three works": "세 작품의 구성",
   "Enter the Void — winter garden": "Enter the Void — 윈터 가든",
   "Glass Kaleidoscope (36 panels)": "Glass Kaleidoscope (패널 36개)",
-  "Stained Glass Aquarium": "스테인드글라스 수조",
   "Architecture of Light — exhibition view": "Architecture of Light — 전시 전경",
   "Group exhibition, Bashmet Centre": "단체전, 바시메트 센터",
   "Experimental sculpture": "실험적 조각",
