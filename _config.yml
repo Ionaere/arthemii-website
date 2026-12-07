@@ -21,6 +21,11 @@ defaults:
       path: "press"
     values:
       sitemap: false
+  # Test pages are shared by direct link only: keep them out of the sitemap
+  - scope:
+      path: "lab"
+    values:
+      sitemap: false
   - scope:
       path: "googlea55071e38e388e37.html"
     values:
