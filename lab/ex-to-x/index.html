@@ -6,6 +6,9 @@
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="theme-color" content="#080102">
 <title>Ex to X</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=EB+Garamond&display=swap" rel="stylesheet">
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#080102;overscroll-behavior:none}
   canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;opacity:0;transition:opacity 1.2s ease}
@@ -14,11 +17,78 @@
   .logo{position:fixed;left:50%;bottom:max(30px,env(safe-area-inset-bottom));width:clamp(92px,9vw,150px);transform:translateX(-50%);fill:#f3ebe6;opacity:0;transition:opacity 3s ease;pointer-events:none}
   .logo.on{opacity:.92}
   .no{position:fixed;inset:0;display:none;place-items:center;color:#f3ebe6;font:400 18px/1.5 Georgia,serif;text-align:center;padding:24px}
+  /* Let's connect: a sheet of dark red glass that comes up once the flight is over */
+  :root{--lw:clamp(92px,9vw,150px);--foot:calc(max(30px,env(safe-area-inset-bottom)) + var(--lw)/3);--ink:#f7ece6;--disp:"Cormorant Garamond",Garamond,Georgia,serif;--text:"EB Garamond",Garamond,Georgia,serif}
+  .connect{position:fixed;left:50%;top:max(22px,env(safe-area-inset-top));bottom:calc(var(--foot) + 20px);width:min(620px,calc(100% - 28px));margin:auto 0;max-height:860px;transform:translateX(-50%);color:var(--ink);visibility:hidden;pointer-events:none;transition:visibility 0s 1s}
+  .connect.on{visibility:visible;pointer-events:auto;transition-delay:0s}
+  .glass,.edge{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  /* the fade sits on the glass itself: on a parent it would switch the blur on with a jump */
+  .glass{background:linear-gradient(rgba(74,5,10,.50),rgba(38,2,6,.58));-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);opacity:0;transition:opacity .9s ease}
+  .on .glass{opacity:1;transition:opacity 2.8s ease}
+  .edge path{fill:none;stroke:var(--ink);stroke-width:1.1;stroke-dasharray:1;stroke-dashoffset:1;opacity:0;transition:opacity .8s ease,stroke-dashoffset 0s .9s}
+  .on .edge path{stroke-dashoffset:0;opacity:.8;transition:opacity 1.4s ease .3s,stroke-dashoffset 3.6s cubic-bezier(.45,0,.2,1) .3s}
+  .sheet{position:absolute;inset:48px 0 24px;overflow-y:auto;overscroll-behavior:contain;padding:10px 46px 22px;box-sizing:border-box;scrollbar-width:thin;scrollbar-color:rgba(247,236,230,.28) transparent;-webkit-mask:linear-gradient(transparent,#000 22px,#000 calc(100% - 34px),transparent);mask:linear-gradient(transparent,#000 22px,#000 calc(100% - 34px),transparent)}
+  .sheet>*{opacity:0;transform:translateY(16px);transition:opacity .6s ease,transform 0s .9s}
+  .on .sheet>*{opacity:1;transform:none;transition:opacity 1.6s ease,transform 1.9s cubic-bezier(.2,.7,.2,1);transition-delay:calc(.9s + var(--i,9)*.11s)}
+  .sheet h2{margin:8px 0 22px;font:400 clamp(30px,4.4vw,40px)/1.1 var(--disp);letter-spacing:.03em;text-align:center}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+  .f{display:block;margin:0 0 18px;min-width:0}
+  .f>span,.cap{display:block;margin:0 0 8px;font:500 13px/1.3 var(--disp);letter-spacing:.13em;text-transform:uppercase}
+  .f small,.cap small{font-size:11.5px;opacity:.72}
+  .f input,.f textarea{display:block;box-sizing:border-box;width:100%;margin:0;padding:12px 15px;border:1px solid rgba(247,236,230,.24);border-radius:8px;background:rgba(255,190,180,.07);color:var(--ink);font:400 17px/1.4 var(--text);transition:border-color .3s,background-color .3s;-webkit-appearance:none;appearance:none;color-scheme:dark}
+  .f textarea{resize:vertical;min-height:92px}
+  .f ::placeholder{color:var(--ink);opacity:.66}
+  .f input:hover,.f textarea:hover{border-color:rgba(247,236,230,.42)}
+  .f input:focus,.f textarea:focus{outline:0;border-color:var(--ink);background:rgba(255,190,180,.12)}
+  .f input:-webkit-autofill{-webkit-text-fill-color:var(--ink);caret-color:var(--ink);transition:background-color 99999s}
+  .drop{margin:0 0 20px;padding:18px 14px;border:1px solid rgba(247,236,230,.24);border-radius:8px;background:rgba(255,190,180,.05);text-align:center;font:400 15px/1.4 var(--text);transition:border-color .3s,background-color .3s}
+  .drop.over{border-color:var(--ink);background:rgba(255,190,180,.14)}
+  .drop p{margin:0 0 4px;overflow-wrap:anywhere} .drop p:first-child{font:500 18px/1.3 var(--disp);letter-spacing:.04em} .drop p+p{opacity:.75}
+  .drop input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+  .btn{box-sizing:border-box;border:1px solid rgba(247,236,230,.34);border-radius:8px;background:rgba(255,190,180,.09);color:var(--ink);font:500 15px/1.2 var(--disp);letter-spacing:.13em;text-transform:uppercase;cursor:pointer;transition:background-color .35s,border-color .35s}
+  .btn:hover{background:rgba(255,190,180,.2);border-color:rgba(247,236,230,.7)}
+  .drop .btn{display:inline-block;margin-top:8px;padding:10px 16px;font-size:13px}
+  .agree{display:flex;gap:11px;align-items:flex-start;margin:0 0 20px;font:400 16px/1.4 var(--text);cursor:pointer}
+  .agree input{flex:none;box-sizing:border-box;width:20px;height:20px;margin:1px 0 0;border:1px solid rgba(247,236,230,.5);border-radius:5px;background:rgba(255,190,180,.07);-webkit-appearance:none;appearance:none;cursor:pointer}
+  .agree input:checked{border-color:var(--ink);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 5l10 10M15 5L5 15' stroke='%23f7ece6' stroke-width='1.6'/%3E%3C/svg%3E") center/100% rgba(166,13,18,.7)}
+  .connect a{color:inherit;text-underline-offset:3px}
+  .send{display:block;width:100%;min-height:52px}
+  .note{margin:14px 0 4px;text-align:center;font:400 15px/1.45 var(--text)} .note.done{font-size:18px}
+  .x{position:absolute;z-index:1;right:8px;top:8px;width:44px;height:44px;padding:0;border:0;background:none;color:var(--ink);cursor:pointer;opacity:0;transition:opacity .6s ease}
+  .on .x{opacity:.8;transition:opacity 1.6s ease 1.6s} .on .x:hover{opacity:1;transition-duration:.2s;transition-delay:0s} .x svg{display:block;width:16px;height:16px;margin:auto;stroke:currentColor;stroke-width:1.2}
+  .open{position:fixed;left:50%;bottom:calc(var(--foot) + 20px);transform:translateX(-50%);padding:15px 26px;white-space:nowrap;background:rgba(58,4,8,.6);opacity:0;visibility:hidden;transition:opacity .6s ease,visibility 0s .6s,background-color .35s,border-color .35s}
+  .open.on{opacity:1;visibility:visible;transition:opacity 1.4s ease .5s,visibility 0s,background-color .35s,border-color .35s}
+  .connect :focus-visible,.open:focus-visible{outline:1.5px solid var(--ink);outline-offset:3px} .drop input:focus-visible+.btn{outline:1.5px solid var(--ink);outline-offset:3px}
+  @media(max-width:560px){.sheet{padding:8px 26px 20px}.row.n{grid-template-columns:1fr}.row{gap:0 12px}}
+  @media(prefers-reduced-motion:reduce){.sheet>*{transform:none}.on .sheet>*,.on .glass,.on .edge path,.on .x{transition:opacity .6s ease}}
 </style>
 </head>
 <body>
 <canvas id="c" tabindex="0" role="img" aria-label="Dark red hills at night. Glowing paths run over them from different directions and cross in an X. Drag to look around, scroll to move closer, double-click to return to the X. After the opening flight the view slowly circles the X."></canvas>
 <svg class="logo" id="logo" viewBox="20 -20 2400 800" role="img" aria-label="Ex to X"><path fill-rule="evenodd" d="M552 0L509 7L473 18L432 37L396 59L350 94L308 133L273 172L247 209L233 239L226 268L225 281L226 300L232 328L230 338L178 390L146 425L120 456L99 484L81 511L66 539L54 568L47 592L43 620L44 644L50 674L60 696L75 714L91 725L111 733L134 737L162 737L203 730L239 719L279 701L316 680L362 649L468 563L491 546L520 530L539 523L549 523L557 529L562 539L563 551L560 571L554 590L545 608L534 624L522 637L494 660L473 673L455 681L440 684L422 684L386 675L376 675L367 679L361 685L357 692L355 707L359 721L363 727L370 733L380 738L392 740L413 739L434 734L455 726L476 715L527 681L528 683L531 703L535 716L542 727L552 734L566 740L586 744L609 744L625 742L641 738L657 732L682 717L698 703L711 690L732 661L735 654L735 649L732 645L728 646L719 659L682 688L665 699L645 707L629 709L616 708L605 704L595 697L589 687L586 676L587 652L590 638L596 622L602 611L612 598L625 584L650 563L674 547L697 535L705 534L712 535L717 541L722 556L728 558L733 557L739 551L745 540L748 529L749 517L747 509L744 503L735 494L728 492L720 492L706 495L692 501L678 510L622 560L612 566L613 529L612 519L609 509L603 501L597 495L588 491L578 490L561 491L542 496L520 505L501 515L470 536L398 595L363 620L321 645L270 668L249 675L221 682L197 684L177 684L163 680L152 673L145 666L139 655L136 639L136 614L142 580L153 542L169 500L182 473L200 443L218 419L242 393L263 373L274 365L281 365L321 372L343 372L360 369L377 363L393 353L405 341L410 331L412 316L408 303L399 292L383 285L369 283L352 284L330 289L296 302L288 302L283 299L280 295L279 287L281 263L289 241L303 216L326 186L351 160L382 133L417 106L448 86L479 70L505 59L538 49L569 43L584 42L601 43L623 49L637 58L643 65L649 74L653 83L656 96L657 124L654 150L647 179L635 213L621 246L606 272L590 292L573 308L555 320L535 328L522 330L510 330L498 326L490 320L483 310L480 300L479 280L480 269L483 257L489 241L506 212L527 187L561 156L563 150L560 146L555 146L542 150L528 157L505 173L482 195L469 212L458 233L451 254L448 275L449 297L454 320L465 339L480 351L492 357L510 363L535 367L562 369L629 370L1040 371L1047 371L1053 376L1050 387L1040 403L987 473L908 573L852 653L842 672L839 684L838 698L842 711L848 720L859 729L873 736L886 740L902 742L925 740L949 732L983 712L1038 674L1041 697L1046 710L1056 723L1069 733L1087 740L1106 743L1128 742L1147 738L1165 731L1176 725L1206 704L1241 672L1290 622L1307 608L1316 604L1324 603L1360 603L1380 600L1399 593L1409 585L1410 580L1407 576L1365 575L1355 572L1346 566L1339 559L1335 550L1330 515L1328 509L1324 504L1317 497L1309 494L1298 493L1284 493L1261 497L1240 503L1220 511L1177 533L1141 557L1038 637L993 669L973 681L955 690L949 691L940 688L936 685L935 677L941 657L954 632L1009 538L1043 492L1111 407L1132 384L1143 375L1151 372L1161 371L1769 371L1800 369L1817 366L1840 358L1856 350L1898 320L1962 266L2059 174L2063 171L2067 170L2069 174L2069 201L2065 229L2058 258L2049 285L2036 318L2008 373L1982 415L1953 458L1925 497L1895 536L1870 565L1846 590L1818 617L1796 635L1761 660L1730 678L1702 691L1674 700L1649 704L1616 704L1592 699L1580 694L1569 687L1555 674L1548 661L1545 644L1547 625L1552 613L1559 602L1586 575L1601 556L1611 536L1616 514L1616 498L1612 487L1604 477L1591 473L1573 476L1554 486L1531 506L1516 524L1504 544L1495 567L1490 593L1489 614L1492 638L1498 659L1507 677L1521 695L1538 709L1561 723L1582 732L1608 739L1635 742L1667 741L1702 735L1735 725L1771 710L1806 691L1835 672L1873 643L1877 644L1879 647L1895 684L1913 711L1924 721L1934 729L1954 739L1980 744L2013 743L2058 735L2098 722L2117 714L2135 704L2162 683L2186 658L2200 641L2214 620L2215 615L2214 612L2210 608L2203 610L2177 641L2157 660L2132 678L2107 690L2077 698L2049 699L2028 697L2007 689L1991 678L1984 669L1978 659L1971 637L1969 611L1972 584L1978 563L1993 532L2008 504L2030 471L2057 434L2087 397L2123 356L2174 303L2254 231L2292 201L2332 173L2356 160L2372 156L2379 156L2387 158L2397 166L2401 172L2403 179L2401 198L2402 204L2408 208L2416 207L2427 196L2437 178L2446 156L2452 133L2452 123L2448 112L2439 102L2425 95L2412 92L2397 92L2379 96L2362 103L2341 116L2315 136L2138 292L2136 292L2134 290L2146 248L2151 223L2153 206L2153 183L2149 157L2144 145L2130 121L2129 109L2132 100L2140 86L2179 34L2187 21L2190 10L2187 6L2184 5L2180 6L2173 12L2119 78L2112 86L2100 95L2087 99L2051 97L2032 99L2012 103L1987 111L1956 125L1926 142L1902 158L1875 179L1857 196L1827 227L1811 248L1797 270L1785 294L1780 310L1779 328L1783 344L1176 343L1170 341L1170 334L1220 247L1221 241L1220 234L1216 229L1209 228L1197 229L1182 235L1163 246L1147 258L1124 281L1086 334L1079 340L1069 344L639 344L589 343L575 342L573 341L574 340L606 317L625 298L654 256L675 216L685 189L692 158L695 131L694 96L689 72L680 51L669 35L653 21L632 10L607 3L582 0ZM2009 138L2025 137L2039 138L2047 141L2050 147L2049 153L2013 190L1927 266L1859 318L1835 333L1821 339L1807 340L1799 335L1795 329L1795 320L1797 310L1803 295L1829 255L1843 238L1865 215L1899 187L1944 159L1978 144ZM359 313L375 314L380 318L383 323L383 329L380 334L370 342L362 346L346 350L330 350L313 346L305 342L301 339L306 332L322 322L342 315ZM1272 511L1287 510L1291 514L1292 518L1277 547L1266 585L1258 604L1249 620L1235 640L1221 657L1205 673L1172 698L1158 705L1144 708L1135 707L1127 703L1119 696L1115 688L1113 678L1113 663L1116 649L1122 634L1139 607L1157 586L1176 567L1211 537L1228 526L1242 519L1256 514Z"/></svg>
+<section class="connect" id="connect" aria-labelledby="ct" inert>
+<div class="glass" id="glass"></div>
+<svg class="edge" aria-hidden="true"><path id="edge" pathLength="1"/></svg>
+<button class="x" id="shut" type="button" aria-label="Close the form"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1l14 14M15 1L1 15"/></svg></button>
+<form class="sheet" id="form">
+<h2 id="ct" style="--i:0">Let’s connect.</h2>
+<div class="row" style="--i:1"><label class="f"><span>First name</span><input type="text" name="firstName" autocomplete="given-name" required></label><label class="f"><span>Last name</span><input type="text" name="lastName" autocomplete="family-name" required></label></div>
+<label class="f" style="--i:2"><span>Pronouns</span><input type="text" name="pronouns" placeholder="e.g. she/her, they/them" required></label>
+<label class="f" style="--i:3"><span>City you’re based in</span><input type="text" name="city" autocomplete="address-level2" required></label>
+<label class="f" style="--i:4"><span>Email address</span><input type="email" name="email" autocomplete="email" required></label>
+<label class="f" style="--i:5"><span>Instagram profile</span><input type="text" name="instagram" placeholder="https://www.instagram.com/username" required></label>
+<div class="row n" style="--i:6"><label class="f"><span>TikTok <small>(optional)</small></span><input type="text" name="tiktok" placeholder="https://www.tiktok.com/@username"></label><label class="f"><span>Website <small>(optional)</small></span><input type="url" name="website" placeholder="https://" autocomplete="url"></label></div>
+<label class="f" style="--i:7"><span>What’s your creative field?</span><input type="text" name="creativeField" placeholder="e.g. photography, fashion design, music" required></label>
+<label class="f" style="--i:8"><span>What’s a creative field you’d like to learn more about?</span><input type="text" name="learnField" required></label>
+<label class="f"><span>Any more details you’d like to share with us? <small>(optional)</small></span><textarea name="additionalDetails" rows="3" placeholder="e.g. specialised in editorial photography"></textarea></label>
+<div><span class="cap">Upload portfolio <small>(optional)</small></span>
+<div class="drop" id="drop"><p id="fn" aria-live="polite">Drop your portfolio here</p><p>PDF, image (incl. HEIC), or ZIP · max 10 MB</p><input type="file" id="file" name="portfolio" accept=".pdf,.zip,.heic,.heif,image/*" aria-label="Upload portfolio"><label class="btn" for="file">Choose file</label></div></div>
+<label class="agree"><input type="checkbox" name="agree" required><span>I agree to the <a href="https://www.ex-to-x.com/terms" target="_blank" rel="noopener">Terms &amp; Conditions</a> and <a href="https://www.ex-to-x.com/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>
+<button class="btn send" type="submit">Let’s connect</button>
+<p class="note" id="note" role="status">Design preview: this form doesn’t send anything yet.</p>
+</form>
+</section>
+<button class="btn open" id="open" type="button">Let’s connect</button>
 <div class="no" id="no">This space needs WebGL 2. Please open it in a current browser.</div>
 <script id="fs" type="x">#version 300 es
 precision highp float; precision highp sampler2D;
@@ -125,6 +195,26 @@ void main(){
   float n=h(gl_FragCoord.xy+fract(T*7.13)*917.)+h(gl_FragCoord.xy*1.37+fract(T*3.7)*531.)-1.; c+=n*vec3(.022,.010,.010)*(.5+.5*c.r); O=vec4(c+vec3(.008,.001,.002),1.);
 }</script>
 <script>
+// the form: it only lives in the page, nothing is sent or stored
+const connect=(() => {
+const $=i=>document.getElementById(i), box=$('connect'), form=$('form'), file=$('file'), drop=$('drop');
+// the frame of the logo: a notch in the middle of every side
+const edge=()=>{const W=box.offsetWidth,H=box.offsetHeight,n=W<460?12:20,m=n*1.35,a=W/2,b=H/2,o=.8,r=W-o,u=H-o;
+  const d=`M${o} ${o}H${a-m}L${a} ${o+n}L${a+m} ${o}H${r}V${b-m}L${r-n} ${b}L${r} ${b+m}V${u}H${a+m}L${a} ${u-n}L${a-m} ${u}H${o}V${b+m}L${o+n} ${b}L${o} ${b-m}Z`;
+  $('edge').setAttribute('d',d);$('glass').style.clipPath=`path("${d}")`};
+new ResizeObserver(edge).observe(box);edge();
+const show=()=>{box.inert=false;box.classList.add('on');$('open').classList.remove('on')};
+const hide=()=>{box.inert=true;box.classList.remove('on');$('open').classList.add('on');$('open').focus({preventScroll:true})};
+$('shut').onclick=hide;$('open').onclick=()=>{show();$('shut').focus({preventScroll:true})};
+box.addEventListener('keydown',e=>{if(e.key==='Escape')hide()});
+const pick=()=>{const f=file.files[0];if(f&&f.size>10*1024*1024){file.value='';$('fn').textContent='That file is over 10 MB. Please choose a smaller one.'}else $('fn').textContent=f?f.name:'Drop your portfolio here'};
+file.onchange=pick;
+// a file dropped beside the field must not replace the page
+for(const t of['dragover','drop'])addEventListener(t,e=>e.preventDefault());
+drop.addEventListener('dragover',()=>drop.classList.add('over'));drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
+drop.addEventListener('drop',e=>{drop.classList.remove('over');if(e.dataTransfer.files.length){const d=new DataTransfer();d.items.add(e.dataTransfer.files[0]);file.files=d.files;pick()}});
+form.addEventListener('submit',e=>{e.preventDefault();const n=$('note');n.className='note done';n.innerHTML='This is a design preview, so nothing was sent.<br>To join, use the form at <a href="https://www.ex-to-x.com/" target="_blank" rel="noopener">ex-to-x.com</a>.';n.scrollIntoView({block:'end',behavior:'smooth'})});
+return{show}})();
 (() => {
 const $=i=>document.getElementById(i), cv=$('c'), gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'});
 if(!gl){$('no').style.display='grid';return}
@@ -196,7 +286,7 @@ cv.addEventListener('pointermove',e=>{mx=e.clientX/innerWidth*2-1;my=e.clientY/i
 const up=e=>{pts.delete(e.pointerId);pd=0;if(!pts.size)cv.classList.remove('drag')};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('wheel',e=>{e.preventDefault();if(!cam)return;take();aim.d=clamp(aim.d*Math.exp(clamp(e.deltaY*(e.deltaMode?16:1),-120,120)*.0016),14,420)},{passive:false});
 cv.addEventListener('dblclick',()=>go(true));
-addEventListener('keydown',e=>{if(!cam)return;const k=e.key,s=.09;if(!/^(Arrow|\+|=|-|Escape|Home)/.test(k))return;e.preventDefault();if(k==='Escape'||k==='Home')return go(true);take();
+addEventListener('keydown',e=>{if(!cam||e.target.closest?.('.connect,.open'))return;const k=e.key,s=.09;if(!/^(Arrow|\+|=|-|Escape|Home)/.test(k))return;e.preventDefault();if(k==='Escape'||k==='Home')return go(true);take();
   if(k==='ArrowLeft')aim.az+=s;if(k==='ArrowRight')aim.az-=s;if(k==='ArrowUp')aim.el=clamp(aim.el+s*.6,.01,1.5);if(k==='ArrowDown')aim.el=clamp(aim.el-s*.6,.01,1.5);if(k==='+'||k==='=')aim.d=clamp(aim.d*.88,14,420);if(k==='-')aim.d=clamp(aim.d*1.13,14,420)});
 
 const tex=(u,i,t)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(u,i)}, to=o=>{gl.bindFramebuffer(gl.FRAMEBUFFER,o.f);gl.viewport(0,0,o.w,o.h)};
@@ -215,7 +305,7 @@ const draw=(c,t,T)=>{
   gl.useProgram(upp.p);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.SRC_ALPHA);const wg=[.50,.62,.72,.80,.85];for(let i=LV-1;i>0;i--){to(BL[i-1]);gl.blendColor(0,0,0,0);gl.blendFuncSeparate(gl.ONE,gl.ONE,gl.ONE,gl.ZERO);gl.uniform2f(upp.u.V,BL[i-1].w,BL[i-1].h);gl.uniform1f(upp.u.W,wg[i-1]);tex(upp.u.I,0,BL[i].t);gl.drawArrays(gl.TRIANGLES,0,3)}gl.disable(gl.BLEND);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.useProgram(post.p);tex(post.u.I,0,A0.t);tex(post.u.J,1,L0.t);tex(post.u.B,2,BL[0].t);gl.uniform2f(post.u.V,W,H);gl.uniform1f(post.u.T,T);gl.drawArrays(gl.TRIANGLES,0,3)};
 
-let pn=0,fa=0,fc=0;
+let pn=0,fa=0,fc=0,asked=false;
 const tick=now=>{
   requestAnimationFrame(tick);const dt=Math.min(.1,(now-pn)/1000||0);
   if(pn&&now-pn<250){fa+=now-pn;if(++fc===24){const m=fa/fc;fa=fc=0;if(m>24&&sc>.42){sc*=m>45?.7:.86;buf()}}}
@@ -229,6 +319,7 @@ const tick=now=>{
   else if(from){const k=ss(0,5200,now-hold);cam={az:mix(from.az,f.az,k),el:mix(from.el,f.el,k),d:mix(from.d,f.d,k),ty:mix(from.ty,f.ty,k)};if(k>=1)from=null}
   else cam=f;
   const z=ss(DUR*.8,DUR*1.15,t), s=sway+=((user?.4:1)-sway)*(1-Math.exp(-dt*2)), c={...cam,az:cam.az+(px*.045+Math.sin(T*.11)*.012*z)*s,el:clamp(cam.el-py*.025*s+Math.sin(T*.083)*.006*z,.4*D2R,86*D2R),d:cam.d*(1+.008*z*Math.sin(T*.07))};
+  if(t>DUR&&!asked&&!pts.size){asked=true;connect.show()}
   if(t>DUR-1.5&&!ended){ended=true;$('logo').classList.add('on')}
   if(ended){const a=Math.atan(A()),o=x=>Math.abs(Math.asin(Math.sin(x)));$('logo').style.fillOpacity=ss((asp()>1?9:6)*D2R,(asp()>1?21:13)*D2R,Math.min(o(c.az-a),o(c.az+a))).toFixed(3)} // the logo steps aside while a path passes under it
   draw(c,t,T)};
