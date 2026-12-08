@@ -119,7 +119,7 @@ vec2 rip(vec2 p,float tile,float an,vec2 gx,vec2 gy,out float h){
 vec2 glow(vec3 p,vec3 n,float sg,float k,bool one){
   vec2 d=normalize(vec2(sg*A,1.)),nv=vec2(d.y,-d.x); float u=dot(p.xz,d),v=dot(p.xz,nv),m=mw(u,k),g=(mw(u+.5,k)-mw(u-.5,k)),c=1./(1.+g*g);
   float u0=u+(v-m)*g*c; float dv=v-m; u0=mix(u,u0,exp(-abs(dv)*.03)); vec2 lp=d*u0+nv*mw(u0,k);
-  float rv=one?1.-smoothstep(Q.x-26.,Q.x+3.,u0):smoothstep(Q.y-3.,Q.y+26.,abs(u0));
+  float q=one?Q.x:Q.y,rv=1.-smoothstep(q-26.,q+3.,u0);
   rv*=mix(exp(-max(abs(u0)-190.,0.)*.008),exp(-pow(abs(u0)/U,5.)),K); if(rv<.003) return vec2(0.);
   vec3 l=vec3(lp.x,hg(lp)+.75,lp.y)-p; float r=length(l); l/=r;
   float oc=1.; for(int i=1;i<9;i++){float f=float(i)/9.;f*=f;vec3 q=p+l*r*f; oc=min(oc,.55+(q.y-hg(q.xz))/(.035*r*(1.-f)+.12));} oc=clamp(oc,0.,1.);
@@ -159,18 +159,18 @@ void main(){
   vec3 p=at(u,d,k),tg=normalize(at(u+.6,d,k)-at(u-.6,d,k)),vw=p-C; float l=length(vw); vec3 sd=normalize(cross(tg,vw/l));
   float w=mix(.24,.10+.027*min(abs(u),U*1.2),K),mn=1.1*2.*F/R.y*l; hw=max(w,mn); p+=sd*s*hw*3.2;
   vec3 e=(p-C)*M; gl_Position=vec4(e.x/F*R.y/R.x,e.y/F,(e.z-.5)*1.0001,e.z);
-  float rv=I<.5?1.-smoothstep(Q.x-2.5,Q.x,u):smoothstep(Q.y,Q.y+2.5,abs(u)); float hd_=I<.5?exp(-max(Q.x-u,0.)*.10):exp(-max(abs(u)-Q.y,0.)*.10);
+  float hq=I<.5?Q.x:Q.y,rv=1.-smoothstep(hq-2.5,hq,u),hd_=exp(-max(hq-u,0.)*.10);
   rv*=mix(exp(-max(abs(u)-190.,0.)*.010),exp(-pow(abs(u)/U,5.)),K);
-  v=vec4(s*3.2,u,rv*min(1.,w/mn+.25),hd_*step(.5,I<.5?step(Q.x,300.):step(3.,Q.y))); z=l;
+  v=vec4(s*3.2,u,rv*min(1.,w/mn+.25),hd_*step(hq,300.)); z=l;
 }</script>
 <script id="lf" type="x">#version 300 es
 precision highp float; precision highp sampler2D; in vec4 v; in float z; flat in float hw; uniform sampler2D D,N; uniform vec2 R; uniform float T,K,I; out vec4 O;
 void main(){
   float vis=smoothstep(-.9-z*.004,-.1,texture(D,gl_FragCoord.xy/R).a-z); float s=v.x,u=v.y,au=abs(u);
-  float n1=texture(N,vec2(s*.055+I*.37,au*.0012-T*.012)).r,n2=texture(N,vec2(s*.16+I*.2,au*.002-T*.02)).g;
+  float n1=texture(N,vec2(s*.055+I*.37,u*.0012-T*.012)).r,n2=texture(N,vec2(s*.16+I*.2,u*.002-T*.02)).g;
   float tube=exp(-s*s*1.9)*1.25, soft=exp(-s*s*.62);
   float beam=exp(-s*s*1.25)*(.35+1.25*smoothstep(.25,.85,n1*.6+n2*.4));
-  float dl=1./(1.+au*.016), pl=.86+.14*sin(au*.10+T*1.5)+.10*sin(au*.037+T*.9);
+  float dl=1./(1.+au*.016), pl=.86+.14*sin(u*.10-T*1.5)+.10*sin(u*.037-T*.9);
   float hot=mix(tube*1.5,beam*mix(.78,1.5,dl),K)*pl, red=mix(soft*.75,soft*.85,K);
   hot*=1.+v.w*.25; float e=v.z*vis; O=vec4((hot*vec3(1.30,.40,.29)+red*vec3(.8,.030,.030))*e,1.);
 }</script>
@@ -295,7 +295,7 @@ const draw=(c,t,T)=>{
   const C=[-Math.sin(c.az)*ce*c.d,0,-Math.cos(c.az)*ce*c.d], lo=1-ss(4*D2R,30*D2R,c.el), base=se*c.d+(walk(C[0],C[2])+1.5)*lo, fl=hgt(C[0],C[2])+2.2, ov=base-fl;
   C[1]=fl+(ov+Math.sqrt(ov*ov+3))/2;
   const q=[-C[0],-C[1]+4*lo,-C[2]],l=Math.hypot(...q),f=q.map(x=>x/l), rx=[Math.cos(c.az),0,-Math.sin(c.az)], u=[f[1]*rx[2]-f[2]*rx[1],f[2]*rx[0]-f[0]*rx[2],f[0]*rx[1]-f[1]*rx[0]];
-  const M=[...rx,...u,...f], K=ss(14*D2R,47*D2R,c.el), U=.455*rest().d*(asp()>1?1:1.02), Q=[mix(-196,520,Math.pow(clamp((t+.3)/(DUR*.82),0,1),1.22)),mix(420,-30,ss(DUR*.02,DUR*.66,t))];
+  const M=[...rx,...u,...f], K=ss(14*D2R,47*D2R,c.el), U=.455*rest().d*(asp()>1?1:1.02), head=Math.min(520,asp()>1?14*t+.1007*t**3-196:5.5*t+3.8e-4*t**5-70), Q=[head,head]; // two paths, one from the left and one from the right; they meet in the middle after 8.9 s and run on. Narrow screens see less to the sides, so there they start closer
   const set=o=>{gl.useProgram(o.p);const U_=o.u;gl.uniform3f(U_.C,...C);gl.uniformMatrix3fv(U_.M,false,M);gl.uniform1f(U_.F,fov);gl.uniform1f(U_.T,T);gl.uniform1f(U_.A,A());gl.uniform1f(U_.K,K);gl.uniform1f(U_.U,U);gl.uniform2f(U_.Q,Q[0],Q[1]);tex(U_.Z,2,zt);tex(U_.N,1,nt)};
   gl.disable(gl.BLEND);gl.bindVertexArray(v0);
   to(A0);set(land);gl.uniform2f(land.u.R,w,h);tex(land.u.S,0,st);gl.drawArrays(gl.TRIANGLES,0,3);
