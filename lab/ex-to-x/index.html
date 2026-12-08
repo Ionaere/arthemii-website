@@ -17,7 +17,7 @@
   .logo{position:fixed;left:50%;bottom:max(30px,env(safe-area-inset-bottom));width:clamp(92px,9vw,150px);transform:translateX(-50%);fill:#f3ebe6;opacity:0;transition:opacity 3s ease;pointer-events:none}
   .logo.on{opacity:.92}
   .no{position:fixed;inset:0;display:none;place-items:center;color:#f3ebe6;font:400 18px/1.5 Georgia,serif;text-align:center;padding:24px}
-  /* Let's connect: a sheet of dark red glass that comes up once the flight is over */
+  /* Let's connect: a sheet of dark red glass that comes up during the flight, before the paths cross */
   :root{--lw:clamp(92px,9vw,150px);--foot:calc(max(30px,env(safe-area-inset-bottom)) + var(--lw)/3);--ink:#f7ece6;--disp:"Cormorant Garamond",Garamond,Georgia,serif;--text:"EB Garamond",Garamond,Georgia,serif}
   .connect{position:fixed;left:50%;top:max(22px,env(safe-area-inset-top));bottom:calc(var(--foot) + 20px);width:min(620px,calc(100% - 28px));margin:auto 0;max-height:860px;transform:translateX(-50%);color:var(--ink);visibility:hidden;pointer-events:none;transition:visibility 0s 1s}
   .connect.on{visibility:visible;pointer-events:auto;transition-delay:0s}
@@ -319,7 +319,7 @@ const tick=now=>{
   else if(from){const k=ss(0,5200,now-hold);cam={az:mix(from.az,f.az,k),el:mix(from.el,f.el,k),d:mix(from.d,f.d,k),ty:mix(from.ty,f.ty,k)};if(k>=1)from=null}
   else cam=f;
   const z=ss(DUR*.8,DUR*1.15,t), s=sway+=((user?.4:1)-sway)*(1-Math.exp(-dt*2)), c={...cam,az:cam.az+(px*.045+Math.sin(T*.11)*.012*z)*s,el:clamp(cam.el-py*.025*s+Math.sin(T*.083)*.006*z,.4*D2R,86*D2R),d:cam.d*(1+.008*z*Math.sin(T*.07))};
-  if(t>DUR&&!asked&&!pts.size){asked=true;connect.show()}
+  if(t>DUR*.27&&!asked&&!pts.size){asked=true;connect.show()}
   if(t>DUR-1.5&&!ended){ended=true;$('logo').classList.add('on')}
   if(ended){const a=Math.atan(A()),o=x=>Math.abs(Math.asin(Math.sin(x)));$('logo').style.fillOpacity=ss((asp()>1?9:6)*D2R,(asp()>1?21:13)*D2R,Math.min(o(c.az-a),o(c.az+a))).toFixed(3)} // the logo steps aside while a path passes under it
   draw(c,t,T)};
