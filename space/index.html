@@ -111,10 +111,12 @@ import * as THREE from 'three';
 const params = new URLSearchParams(location.search);
 const STATIC = ['de', 'es', 'fr', 'it'];
 function pickLang() {
+  // Regional variants (de-at, de-ch) use the main language; older systems report Hebrew as "iw"
+  const base = l => { l = String(l || 'en').toLowerCase().replace('_', '-').split('-')[0]; return l === 'iw' ? 'he' : l; };
   const q = params.get('lang');
-  if (q) return q.toLowerCase();
-  try { const p = localStorage.getItem('langPicked'); if (p) return p; } catch (e) {}
-  return (navigator.language || 'en').toLowerCase().split('-')[0];
+  if (q) return base(q);
+  try { const p = localStorage.getItem('langPicked'); if (p) return base(p); } catch (e) {}
+  return base(navigator.language);
 }
 const LANG = pickLang();
 const T = {
@@ -152,7 +154,12 @@ const T = {
         keys: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> أو الأسهم — المشي · <kbd>Shift</kbd> — أسرع · السحب — التلفّت · النقر على عمل — فتحه',
         hint: 'W A S D / الأسهم — المشي · السحب — التلفّت · النقر على عمل — فتحه', hintTouch: 'عصا التحكم — المشي · السحب — التلفّت · لمس عمل — فتحه',
         back: 'ionaere.com', open: 'فتح', start: 'العودة إلى المدخل', err: 'لا يستطيع متصفحك عرض الفضاء ثلاثي الأبعاد (WebGL معطّل).', site: 'العودة إلى الموقع',
-        s: { gallery: 'المعرض المصوّر', videos: 'فيديوهات', projects: 'المشاريع', drawings: 'الرسوم', ai: 'العمارة', exhibitions: 'المعارض' }, welcome: 'جولة بين الأعمال' }
+        s: { gallery: 'المعرض المصوّر', videos: 'فيديوهات', projects: 'المشاريع', drawings: 'الرسوم', ai: 'العمارة', exhibitions: 'المعارض' }, welcome: 'جولة بين الأعمال' },
+  he: { intro: 'סיור בין העבודות: ויטראז׳, פסלים, סרטונים, רישומים ומחקרי אדריכלות — כל חלון מוביל לעמוד שלו באתר.', enter: 'כניסה', loading: 'טוען…',
+        keys: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> או החצים — הליכה · <kbd>Shift</kbd> — מהר יותר · גרירה — הסתכלות · לחיצה על עבודה — פתיחה',
+        hint: 'W A S D / החצים — הליכה · גרירה — הסתכלות · לחיצה על עבודה — פתיחה', hintTouch: 'ג׳ויסטיק — הליכה · גרירה — הסתכלות · נגיעה בעבודה — פתיחה',
+        back: 'ionaere.com', open: 'פתיחה', start: 'חזרה לכניסה', err: 'הדפדפן שלך אינו יכול להציג את המרחב התלת־ממדי (WebGL כבוי).', site: 'חזרה לאתר',
+        s: { gallery: 'גלריה', videos: 'סרטונים', projects: 'פרויקטים', drawings: 'רישומים', ai: 'אדריכלות', exhibitions: 'תערוכות' }, welcome: 'סיור בין העבודות' }
 };
 const L = T[LANG] || T.en;
 document.documentElement.lang = T[LANG] ? LANG : 'en';
@@ -165,9 +172,9 @@ function pageUrl(u) {
 function asset(p) { return /^(https?:|\/)/.test(p) ? p : '/' + p; }
 
 const $ = id => document.getElementById(id);
-const UPDOWN = { en: 'up / down', de: 'hoch / runter', es: 'subir / bajar', fr: 'monter / descendre', it: 'su / giù', ru: 'вверх / вниз', ar: 'صعود / نزول' };
+const UPDOWN = { en: 'up / down', de: 'hoch / runter', es: 'subir / bajar', fr: 'monter / descendre', it: 'su / giù', ru: 'вверх / вниз', ar: 'صعود / نزول', he: 'למעלה / למטה' };
 const UD = UPDOWN[T[LANG] ? LANG : 'en'];
-const ZOOM = ({ en: 'Fly closer', de: 'Näher heran', es: 'Acercarse', fr: 'Se rapprocher', it: 'Avvicinarsi', ru: 'Приблизиться', ar: 'اقترب أكثر' })[T[LANG] ? LANG : 'en'];
+const ZOOM = ({ en: 'Fly closer', de: 'Näher heran', es: 'Acercarse', fr: 'Se rapprocher', it: 'Avvicinarsi', ru: 'Приблизиться', ar: 'اقترب أكثر', he: 'להתקרב' })[T[LANG] ? LANG : 'en'];
 $('backTxt').textContent = L.back;
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -455,7 +462,7 @@ const kalLike = m => m === 'kaleido' || m === 'fractal';
 const MODE_NAMES = {
   en: ['Prism', 'Cosmos', 'Kaleidoscope', 'Fractal'], de: ['Prisma', 'Kosmos', 'Kaleidoskop', 'Fraktal'], es: ['Prisma', 'Cosmos', 'Caleidoscopio', 'Fractal'],
   fr: ['Prisme', 'Cosmos', 'Kaléidoscope', 'Fractale'], it: ['Prisma', 'Cosmo', 'Caleidoscopio', 'Frattale'], ru: ['Призма', 'Космос', 'Калейдоскоп', 'Фрактал'],
-  ar: ['منشور', 'الكون', 'مشكال', 'فراكتال']
+  ar: ['منشور', 'الكون', 'مشكال', 'فراكتال'], he: ['מנסרה', 'קוסמוס', 'קליידוסקופ', 'פרקטל']
 };
 const MODE_L = MODE_NAMES[T[LANG] ? LANG : 'en'] || MODE_NAMES.en;
 const MODE_ICONS = [
@@ -955,7 +962,8 @@ const TOUR_HINT = {
   es: ['Recorrido automático · pulsa una tecla o haz clic para tomar el control', 'Recorrido · toca la pantalla para tomar el control'],
   fr: ['Visite automatique · appuyez sur une touche ou cliquez pour reprendre la main', "Visite · touchez l'écran pour reprendre la main"],
   it: ['Volo automatico · premi un tasto o clicca per prendere il controllo', 'Volo · tocca lo schermo per prendere il controllo'],
-  ru: ['Автопролёт · нажмите любую клавишу или кликните, чтобы управлять самому', 'Автопролёт · коснитесь экрана, чтобы управлять']
+  ru: ['Автопролёт · нажмите любую клавишу или кликните, чтобы управлять самому', 'Автопролёт · коснитесь экрана, чтобы управлять'],
+  he: ['סיור אוטומטי · לחצו על מקש כלשהו או הקליקו כדי לקחת שליטה', 'סיור אוטומטי · געו במסך כדי לקחת שליטה']
 };
 const TOUR_TXT = (TOUR_HINT[T[LANG] ? LANG : 'en'] || TOUR_HINT.en)[isTouch ? 1 : 0];
 const CATS = ['all', 'kaleidoscope', 'prisms', 'sculpture', 'stained', 'video', 'ai-arch', 'ai', 'drawings', 'photos', 'exhibitions'];
@@ -965,7 +973,8 @@ const CAT_NAMES = {
   es: ['Todo', 'Caleidoscopio', 'Prismas', 'Esculturas', 'Vitrales', 'Vídeos', 'Arquitectura', 'Renders', 'Dibujos', 'Fotos', 'Exposiciones'],
   fr: ['Tout', 'Kaléidoscope', 'Prismes', 'Sculptures', 'Vitraux', 'Vidéos', 'Architecture', 'Rendus', 'Dessins', 'Photos', 'Expositions'],
   it: ['Tutto', 'Caleidoscopio', 'Prismi', 'Sculture', 'Vetrate', 'Video', 'Architettura', 'Render', 'Disegni', 'Foto', 'Mostre'],
-  ru: ['Всё', 'Калейдоскоп', 'Призмы', 'Скульптуры', 'Витражи', 'Видео', 'Архитектура', 'Рендеры', 'Рисунки', 'Фото', 'Выставки']
+  ru: ['Всё', 'Калейдоскоп', 'Призмы', 'Скульптуры', 'Витражи', 'Видео', 'Архитектура', 'Рендеры', 'Рисунки', 'Фото', 'Выставки'],
+  he: ['הכול', 'קליידוסקופ', 'מנסרות', 'פסלים', 'ויטראז׳', 'סרטונים', 'אדריכלות', 'הדמיות', 'רישומים', 'תמונות', 'תערוכות']
 };
 const CAT_L = CAT_NAMES[T[LANG] ? LANG : 'en'] || CAT_NAMES.en;
 const IDLE_START = 3000, IDLE_FOCUS = 8000;   // after flying up to a work there is time to tap it again and open it
