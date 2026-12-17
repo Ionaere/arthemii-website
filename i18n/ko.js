@@ -570,5 +570,7 @@ window.I18N_DATA["ko"] = {
   "Each installation starts with a metal frame on which the glass works are mounted. The works are static, with no motor. Thanks to the metal frame they can be made as large as needed: there are essentially no limits, and the size depends only on the frame.": "모든 설치 작품은 유리 작품을 얹는 금속 프레임에서 시작합니다. 작품은 모터 없이 정지해 있습니다. 금속 프레임 덕분에 필요한 만큼 크게 만들 수 있으며, 사실상 제한이 없고 크기는 프레임에 달려 있습니다.",
   "The works themselves have no wiring and no built-in lamps: everything works with an external light source.": "작품 자체에는 전기 배선도, 내장 조명도 없으며 모든 것은 외부 광원으로 작동합니다.",
   "Glass Parts Sculpting is made in much the same way as Falling Shadows and can work in the same way. The difference is that these works have wiring and built-in lamps. They are static too, and are also mounted on a metal frame.": "Glass Parts Sculpting은 Falling Shadows와 거의 같은 방식으로 만들어지며, 같은 방식으로 작동할 수도 있습니다. 차이점은 이 작품들에는 전기 배선과 조명이 설치되어 있다는 것입니다. 이 작품들도 정지해 있으며, 역시 금속 프레임 위에 설치됩니다.",
-  "An experimental project by Arthemii, created from his own drawings.": "Arthemii가 자신의 드로잉으로 만든 실험적인 프로젝트입니다."
+  "An experimental project by Arthemii, created from his own drawings.": "Arthemii가 자신의 드로잉으로 만든 실험적인 프로젝트입니다.",
+  "New works": "새 작품",
+  "The latest buildings of the series, concepts 13 to 20. Each of them is generated from a free line drawing by Arthemii.": "시리즈의 최신 건축물, 콘셉트 13~20. 모두 Arthemii의 자유선 드로잉에서 생성되었다."
 };

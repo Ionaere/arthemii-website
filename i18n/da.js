@@ -570,5 +570,7 @@ window.I18N_DATA["da"] = {
   "Each installation starts with a metal frame on which the glass works are mounted. The works are static, with no motor. Thanks to the metal frame they can be made as large as needed: there are essentially no limits, and the size depends only on the frame.": "Hver installation begynder med en metalramme, som glasværkerne monteres på. Værkerne er statiske, uden motor. Takket være metalrammen kan de gøres så store som nødvendigt: Der er reelt ingen grænser, størrelsen afhænger kun af rammen.",
   "The works themselves have no wiring and no built-in lamps: everything works with an external light source.": "Selve værkerne har ingen ledninger og ingen indbyggede lamper: Alt fungerer med en ekstern lyskilde.",
   "Glass Parts Sculpting is made in much the same way as Falling Shadows and can work in the same way. The difference is that these works have wiring and built-in lamps. They are static too, and are also mounted on a metal frame.": "Glass Parts Sculpting laves stort set på samme måde som Falling Shadows og kan fungere på samme måde. Forskellen er, at disse værker har indbyggede ledninger og lamper. De er også statiske og monteres ligeledes på en metalramme.",
-  "An experimental project by Arthemii, created from his own drawings.": "Et eksperimentelt projekt af Arthemii, skabt ud fra hans egne tegninger."
+  "An experimental project by Arthemii, created from his own drawings.": "Et eksperimentelt projekt af Arthemii, skabt ud fra hans egne tegninger.",
+  "New works": "Nye værker",
+  "The latest buildings of the series, concepts 13 to 20. Each of them is generated from a free line drawing by Arthemii.": "Seriens nyeste bygninger, koncept 13 til 20. Hver af dem er genereret ud fra en frihåndstegning af Arthemii."
 };

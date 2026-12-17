@@ -569,5 +569,7 @@ window.I18N_DATA["ar"] = {
   "Each installation starts with a metal frame on which the glass works are mounted. The works are static, with no motor. Thanks to the metal frame they can be made as large as needed: there are essentially no limits, and the size depends only on the frame.": "تبدأ كل تركيبة بهيكل معدني تُثبَّت عليه الأعمال الزجاجية. الأعمال ثابتة، بلا محرك. وبفضل الهيكل المعدني يمكن أن تكون كبيرة بالقدر المطلوب: لا توجد حدود تقريبًا، ويعتمد الحجم على الهيكل فقط.",
   "The works themselves have no wiring and no built-in lamps: everything works with an external light source.": "لا تحتوي الأعمال نفسها على أسلاك كهربائية ولا مصابيح مدمجة: كل شيء يعمل بمصدر ضوء خارجي.",
   "Glass Parts Sculpting is made in much the same way as Falling Shadows and can work in the same way. The difference is that these works have wiring and built-in lamps. They are static too, and are also mounted on a metal frame.": "تُصنع أعمال Glass Parts Sculpting بالطريقة نفسها تقريبًا التي تُصنع بها Falling Shadows، ويمكن أن تعمل بالأسلوب نفسه. والفرق أن هذه الأعمال تحتوي على أسلاك كهربائية ومصابيح مدمجة. وهي ثابتة أيضًا، وتُثبَّت كذلك على هيكل معدني.",
-  "An experimental project by Arthemii, created from his own drawings.": "مشروع تجريبي لـ Arthemii، أُنشئ انطلاقًا من رسوماته الخاصة."
+  "An experimental project by Arthemii, created from his own drawings.": "مشروع تجريبي لـ Arthemii، أُنشئ انطلاقًا من رسوماته الخاصة.",
+  "New works": "أعمال جديدة",
+  "The latest buildings of the series, concepts 13 to 20. Each of them is generated from a free line drawing by Arthemii.": "أحدث مباني السلسلة، المفاهيم من 13 إلى 20. يُولَّد كلٌّ منها من رسم بخطٍّ حرّ لأرتيمي."
 };
