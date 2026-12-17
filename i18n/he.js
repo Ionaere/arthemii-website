@@ -642,5 +642,7 @@ window.I18N_DATA["he"] = {
   "Concept 09": "Concept 09",
   "Free line drawing No. 29": "רישום בקו חופשי מס׳ 29",
   "Concept 11": "Concept 11",
-  "Concept 12": "Concept 12"
+  "Concept 12": "Concept 12",
+  "New works": "עבודות חדשות",
+  "The latest buildings of the series, concepts 13 to 20. Each of them is generated from a free line drawing by Arthemii.": "הבניינים החדשים ביותר בסדרה, קונספטים 13 עד 20. כל אחד מהם נוצר מתוך רישום בקו חופשי של ארתמי."
 };
