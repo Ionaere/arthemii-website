@@ -42,6 +42,14 @@
     font: 500 11px/1 system-ui, -apple-system, sans-serif; cursor: pointer; white-space: nowrap; transition: background .2s ease, color .2s ease; }
   .sections button:hover { background: rgba(255,255,255,.1); color: #fff; }
   .sections button.is-on { background: rgba(255,255,255,.2); color: #fff; }
+  /* drawings (on white paper) are kept apart from everything else: one separate button shows only them */
+  .drawonly { bottom: max(8px, env(safe-area-inset-bottom)); right: 12px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(255,255,255,.22);
+    background: rgba(22,18,44,.55); color: rgba(255,255,255,.88); padding: 7px 12px 7px 10px; border-radius: 999px; font: 500 11px/1 system-ui, -apple-system, sans-serif;
+    cursor: pointer; white-space: nowrap; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); transition: background .2s ease, color .2s ease; }
+  .drawonly svg { width: 13px; height: 13px; flex: none; }
+  .drawonly:hover { background: rgba(60,48,110,.75); color: #fff; }
+  .drawonly.is-on { background: rgba(255,255,255,.92); color: #111; border-color: transparent; }
+  @media (max-width: 1100px) { .drawonly { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 40px); } }
   .hint { bottom: 52px; left: 50%; transform: translateX(-50%); padding: 9px 16px; border-radius: 999px; background: rgba(17,17,17,.72); color: #fff;
     font-size: 12px; letter-spacing: .03em; white-space: nowrap; pointer-events: none; transition: opacity .6s ease; max-width: calc(100vw - 32px);
     overflow: hidden; text-overflow: ellipsis; }
@@ -115,6 +123,7 @@
 <body><div class="sr-only"><h1>3D Space — Arthemii Ionaere</h1><p>Walk through a virtual 3D gallery of all work by Arthemii Ionaere: stained glass sculpture and installations, Kinetic Prizm, drawings, videos, architecture and exhibitions.</p><a href="/gallery/">Gallery</a> <a href="/projects/">Projects</a> <a href="/drawings/">Drawings</a> <a href="/videos/">Videos</a> <a href="/architecture/">Architecture</a> <a href="/exhibitions/">Exhibitions</a> <a href="/">Arthemii Ionaere — home</a></div>
 <div class="ui topbar"><button class="back" type="button" id="back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span id="backTxt">ionaere.com</span></button><div class="modes" id="modes" role="group" aria-label="View"></div></div>
 <nav class="ui sections" id="sections" aria-label="Sections"></nav>
+<button class="ui drawonly" type="button" id="drawonly" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.2-4.6L16.6 4a2 2 0 012.8 0l.6.6a2 2 0 010 2.8L8.6 18.8z"/><path d="M14.5 6.1l3.4 3.4"/></svg><span></span></button>
 <div class="ui hint is-hidden" id="hint"></div>
 <div class="ui tip" id="tip"></div>
 <div class="ui stick" id="stick" aria-hidden="true"><i></i></div>
@@ -758,6 +767,7 @@ async function build(data) {
   // The name floats in the middle
   title = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.7), new THREE.MeshBasicMaterial({ map: textTex('Arthemii Ionaere', { size: 150, w: 1600, h: 300, weight: 300, color: '#ffffff', sub: L.welcome, subColor: '#b9a8ff' }), transparent: true, depthWrite: false }));
   scene.add(title);
+  applyCatScene();
   buildRoom();   // prism view: no star dots, only the works and their reflections
   applyMode();
   // Start just outside the cloud of works, looking into it
@@ -857,6 +867,7 @@ function stream(now) {
   // the work the tour is flying to comes first, so its video is already running on arrival
   const tgt = tour && tour.leg && tour.leg.o.clip ? tour.leg.o : null;
   for (const o of items) {
+    if (o.out) { o.dist = Infinity; continue; }
     const dist = o.group.position.distanceTo(camera.position);
     o.dist = dist;
     if (dist < LOAD_R) loadImage(o);
@@ -949,7 +960,7 @@ function pick(x, y) {
   ray.setFromCamera(ndc, kalLike(mode) ? kalCam : camera);
   ray.far = 16;
   const meshes = [];
-  for (const o of items) { if (o.dist !== undefined && o.dist < 40) { meshes.push(o.pic); meshes.push(o.back); } }
+  for (const o of items) { if (!o.out && o.dist !== undefined && o.dist < 40) { meshes.push(o.pic); meshes.push(o.back); } }
   const hit = ray.intersectObjects(meshes, false)[0];
   return hit ? hit.object.userData.item : null;
 }
@@ -1012,21 +1023,27 @@ const TOUR_HINT = {
   he: ['סיור אוטומטי · לחצו על מקש כלשהו או הקליקו כדי לקחת שליטה', 'סיור אוטומטי · געו במסך כדי לקחת שליטה']
 };
 const TOUR_TXT = (TOUR_HINT[T[LANG] ? LANG : 'en'] || TOUR_HINT.en)[isTouch ? 1 : 0];
-const CATS = ['all', 'kaleidoscope', 'prisms', 'sculpture', 'stained', 'video', 'ai-arch', 'ai', 'drawings', 'photos', 'exhibitions'];
+const CATS = ['all', 'kaleidoscope', 'prisms', 'sculpture', 'stained', 'video', 'ai-arch', 'ai', 'photos', 'exhibitions'];
 const CAT_NAMES = {
-  en: ['All', 'Kaleidoscope', 'Prisms', 'Sculptures', 'Stained glass', 'Videos', 'Architecture', 'Renders', 'Drawings', 'Photos', 'Exhibitions'],
-  de: ['Alles', 'Kaleidoskop', 'Prismen', 'Skulpturen', 'Glasmalerei', 'Videos', 'Architektur', 'Renderings', 'Zeichnungen', 'Fotos', 'Ausstellungen'],
-  es: ['Todo', 'Caleidoscopio', 'Prismas', 'Esculturas', 'Vitrales', 'Vídeos', 'Arquitectura', 'Renders', 'Dibujos', 'Fotos', 'Exposiciones'],
-  fr: ['Tout', 'Kaléidoscope', 'Prismes', 'Sculptures', 'Vitraux', 'Vidéos', 'Architecture', 'Rendus', 'Dessins', 'Photos', 'Expositions'],
-  it: ['Tutto', 'Caleidoscopio', 'Prismi', 'Sculture', 'Vetrate', 'Video', 'Architettura', 'Render', 'Disegni', 'Foto', 'Mostre'],
-  ru: ['Всё', 'Калейдоскоп', 'Призмы', 'Скульптуры', 'Витражи', 'Видео', 'Архитектура', 'Рендеры', 'Рисунки', 'Фото', 'Выставки'],
-  he: ['הכול', 'קליידוסקופ', 'מנסרות', 'פסלים', 'ויטראז׳', 'סרטונים', 'אדריכלות', 'הדמיות', 'רישומים', 'תמונות', 'תערוכות']
+  en: ['All', 'Kaleidoscope', 'Prisms', 'Sculptures', 'Stained glass', 'Videos', 'Architecture', 'Renders', 'Photos', 'Exhibitions'],
+  de: ['Alles', 'Kaleidoskop', 'Prismen', 'Skulpturen', 'Glasmalerei', 'Videos', 'Architektur', 'Renderings', 'Fotos', 'Ausstellungen'],
+  es: ['Todo', 'Caleidoscopio', 'Prismas', 'Esculturas', 'Vitrales', 'Vídeos', 'Arquitectura', 'Renders', 'Fotos', 'Exposiciones'],
+  fr: ['Tout', 'Kaléidoscope', 'Prismes', 'Sculptures', 'Vitraux', 'Vidéos', 'Architecture', 'Rendus', 'Photos', 'Expositions'],
+  it: ['Tutto', 'Caleidoscopio', 'Prismi', 'Sculture', 'Vetrate', 'Video', 'Architettura', 'Render', 'Foto', 'Mostre'],
+  ru: ['Всё', 'Калейдоскоп', 'Призмы', 'Скульптуры', 'Витражи', 'Видео', 'Архитектура', 'Рендеры', 'Фото', 'Выставки'],
+  he: ['הכול', 'קליידוסקופ', 'מנסרות', 'פסלים', 'ויטראז׳', 'סרטונים', 'אדריכלות', 'הדמיות', 'תמונות', 'תערוכות']
 };
 const CAT_L = CAT_NAMES[T[LANG] ? LANG : 'en'] || CAT_NAMES.en;
+const ONLY_DRAW = ({ en: 'Only drawings', de: 'Nur Zeichnungen', es: 'Solo dibujos', fr: 'Dessins seulement', it: 'Solo disegni', ru: 'Только рисунки',
+  ar: 'الرسومات فقط', he: 'רק רישומים' })[T[LANG] ? LANG : 'en'] || 'Only drawings';
 const IDLE_START = 3000, IDLE_FOCUS = 8000;   // after flying up to a work there is time to tap it again and open it
 let tour = null, plan = null, cat = 'all', lastInput = 0, lastShown = null;
+const isDrawing = o => (o.tags || []).includes('drawings');
+// the drawings are never mixed in with the other works: they come only with the separate "Only drawings" button
 const has = (o, c) => {
   const tg = o.tags || [];
+  if (c === 'drawings') return isDrawing(o);
+  if (isDrawing(o)) return false;
   if (c === 'all') return true;
   if (c === 'ai') return tg.includes('ai-video') || tg.includes('ai-arch') || tg.includes('ai-art');
   return tg.includes(c);
@@ -1245,25 +1262,45 @@ addEventListener('pointermove', e => { if (!tour && e.pointerType === 'mouse') l
 addEventListener('touchmove', () => { lastInput = performance.now(); }, { passive: true });
 
 // The theme bar
-const nav = $('sections');
+const nav = $('sections'), drawBtn = $('drawonly');
+drawBtn.querySelector('span').textContent = ONLY_DRAW;
+// In space the works of other themes stay around you (the tour only flies to the chosen theme);
+// the drawings, though, are taken out of space altogether, and with "Only drawings" everything else is taken out
+function applyCatScene() {
+  for (const o of items) {
+    const out = cat === 'drawings' ? !isDrawing(o) : isDrawing(o);
+    if (out === !!o.out) continue;
+    o.out = out;
+    if (out) { scene.remove(o.group); if (o.clip) stopVideo(o); if (focus && focus.o === o) focus = null; }
+    else scene.add(o.group);
+  }
+}
+function setCat(c) {
+  cat = c;
+  nav.querySelectorAll('button').forEach(x => x.classList.toggle('is-on', x.dataset.cat === c));
+  drawBtn.classList.toggle('is-on', c === 'drawings');
+  drawBtn.setAttribute('aria-pressed', c === 'drawings' ? 'true' : 'false');
+  applyCatScene();
+  // switching theme mid-flight keeps the current speed and direction, so the flight bends over smoothly
+  const carry = tour ? { head: tour.tan.clone(), speed: tour.speed, yawV: tour.yawV, pitchV: tour.pitchV } : null;
+  if (tour) endTour();
+  plan = null;
+  if (mode === 'cascade') { buildCascade(); return; }
+  startTour(carry);
+  el.focus();
+}
 CATS.forEach((c, i) => {
   const b = document.createElement('button');
   b.type = 'button'; b.textContent = CAT_L[i]; b.dataset.cat = c;
   if (c === cat) b.classList.add('is-on');
   b.addEventListener('click', () => {
-    cat = c;
-    nav.querySelectorAll('button').forEach(x => x.classList.toggle('is-on', x === b));
     b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-    // switching theme mid-flight keeps the current speed and direction, so the flight bends over smoothly
-    const carry = tour ? { head: tour.tan.clone(), speed: tour.speed, yawV: tour.yawV, pitchV: tour.pitchV } : null;
-    if (tour) endTour();
-    plan = null;
-    if (mode === 'cascade') { buildCascade(); return; }
-    startTour(carry);
-    el.focus();
+    setCat(c);
   });
   nav.appendChild(b);
 });
+// pressed again, "Only drawings" goes back to all the works
+drawBtn.addEventListener('click', () => setCat(cat === 'drawings' ? 'all' : 'drawings'));
 window.__spaceTour = () => tour ? 'on ' + plan.cat + ' ' + plan.i + ' ' + plan.done.size : 'off';
 
 
