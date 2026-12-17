@@ -533,14 +533,19 @@ MODES.forEach((m, i) => {
   $('modes').appendChild(b);
 });
 
-// The kaleidoscope: the scene is drawn into a picture, then every pixel of the screen is mirrored in the three
-// sides of an equilateral triangle until it lands inside it — exactly what three mirrors in a tube show.
-// Each mirroring takes a little light away, like real mirrors. The tube turns very slowly.
-const KAL_IN = isTouch ? 0.25 : 0.2;   // inradius of the triangle, as a share of the shorter side of the screen (a bit larger on phones)
-const KAL_TURN = 0.018;      // radians per second
+// The kaleidoscope: the scene is drawn into a picture, then every pixel of the screen is first folded into one
+// narrow slice of a rosette (KAL_SEG slices round the middle, every second one mirrored, like two mirrors at an angle),
+// and then mirrored in the three sides of a small equilateral triangle until it lands inside it — like a real
+// kaleidoscope, the picture breaks into many small mirrored pieces around one star in the middle.
+// Each mirroring takes a little light away, like real mirrors; the edge of the tube is a little darker.
+// The tube turns very slowly, and the triangle inside turns the other way, so the pattern keeps changing.
+const KAL_SEG = 16;          // slices of the rosette (an even number)
+const KAL_IN = isTouch ? 0.15 : 0.12;  // inradius of the triangle, as a share of the shorter side of the screen (a bit larger on phones)
+const KAL_TURN = 0.018;      // radians per second (the whole rosette)
+const KAL_SPIN = -0.035;     // radians per second (the triangle inside it)
 const KAL_FOV = 100;         // the wider lens that films the picture of the works
 const kalCam = new THREE.PerspectiveCamera(KAL_FOV, 1, 0.05, 420);
-let kal = null, kalRot = 0, frT = 0, frPhase = 0;
+let kal = null, kalRot = 0, kalSpin = 0, frT = 0, frPhase = 0;
 const kalSize = new THREE.Vector2();
 
 // The fractal: the glass prism — its facets melted into one smooth curved mirror — seen as an endless tunnel.
@@ -572,12 +577,12 @@ function ensureKal() {
     const rt = new THREE.WebGLRenderTarget(kalSize.x, kalSize.y, { type: THREE.HalfFloatType, samples: isTouch ? 2 : 4 });
     const mat = new THREE.ShaderMaterial({
       uniforms: {
-        tDiffuse: { value: rt.texture }, res: { value: new THREE.Vector2() }, r: { value: 100 }, rot: { value: 0 },
+        tDiffuse: { value: rt.texture }, res: { value: new THREE.Vector2() }, r: { value: 100 }, rot: { value: 0 }, spin: { value: 0 },
         frac: { value: 0 }, ft: { value: 0 }, fph: { value: 0 }
       },
       vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
-        uniform sampler2D tDiffuse; uniform vec2 res; uniform float r; uniform float rot;
+        uniform sampler2D tDiffuse; uniform vec2 res; uniform float r; uniform float rot; uniform float spin;
         uniform float frac; uniform float ft; uniform float fph;
         vec2 turn(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
         vec3 tex(vec2 uv) { return texture2D(tDiffuse, clamp(uv, 0.001, 0.999)).rgb; }
@@ -611,17 +616,24 @@ function ensureKal() {
             vec3 ring = mix(tex((q + F) / res), tex((q * 0.5 + F) / res), smoothstep(0.78, 1.0, f));
             gl_FragColor = vec4(mix(tex((p + F) / res), ring, smoothstep(r * 0.9, r * 1.12, rho)), 1.0);
           } else {
-            vec2 p = turn(gl_FragCoord.xy - 0.5 * res, -rot);
+            vec2 c0 = gl_FragCoord.xy - 0.5 * res;
+            vec2 p = turn(c0, -rot);
+            // the rosette: fold the angle into one slice, every second slice mirrored
+            float w = 6.2831853 / ${KAL_SEG.toFixed(1)};
+            float a = mod(atan(p.y, p.x), 2.0 * w);
+            if (a > w) a = 2.0 * w - a;
+            p = turn(vec2(length(p), 0.0), a - spin);
             float n = 0.0;
-            for (int i = 0; i < 48; i++) {
+            for (int i = 0; i < 64; i++) {
               float d0 = dot(p, N0) - r, d1 = dot(p, N1) - r, d2 = dot(p, N2) - r;
               float mm = max(d0, max(d1, d2));
               if (mm <= 0.0) break;
               if (mm == d0) p -= 2.0 * d0 * N0; else if (mm == d1) p -= 2.0 * d1 * N1; else p -= 2.0 * d2 * N2;
               n += 1.0;
             }
-            vec2 uv = (turn(p, rot) + 0.5 * res) / res;
-            gl_FragColor = vec4(tex(uv) * pow(0.99, n), 1.0);
+            vec2 uv = (turn(p, rot + spin) + 0.5 * res) / res;
+            float vig = 1.0 - 0.35 * smoothstep(0.42, 0.95, length(c0) / (0.5 * length(res)));
+            gl_FragColor = vec4(tex(uv) * pow(0.985, n) * vig, 1.0);
           }
           #include <colorspace_fragment>
         }`,
@@ -638,6 +650,7 @@ function ensureKal() {
   u.res.value.copy(kalSize);
   u.r.value = (mode === 'fractal' ? FR_IN : KAL_IN) * Math.min(kalSize.x, kalSize.y);
   u.rot.value = kalRot;
+  u.spin.value = kalSpin;
   u.frac.value = mode === 'fractal' ? 1 : 0;
   u.ft.value = frT;
   u.fph.value = frPhase;
@@ -645,7 +658,7 @@ function ensureKal() {
 // the same mapping for a point on the screen (CSS pixels), so the works can be clicked in the mirrors too
 function triFold(qx, qy, r) {
   const N = [[0, -1], [0.8660254, 0.5], [-0.8660254, 0.5]];
-  for (let i = 0; i < 48; i++) {
+  for (let i = 0; i < 64; i++) {
     let m = 0, k = -1;
     for (let j = 0; j < 3; j++) { const d = qx * N[j][0] + qy * N[j][1] - r; if (d > m) { m = d; k = j; } }
     if (k < 0) break;
@@ -668,8 +681,14 @@ function kalFold(x, y) {
   const r = KAL_IN * m;
   const c = Math.cos(-kalRot), s = Math.sin(-kalRot);
   let px = x - w / 2, py = h / 2 - y;
-  let [qx, qy] = triFold(c * px - s * py, s * px + c * py, r);
-  const c2 = Math.cos(kalRot), s2 = Math.sin(kalRot);
+  let rx = c * px - s * py, ry = s * px + c * py;
+  // the rosette: the same slice folding as in the picture
+  const wd = 2 * Math.PI / KAL_SEG;
+  let a = Math.atan2(ry, rx); a = ((a % (2 * wd)) + 2 * wd) % (2 * wd);
+  if (a > wd) a = 2 * wd - a;
+  const rho = Math.hypot(rx, ry), aa = a - kalSpin;
+  let [qx, qy] = triFold(rho * Math.cos(aa), rho * Math.sin(aa), r);
+  const c2 = Math.cos(kalRot + kalSpin), s2 = Math.sin(kalRot + kalSpin);
   px = c2 * qx - s2 * qy; py = s2 * qx + c2 * qy;
   return [w / 2 + px, h / 2 - py];
 }
@@ -1294,7 +1313,7 @@ function tick() {
     if (r > maxR + 0.5) cp.multiplyScalar(1 + (maxR / r - 1) * soft);
     else if (r > maxR) cp.multiplyScalar(maxR / r);
   }
-  if (mode === 'kaleido') kalRot += dt * KAL_TURN;
+  if (mode === 'kaleido') { kalRot += dt * KAL_TURN; kalSpin += dt * KAL_SPIN; }
   if (mode === 'fractal') { frT += dt; frPhase = (frPhase + dt / FR_LEVEL) % 1; }
 
   // works drift a little and always turn their face to you
