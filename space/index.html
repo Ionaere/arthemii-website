@@ -42,14 +42,16 @@
     font: 500 11px/1 system-ui, -apple-system, sans-serif; cursor: pointer; white-space: nowrap; transition: background .2s ease, color .2s ease; }
   .sections button:hover { background: rgba(255,255,255,.1); color: #fff; }
   .sections button.is-on { background: rgba(255,255,255,.2); color: #fff; }
-  /* drawings (on white paper) are kept apart from everything else: one separate button shows only them */
-  .drawonly { bottom: max(8px, env(safe-area-inset-bottom)); right: 12px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(255,255,255,.22);
+  /* the "Only …" buttons, stacked at the bottom right: each shows one theme alone, with everything else taken away.
+     The drawings (on white paper) come only this way, never mixed in with the other works */
+  .onlys { bottom: max(8px, env(safe-area-inset-bottom)); right: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .onlys button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(255,255,255,.22);
     background: rgba(22,18,44,.55); color: rgba(255,255,255,.88); padding: 7px 12px 7px 10px; border-radius: 999px; font: 500 11px/1 system-ui, -apple-system, sans-serif;
     cursor: pointer; white-space: nowrap; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); transition: background .2s ease, color .2s ease; }
-  .drawonly svg { width: 13px; height: 13px; flex: none; }
-  .drawonly:hover { background: rgba(60,48,110,.75); color: #fff; }
-  .drawonly.is-on { background: rgba(255,255,255,.92); color: #111; border-color: transparent; }
-  @media (max-width: 1100px) { .drawonly { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 40px); } }
+  .onlys svg { width: 13px; height: 13px; flex: none; }
+  .onlys button:hover { background: rgba(60,48,110,.75); color: #fff; }
+  .onlys button.is-on { background: rgba(255,255,255,.92); color: #111; border-color: transparent; }
+  @media (max-width: 1100px) { .onlys { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 40px); } }
   .hint { bottom: 52px; left: 50%; transform: translateX(-50%); padding: 9px 16px; border-radius: 999px; background: rgba(17,17,17,.72); color: #fff;
     font-size: 12px; letter-spacing: .03em; white-space: nowrap; pointer-events: none; transition: opacity .6s ease; max-width: calc(100vw - 32px);
     overflow: hidden; text-overflow: ellipsis; }
@@ -123,7 +125,7 @@
 <body><div class="sr-only"><h1>3D Space — Arthemii Ionaere</h1><p>Walk through a virtual 3D gallery of all work by Arthemii Ionaere: stained glass sculpture and installations, Kinetic Prizm, drawings, videos, architecture and exhibitions.</p><a href="/gallery/">Gallery</a> <a href="/projects/">Projects</a> <a href="/drawings/">Drawings</a> <a href="/videos/">Videos</a> <a href="/architecture/">Architecture</a> <a href="/exhibitions/">Exhibitions</a> <a href="/">Arthemii Ionaere — home</a></div>
 <div class="ui topbar"><button class="back" type="button" id="back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span id="backTxt">ionaere.com</span></button><div class="modes" id="modes" role="group" aria-label="View"></div></div>
 <nav class="ui sections" id="sections" aria-label="Sections"></nav>
-<button class="ui drawonly" type="button" id="drawonly" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.2-4.6L16.6 4a2 2 0 012.8 0l.6.6a2 2 0 010 2.8L8.6 18.8z"/><path d="M14.5 6.1l3.4 3.4"/></svg><span></span></button>
+<div class="ui onlys" id="onlys" role="group" aria-label="Only"></div>
 <div class="ui hint is-hidden" id="hint"></div>
 <div class="ui tip" id="tip"></div>
 <div class="ui stick" id="stick" aria-hidden="true"><i></i></div>
@@ -1034,14 +1036,33 @@ const CAT_NAMES = {
   he: ['הכול', 'קליידוסקופ', 'מנסרות', 'פסלים', 'ויטראז׳', 'סרטונים', 'אדריכלות', 'הדמיות', 'תמונות', 'תערוכות']
 };
 const CAT_L = CAT_NAMES[T[LANG] ? LANG : 'en'] || CAT_NAMES.en;
-const ONLY_DRAW = ({ en: 'Only drawings', de: 'Nur Zeichnungen', es: 'Solo dibujos', fr: 'Dessins seulement', it: 'Solo disegni', ru: 'Только рисунки',
-  ar: 'الرسومات فقط', he: 'רק רישומים' })[T[LANG] ? LANG : 'en'] || 'Only drawings';
+// The "Only …" buttons: one theme alone, everything else taken out of view
+const ONLYS = ['only:sculpture', 'only:stained', 'only:ai-arch', 'drawings'];
+const ONLY_NAMES = {
+  en: ['Only sculptures', 'Only stained glass', 'Only architecture', 'Only drawings'],
+  de: ['Nur Skulpturen', 'Nur Glasmalerei', 'Nur Architektur', 'Nur Zeichnungen'],
+  es: ['Solo esculturas', 'Solo vitrales', 'Solo arquitectura', 'Solo dibujos'],
+  fr: ['Sculptures seulement', 'Vitraux seulement', 'Architecture seulement', 'Dessins seulement'],
+  it: ['Solo sculture', 'Solo vetrate', 'Solo architettura', 'Solo disegni'],
+  ru: ['Только скульптуры', 'Только витражи', 'Только архитектура', 'Только рисунки'],
+  ar: ['المنحوتات فقط', 'الزجاج المعشق فقط', 'العمارة فقط', 'الرسومات فقط'],
+  he: ['רק פסלים', 'רק ויטראז׳', 'רק אדריכלות', 'רק רישומים']
+};
+const ONLY_L = ONLY_NAMES[T[LANG] ? LANG : 'en'] || ONLY_NAMES.en;
+const ONLY_ICONS = [
+  '<path d="M12 3c3 2.5 4.5 5.5 3 9-1 2.3-3.5 3.2-3 6"/><path d="M9 21h6M12 18v3"/><path d="M9.5 7.5c-1.8 1.6-2.3 3.8-1.2 5.6"/>',
+  '<rect x="4.5" y="3" width="15" height="18" rx="7.5"/><path d="M4.5 12h15M12 3v18M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+  '<path d="M4 21h16M6 21V9l6-5 6 5v12"/><path d="M10 21v-5h4v5M9 11h1.5M13.5 11H15"/>',
+  '<path d="M4 20l1.2-4.6L16.6 4a2 2 0 012.8 0l.6.6a2 2 0 010 2.8L8.6 18.8z"/><path d="M14.5 6.1l3.4 3.4"/>'
+];
+const isOnly = c => c === 'drawings' || c.startsWith('only:');
 const IDLE_START = 3000, IDLE_FOCUS = 8000;   // after flying up to a work there is time to tap it again and open it
 let tour = null, plan = null, cat = 'all', lastInput = 0, lastShown = null;
 const isDrawing = o => (o.tags || []).includes('drawings');
 // the drawings are never mixed in with the other works: they come only with the separate "Only drawings" button
 const has = (o, c) => {
   const tg = o.tags || [];
+  if (c.startsWith('only:')) c = c.slice(5);
   if (c === 'drawings') return isDrawing(o);
   if (isDrawing(o)) return false;
   if (c === 'all') return true;
@@ -1262,13 +1283,12 @@ addEventListener('pointermove', e => { if (!tour && e.pointerType === 'mouse') l
 addEventListener('touchmove', () => { lastInput = performance.now(); }, { passive: true });
 
 // The theme bar
-const nav = $('sections'), drawBtn = $('drawonly');
-drawBtn.querySelector('span').textContent = ONLY_DRAW;
+const nav = $('sections'), onlyBox = $('onlys');
 // In space the works of other themes stay around you (the tour only flies to the chosen theme);
-// the drawings, though, are taken out of space altogether, and with "Only drawings" everything else is taken out
+// the drawings, though, are taken out of space altogether, and with an "Only …" button everything but that theme is taken out
 function applyCatScene() {
   for (const o of items) {
-    const out = cat === 'drawings' ? !isDrawing(o) : isDrawing(o);
+    const out = isOnly(cat) ? !has(o, cat) : isDrawing(o);
     if (out === !!o.out) continue;
     o.out = out;
     if (out) { scene.remove(o.group); if (o.clip) stopVideo(o); if (focus && focus.o === o) focus = null; }
@@ -1278,8 +1298,10 @@ function applyCatScene() {
 function setCat(c) {
   cat = c;
   nav.querySelectorAll('button').forEach(x => x.classList.toggle('is-on', x.dataset.cat === c));
-  drawBtn.classList.toggle('is-on', c === 'drawings');
-  drawBtn.setAttribute('aria-pressed', c === 'drawings' ? 'true' : 'false');
+  onlyBox.querySelectorAll('button').forEach(x => {
+    x.classList.toggle('is-on', x.dataset.cat === c);
+    x.setAttribute('aria-pressed', x.dataset.cat === c ? 'true' : 'false');
+  });
   applyCatScene();
   // switching theme mid-flight keeps the current speed and direction, so the flight bends over smoothly
   const carry = tour ? { head: tour.tan.clone(), speed: tour.speed, yawV: tour.yawV, pitchV: tour.pitchV } : null;
@@ -1299,8 +1321,15 @@ CATS.forEach((c, i) => {
   });
   nav.appendChild(b);
 });
-// pressed again, "Only drawings" goes back to all the works
-drawBtn.addEventListener('click', () => setCat(cat === 'drawings' ? 'all' : 'drawings'));
+// pressed again, an "Only …" button goes back to all the works
+ONLYS.forEach((c, i) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.dataset.cat = c; b.setAttribute('aria-pressed', 'false');
+  b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ONLY_ICONS[i] + '</svg><span></span>';
+  b.querySelector('span').textContent = ONLY_L[i];
+  b.addEventListener('click', () => setCat(cat === c ? 'all' : c));
+  onlyBox.appendChild(b);
+});
 window.__spaceTour = () => tour ? 'on ' + plan.cat + ' ' + plan.i + ' ' + plan.done.size : 'off';
 
 
