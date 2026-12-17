@@ -77,6 +77,26 @@
   .intro .keys { margin-top: 1.6rem; font-size: 12px; color: rgba(255,255,255,.6); letter-spacing: .04em; }
   .intro .keys kbd { display: inline-block; min-width: 22px; padding: 3px 6px; margin: 0 1px; border-radius: 5px; border: 1px solid rgba(255,255,255,.35);
     font: 600 11px/1.2 system-ui, sans-serif; color: #fff; }
+  /* the cascade: every work in one wall of columns, each column drifting up or down; it always fills the width */
+  .cascade { position: fixed; inset: 0; z-index: 5; display: none; gap: 5px; overflow: hidden; background: #07070f; touch-action: none; cursor: grab; }
+  .cascade.is-drag { cursor: grabbing; }
+  .is-cascade .cascade { display: grid; }
+  .is-cascade canvas, .is-cascade .stick, .is-cascade #hint, .is-cascade #tip { visibility: hidden; }
+  .cascade::before, .cascade::after { content: ''; position: fixed; left: 0; right: 0; height: 90px; z-index: 1; pointer-events: none; }
+  .cascade::before { top: 0; background: linear-gradient(#07070f, rgba(7,7,15,0)); }
+  .cascade::after { bottom: 0; background: linear-gradient(rgba(7,7,15,0), #07070f); }
+  .ccol { position: relative; overflow: hidden; min-width: 0; }
+  .ctrack { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
+  .ccopy { display: flex; flex-direction: column; gap: 5px; padding-bottom: 5px; }
+  .ct { position: relative; display: block; border-radius: 3px; overflow: hidden; background: #14121f; cursor: pointer; }
+  .cascade.is-drag .ct { cursor: grabbing; }
+  .ct img { display: block; width: 100%; height: auto; min-height: 40px; transition: transform .6s ease, filter .6s ease; }
+  .ct:hover img { transform: scale(1.04); filter: saturate(1.15); }
+  .ct span { position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 10px 8px; font: 400 15px/1.2 'Cormorant Garamond', Georgia, serif; color: #fff;
+    background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.72)); opacity: 0; transform: translateY(6px); transition: opacity .3s ease, transform .3s ease; pointer-events: none; }
+  .ct:hover span, .ct:focus-visible span { opacity: 1; transform: none; }
+  .ct i { position: absolute; right: 8px; top: 8px; width: 26px; height: 26px; border-radius: 50%; background: rgba(0,0,0,.45); pointer-events: none; }
+  .ct i::after { content: ''; position: absolute; left: 10px; top: 8px; border-left: 8px solid #fff; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
   .fade { inset: 0; z-index: 30; background: #05040c; opacity: 0; pointer-events: none; transition: opacity .35s ease; }
   .fade.is-on { opacity: 1; }
   .err { inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; padding: 24px; text-align: center; background: #07070f; }
@@ -98,6 +118,7 @@
 <div class="ui hint is-hidden" id="hint"></div>
 <div class="ui tip" id="tip"></div>
 <div class="ui stick" id="stick" aria-hidden="true"><i></i></div>
+<div class="cascade" id="cascade" aria-label="Cascade"></div>
 <div class="ui fade" id="fade"></div>
 <div class="ui err" id="err"><p id="errTxt"></p></div>
 
@@ -457,19 +478,20 @@ function updateReflections() {
    cosmos  — the open black cosmos with stars and a faint haze, as the space first was
    kaleido — a three-mirror kaleidoscope: the view is folded into a triangle and mirrored in its three sides
    fractal — the glass prism seen through soft, curved mirrors: works clear ahead, mirrored copies flowing round them */
-const MODES = ['prism', 'cosmos', 'kaleido', 'fractal'];
+const MODES = ['prism', 'cosmos', 'kaleido', 'fractal', 'cascade'];
 const kalLike = m => m === 'kaleido' || m === 'fractal';
 const MODE_NAMES = {
-  en: ['Prism', 'Cosmos', 'Kaleidoscope', 'Fractal'], de: ['Prisma', 'Kosmos', 'Kaleidoskop', 'Fraktal'], es: ['Prisma', 'Cosmos', 'Caleidoscopio', 'Fractal'],
-  fr: ['Prisme', 'Cosmos', 'Kaléidoscope', 'Fractale'], it: ['Prisma', 'Cosmo', 'Caleidoscopio', 'Frattale'], ru: ['Призма', 'Космос', 'Калейдоскоп', 'Фрактал'],
-  ar: ['منشور', 'الكون', 'مشكال', 'فراكتال'], he: ['מנסרה', 'קוסמוס', 'קליידוסקופ', 'פרקטל']
+  en: ['Prism', 'Cosmos', 'Kaleidoscope', 'Fractal', 'Cascade'], de: ['Prisma', 'Kosmos', 'Kaleidoskop', 'Fraktal', 'Kaskade'], es: ['Prisma', 'Cosmos', 'Caleidoscopio', 'Fractal', 'Cascada'],
+  fr: ['Prisme', 'Cosmos', 'Kaléidoscope', 'Fractale', 'Cascade'], it: ['Prisma', 'Cosmo', 'Caleidoscopio', 'Frattale', 'Cascata'], ru: ['Призма', 'Космос', 'Калейдоскоп', 'Фрактал', 'Каскад'],
+  ar: ['منشور', 'الكون', 'مشكال', 'فراكتال', 'شلال'], he: ['מנסרה', 'קוסמוס', 'קליידוסקופ', 'פרקטל', 'מפל']
 };
 const MODE_L = MODE_NAMES[T[LANG] ? LANG : 'en'] || MODE_NAMES.en;
 const MODE_ICONS = [
   '<path d="M12 2.5l7 6.2-7 12.8-7-12.8z"/><path d="M5 8.7h14M12 2.5v19"/>',
   '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.3 6.3l2.2 2.2M15.5 15.5l2.2 2.2M6.3 17.7l2.2-2.2M15.5 8.5l2.2-2.2"/><circle cx="12" cy="12" r="1.6"/>',
   '<path d="M12 3.5l8.5 15h-17z"/><path d="M12 3.5v15M3.5 18.5l12.8-7.4M20.5 18.5L7.7 11.1"/>',
-  '<path d="M12 3.5l8.5 15h-17z"/><path d="M7.75 11l4.25 7.5 4.25-7.5z"/><path d="M9.9 7.25l2.1 3.75 2.1-3.75z"/>'
+  '<path d="M12 3.5l8.5 15h-17z"/><path d="M7.75 11l4.25 7.5 4.25-7.5z"/><path d="M9.9 7.25l2.1 3.75 2.1-3.75z"/>',
+  '<rect x="3.5" y="3" width="4.5" height="7" rx="1"/><rect x="3.5" y="13" width="4.5" height="8" rx="1"/><rect x="9.75" y="3" width="4.5" height="10" rx="1"/><rect x="9.75" y="16" width="4.5" height="5" rx="1"/><rect x="16" y="3" width="4.5" height="5" rx="1"/><rect x="16" y="11" width="4.5" height="10" rx="1"/>'
 ];
 let mode = (() => {
   const q = params.get('view');
@@ -504,6 +526,11 @@ function applyMode() {
   if (starry) stars();
   if (starGroup) starGroup.visible = starry;
   scene.fog = mode === 'cosmos' ? cosmosFog : null;
+  // the cascade is a flat wall over the space: the 3D picture rests (and its videos stop) while it is shown
+  const casc = mode === 'cascade';
+  document.body.classList.toggle('is-cascade', casc);
+  if (casc) { for (const o of items) if (o.clip) stopVideo(o); if (!cascade.cols.length) buildCascade(); }
+  else lastInput = performance.now();
   // mirrored writing looks wrong: in the kaleidoscope only the works themselves are shown
   for (const o of items) if (o.label) o.label.material.visible = !kaleido;
   if (title) title.visible = !kaleido;
@@ -1231,6 +1258,7 @@ CATS.forEach((c, i) => {
     const carry = tour ? { head: tour.tan.clone(), speed: tour.speed, yawV: tour.yawV, pitchV: tour.pitchV } : null;
     if (tour) endTour();
     plan = null;
+    if (mode === 'cascade') { buildCascade(); return; }
     startTour(carry);
     el.focus();
   });
@@ -1254,9 +1282,119 @@ function adaptQuality(dt) {
 /* ---------- loop ---------- */
 const clock = new THREE.Clock();
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), upV = new THREE.Vector3(0, 1, 0), target = new THREE.Vector3();
+/* ---------- the cascade: all the works in one wall, every column drifting up or down ----------
+   The number of columns follows the width of the screen and the columns share it exactly, so there is never an
+   empty strip at the sides. Every column holds its works twice, one after the other, and loops without a seam.
+   Neighbouring columns run in opposite directions, each at its own slow speed; under the mouse a column stops. */
+const CASC_W = isTouch ? 150 : 250;      // the width a column aims for (px)
+const cascade = { data: null, cols: [], drag: null, boost: 0, moved: false };
+const cascBox = $('cascade');
+const cascadeCount = () => Math.max(2, Math.round(innerWidth / CASC_W));
+function cascadeWorks() {
+  const seen = new Set(), list = [];
+  if (!cascade.data) return list;
+  cascade.data.sections.forEach(sec => sec.items.forEach(it => {
+    if (!it.img || !has(it, cat)) return;
+    const key = it.img.split('?')[0];
+    if (seen.has(key)) return;   // the same photo in two sections is shown once
+    seen.add(key);
+    list.push(it);
+  }));
+  for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+  return list;
+}
+function cascadeTile(it, hidden) {
+  const a = document.createElement('a');
+  a.className = 'ct'; a.href = pageUrl(it.url); a.draggable = false;
+  if (hidden) a.tabIndex = -1;
+  const img = document.createElement('img');
+  img.alt = hidden ? '' : (it.t || ''); img.decoding = 'async'; img.draggable = false;
+  img.src = asset(it.img);
+  img.addEventListener('load', () => { for (const c of cascade.cols) c.H = 0; });   // heights known: measure the loop again
+  a.appendChild(img);
+  if (it.clip) a.appendChild(document.createElement('i'));
+  const t = document.createElement('span'); t.textContent = it.t || ''; a.appendChild(t);
+  a.addEventListener('click', e => { e.preventDefault(); if (cascade.moved) return; leave(pageUrl(it.url)); });
+  return a;
+}
+function buildCascade() {
+  const works = cascadeWorks();
+  const n = cascadeCount();
+  cascBox.innerHTML = '';
+  cascBox.style.gridTemplateColumns = 'repeat(' + n + ', minmax(0, 1fr))';
+  cascade.cols = [];
+  if (!works.length) return;
+  const colW = innerWidth / n;
+  for (let i = 0; i < n; i++) {
+    // many works: they are dealt out over the columns; a small theme: every column shows all of them, each starting elsewhere
+    const base = works.length >= n * 3 ? works.filter((_, k) => k % n === i) : works.map((_, k) => works[(k + i * 2) % works.length]);
+    let own = base.slice();
+    while (own.length * colW * 0.6 < innerHeight * 1.6) own = own.concat(base);   // always taller than the screen
+    const col = document.createElement('div'); col.className = 'ccol';
+    const track = document.createElement('div'); track.className = 'ctrack';
+    for (let c = 0; c < 2; c++) {
+      const copy = document.createElement('div'); copy.className = 'ccopy';
+      if (c) copy.setAttribute('aria-hidden', 'true');
+      own.forEach(it => copy.appendChild(cascadeTile(it, c > 0)));
+      track.appendChild(copy);
+    }
+    col.appendChild(track);
+    cascBox.appendChild(col);
+    const c = { el: col, track, first: track.firstChild, H: 0, off: Math.random() * 800, dir: i % 2 ? 1 : -1,
+      speed: 18 + Math.random() * 16, k: 1, hover: false };
+    col.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') c.hover = true; });
+    col.addEventListener('pointerleave', () => { c.hover = false; });
+    cascade.cols.push(c);
+  }
+}
+function cascadeTick(dt) {
+  const drag = cascade.drag;
+  cascade.boost *= Math.pow(0.12, dt);
+  for (const c of cascade.cols) {
+    if (!c.H) c.H = c.first.offsetHeight;
+    if (!c.H) continue;
+    // a column slows to a stop under the mouse, so a work can be looked at and clicked
+    c.k += ((c.hover && !drag ? 0 : 1) - c.k) * (1 - Math.pow(0.03, dt));
+    c.off += c.dir * c.speed * c.k * dt + cascade.boost * dt;
+    if (drag) c.off -= drag.dy;
+    c.off = ((c.off % c.H) + c.H) % c.H;
+    c.track.style.transform = 'translate3d(0,' + (-c.off).toFixed(2) + 'px,0)';
+  }
+  if (drag) drag.dy = 0;
+}
+// the wheel and a finger push the whole wall up or down; a flick keeps it gliding for a moment
+const CASC_MAX = 1500;
+const clampBoost = v => Math.max(-CASC_MAX, Math.min(CASC_MAX, v));
+cascBox.addEventListener('wheel', e => { e.preventDefault(); cascade.boost = clampBoost(cascade.boost + e.deltaY * 2.2); }, { passive: false });
+cascBox.addEventListener('pointerdown', e => {
+  if (e.button) return;
+  cascade.drag = { id: e.pointerId, y: e.clientY, y0: e.clientY, dy: 0, vy: 0, t: performance.now() };
+  cascade.moved = false;
+  cascade.boost = 0;
+});
+addEventListener('pointermove', e => {
+  const d = cascade.drag;
+  if (!d || d.id !== e.pointerId) return;
+  const dy = e.clientY - d.y, now = performance.now();
+  d.dy += dy; d.y = e.clientY;
+  d.vy = d.vy * 0.5 + 0.5 * dy / Math.max(1, now - d.t) * 1000; d.t = now;
+  if (!cascade.moved && Math.abs(e.clientY - d.y0) > 6) { cascade.moved = true; cascBox.classList.add('is-drag'); }
+});
+const endCascDrag = e => {
+  const d = cascade.drag;
+  if (!d || d.id !== e.pointerId) return;
+  if (cascade.moved && performance.now() - d.t < 120) cascade.boost = clampBoost(-d.vy);
+  cascade.drag = null;
+  cascBox.classList.remove('is-drag');
+  setTimeout(() => { cascade.moved = false; }, 0);
+};
+addEventListener('pointerup', endCascDrag);
+addEventListener('pointercancel', endCascDrag);
+
 function tick() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const now = performance.now();
+  if (mode === 'cascade') { cascadeTick(dt); requestAnimationFrame(tick); return; }
   // turning with the left / right arrows
   const turn = (keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0);
   yaw += turn * 1.9 * dt;
@@ -1341,6 +1479,7 @@ addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  if (mode === 'cascade') { if (cascadeCount() !== cascade.cols.length) buildCascade(); else for (const c of cascade.cols) c.H = 0; }
 });
 document.addEventListener('visibilitychange', () => {
   for (const o of items) if (o.video) { if (document.hidden) o.video.pause(); else { const p = o.video.play(); if (p && p.catch) p.catch(() => {}); } }
@@ -1349,7 +1488,7 @@ document.addEventListener('visibilitychange', () => {
 /* ---------- start ---------- */
 fetch('content.json', { cache: 'no-cache' })
   .then(r => r.json())
-  .then(build)
+  .then(d => { cascade.data = d; return build(d); })
   .then(() => {
     stream(performance.now() + 300);
     present();
