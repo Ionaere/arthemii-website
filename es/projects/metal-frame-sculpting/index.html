@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Escultura con armazón metálico del artista del vidrio Arthemii Ionaere, afincado en Berlín: acero soldado, perfiles de latón y vidrio curvado en horno, iluminados desde dentro. La idea, el proceso y las obras.">
+    <meta name="theme-color" content="#fafafa">
+    <title>Escultura con armazón metálico — Pensamiento congelado: acero, latón y vidrio curvado | Arthemii Ionaere</title>
+    <link rel="canonical" href="https://ionaere.com/es/projects/metal-frame-sculpting/">
+    <link rel="alternate" hreflang="en" href="https://ionaere.com/projects/metal-frame-sculpting/">
+    <link rel="alternate" hreflang="de" href="https://ionaere.com/de/projects/metal-frame-sculpting/">
+    <link rel="alternate" hreflang="es" href="https://ionaere.com/es/projects/metal-frame-sculpting/">
+    <link rel="alternate" hreflang="fr" href="https://ionaere.com/fr/projects/metal-frame-sculpting/">
+    <link rel="alternate" hreflang="it" href="https://ionaere.com/it/projects/metal-frame-sculpting/">
+    <link rel="alternate" hreflang="x-default" href="https://ionaere.com/projects/metal-frame-sculpting/">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="es_ES">
+    <meta property="og:site_name" content="Arthemii Ionaere">
+    <meta property="og:title" content="Escultura con armazón metálico — Pensamiento congelado: acero, latón y vidrio curvado | Arthemii Ionaere">
+    <meta property="og:description" content="Escultura con armazón metálico del artista del vidrio Arthemii Ionaere, afincado en Berlín: acero soldado, perfiles de latón y vidrio curvado en horno, iluminados desde dentro. La idea, el proceso y las obras.">
+    <meta property="og:url" content="https://ionaere.com/es/projects/metal-frame-sculpting/">
+    <meta property="og:image" content="https://ionaere.com/img/og-floating-ember.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300..700;1,300..700&family=Italiana&family=Manrope:wght@300..700&display=swap" rel="stylesheet">
+    <link rel="icon" href="../../../img/2024-05-cropped-Screenshot-2024-05-25-at-06.54.34-32x32.jpg" sizes="32x32">
+    <link rel="stylesheet" href="../../../styles.css?v=20261126dv">
+    <style>
+        .header { transform: none !important; animation: none !important; }
+        .reveal, .video-card, .work-card, .philosophy-card, .exhibition-block, .tech-block {
+            opacity: 1 !important; transform: none !important; transition: none !important;
+        }
+        .hero__eyebrow, .hero__title, .hero__subtitle, .hero__desc, .hero__actions, .hero__image {
+            opacity: 1 !important; transform: none !important; animation: none !important;
+        }
+        /* ===== Projects page: all photos visible inside the screen, uncropped =====
+           Photos sit in rows of equal height that fill the width exactly (each keeps its proportions, --r);
+           the row grouping is computed by the script at the bottom and redone on resize. */
+        .tech-block__inner { grid-template-columns: 1fr; gap: var(--spacing-md); }
+        .tech-block__inner > div:first-child { max-width: 720px; }
+        .tech-gallery { display: flex; flex-wrap: wrap; gap: var(--gap); --gap: 8px; min-width: 0; }
+        /* Fallback before the script runs: proportional flex rows */
+        .tech-gallery .tech-block__photo {
+            flex: var(--r) 1 calc(var(--r) * 220px);
+            aspect-ratio: var(--r);
+            min-width: 0;
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+            cursor: zoom-in;
+        }
+        .tech-gallery .tech-video {
+            flex: var(--r) 1 calc(var(--r) * 220px);
+            aspect-ratio: var(--r);
+            min-width: 0;
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+            background: #111;
+        }
+        .tech-gallery .tech-video video { display: block; width: 100%; height: 100%; object-fit: cover; }
+        .tech-gallery.is-laid-out .tech-block__photo, .tech-gallery.is-laid-out .tech-video { flex: none; }
+        .tech-gallery .tech-block__photo picture,
+        .tech-gallery .tech-block__photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+        @media (max-width: 768px) { .tech-gallery { --gap: 6px; } }
+        /* Subtitle in the Ionaere Studio style: wide-spaced capitals with rules on both sides */
+        .page-top .section__header .section__title {
+            display: inline-flex; align-items: center; gap: 0.9rem; flex-wrap: nowrap;
+            font-family: 'Italiana', var(--font-serif) !important; font-weight: 400 !important;
+            text-transform: uppercase; letter-spacing: 0.3em !important; line-height: 1.2 !important;
+            font-size: clamp(0.95rem, 1.45vw, 1.35rem) !important; color: var(--text);
+        }
+        .page-top .section__header .section__title::before,
+        .page-top .section__header .section__title::after { content: ""; flex: none; width: clamp(20px, 2.4vw, 40px); height: 1px; background: #bdbdbd; }
+        .page-top .section__header .section__title::after { margin-left: -0.3em; }
+        @media (max-width: 640px) {
+            .page-top .section__header .section__title { font-size: 0.85rem !important; letter-spacing: 0.2em !important; gap: 0.5rem; }
+            .page-top .section__header .section__title::before, .page-top .section__header .section__title::after { width: 14px; }
+            .page-top .section__header .section__title::after { margin-left: -0.2em; }
+        }
+        .tech-block__more { display: inline-block; margin-top: var(--spacing-sm); font-size: 0.875rem; letter-spacing: 0.04em; color: var(--text); border-bottom: 1px solid currentColor; padding-bottom: 2px; }
+        .tech-block__more:hover { opacity: 0.6; }
+        /* ===== Project sub-page ===== */
+        .kp-back { display: inline-block; font-size: 0.8125rem; color: var(--text-secondary); margin-bottom: var(--spacing-md); }
+        .kp-back:hover { color: var(--text); }
+        .kp-videos { grid-template-columns: repeat(2, 1fr); margin: var(--spacing-lg) 0; }
+        .kp-videos .video-card__embed { aspect-ratio: 16/9; }
+        .kp-videos .video-card__title { margin: 0.6rem 0 0; font-family: var(--font-serif); font-size: 1.0625rem; font-weight: 400; }
+        .kp-videos .video-card__desc { margin: 0.15rem 0 0; font-size: 0.8125rem; color: var(--text-tertiary); }
+        @media (max-width: 768px) { .kp-videos { grid-template-columns: 1fr; gap: var(--spacing-md); } }
+        .kp-text { max-width: 720px; margin: 0 0 var(--spacing-lg); }
+        .kp-h { font-family: var(--font-serif); font-size: clamp(1.25rem, 2.5vw, 1.75rem); font-weight: 400; margin: var(--spacing-lg) 0 var(--spacing-sm); }
+        .kp-text p, .kp-list { color: var(--text-secondary); line-height: 1.7; }
+        .kp-list { padding-left: 1.1rem; margin: 0 0 var(--spacing-sm); }
+        .kp-list li { margin-bottom: 0.4rem; }
+        .kp-yt { margin-top: var(--spacing-md); font-size: 0.875rem; }
+        .kp-yt a { border-bottom: 1px solid currentColor; padding-bottom: 2px; }
+        .kp-yt a:hover { opacity: 0.6; }
+        /* ===== Metal Frame Sculpting page ===== */
+        .mf-text { margin-top: var(--spacing-lg); }
+        .mf-text p + p { margin-top: var(--spacing-sm); }
+        .mf-quote { margin: var(--spacing-lg) 0; padding: 0.2rem 0 0.2rem 1.25rem; border-left: 1px solid #bdbdbd; font-family: var(--font-serif); font-style: italic; font-weight: 400; font-size: clamp(1.35rem, 2.8vw, 2rem); line-height: 1.35; color: var(--text); }
+        .mf-balance { margin-top: var(--spacing-md) !important; font-family: var(--font-serif); font-size: clamp(1.1rem, 1.8vw, 1.3rem); color: var(--text) !important; }
+        .mf-steps { list-style: none; counter-reset: mf; padding: 0; margin: 0 0 var(--spacing-md); }
+        .mf-steps li { counter-increment: mf; position: relative; padding-left: 2.75rem; margin-bottom: 0.85rem; color: var(--text-secondary); line-height: 1.7; }
+        .mf-steps li::before { content: counter(mf, decimal-leading-zero); position: absolute; left: 0; top: 0.05rem; font-family: 'Italiana', var(--font-serif); letter-spacing: 0.12em; color: var(--text-tertiary); }
+        .mf-steps li strong { color: var(--text); font-weight: 500; }
+        .mf-section { margin-top: var(--spacing-xl) !important; padding-top: var(--spacing-lg); border-top: 1px solid rgba(0,0,0,0.08); }
+        .mf-work { margin: var(--spacing-lg) 0 var(--spacing-xl); }
+        .mf-work__title { font-family: var(--font-serif); font-size: clamp(1.2rem, 2.2vw, 1.6rem); font-weight: 400; margin: 0 0 0.25rem; }
+        .mf-work__meta { font-size: 0.8125rem; color: var(--text-tertiary); margin: 0 0 0.6rem; }
+        .mf-work__desc { max-width: 720px; color: var(--text-secondary); line-height: 1.7; margin: 0 0 var(--spacing-md); }
+        .mf-work .kp-yt { margin-top: var(--spacing-sm); }
+        .tech-block__cta { display: inline-flex; align-items: center; gap: 0.75rem; margin-top: var(--spacing-md); padding: 0.85rem 1.4rem; border: 1px solid var(--text); border-radius: 999px; color: var(--text); font-size: 0.78rem; letter-spacing: 0.14em; text-transform: uppercase; text-decoration: none; transition: background 0.35s var(--ease-out-expo), color 0.35s var(--ease-out-expo); }
+        .tech-block__cta svg { width: 18px; height: 18px; flex: none; transition: transform 0.6s var(--ease-out-expo); }
+        .tech-block__cta .tech-block__cta-arrow { transition: transform 0.35s var(--ease-out-expo); }
+        .tech-block__cta:hover { background: var(--text); color: var(--bg); }
+        .tech-block__cta:hover svg { transform: rotate(-30deg); }
+        .tech-block__cta:hover .tech-block__cta-arrow { transform: translateX(4px); }
+        .mf-back-bottom { margin-top: var(--spacing-xl) !important; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <a href="../../" class="header__logo">Ionaere Studio</a>
+        <nav class="header__nav">
+            <a href="../../about/" class="header__link">Acerca de</a>
+            <a href="../../works/" class="header__link">Obras</a>
+            <a href="../../projects/" class="header__link">Proyectos</a>
+            <a href="../../exhibitions/" class="header__link">Exposiciones</a>
+            <a href="../../artworks/" class="header__link">Obras</a>
+            <a href="../../architecture/" class="header__link">Arquitectura</a>
+            <a href="../../drawings/" class="header__link">Dibujos</a>
+            <a href="../../working-moments/" class="header__link">Taller</a>
+            <a href="../../videos/" class="header__link">Vídeos</a>
+            <a href="../../gallery/" class="header__link">Galería</a>
+            <a href="../../contact/" class="header__link">Contacto</a>
+            <div class="header__lang" role="group" aria-label="Language">
+                <button type="button" class="header__lang-btn is-active" data-lang="en" aria-label="English">EN</button>
+                <button type="button" class="header__lang-btn" data-lang="de" aria-label="Deutsch">DE</button>
+                <button type="button" class="header__lang-btn" data-lang="es" aria-label="Español">ES</button>
+                <button type="button" class="header__lang-btn" data-lang="fr" aria-label="Français">FR</button>
+                <button type="button" class="header__lang-btn" data-lang="ru" aria-label="Русский">RU</button>
+            </div>
+        </nav>
+        <button class="header__menu-btn" id="menuBtn" aria-label="Menu"><span></span><span></span></button>
+    </header>
+    <div class="mobile-nav" id="mobileNav">
+        <button class="mobile-nav__close" id="mobileNavClose" aria-label="Close"></button>
+        <a href="../../about/" class="mobile-nav__link">Acerca de</a>
+        <a href="../../works/" class="mobile-nav__link">Obras</a>
+        <a href="../../projects/" class="mobile-nav__link">Proyectos</a>
+        <a href="../../exhibitions/" class="mobile-nav__link">Exposiciones</a>
+        <a href="../../artworks/" class="mobile-nav__link">Obras</a>
+        <a href="../../architecture/" class="mobile-nav__link">Arquitectura</a>
+        <a href="../../drawings/" class="mobile-nav__link">Dibujos</a>
+        <a href="../../working-moments/" class="mobile-nav__link">Taller</a>
+        <a href="../../videos/" class="mobile-nav__link">Vídeos</a>
+        <a href="../../gallery/" class="mobile-nav__link">Galería</a>
+        <a href="../../contact/" class="mobile-nav__link">Contacto</a>
+        <div class="header__lang" role="group" aria-label="Language">
+            <button type="button" class="header__lang-btn is-active" data-lang="en" aria-label="English">EN</button>
+            <button type="button" class="header__lang-btn" data-lang="de" aria-label="Deutsch">DE</button>
+            <button type="button" class="header__lang-btn" data-lang="es" aria-label="Español">ES</button>
+            <button type="button" class="header__lang-btn" data-lang="fr" aria-label="Français">FR</button>
+            <button type="button" class="header__lang-btn" data-lang="ru" aria-label="Русский">RU</button>
+        </div>
+    </div>
+    <main style="padding-top:calc(72px + 2rem)">
+        <section class="section" id="metal-frame-sculpting">
+            <div class="container">
+                <a href="../" class="kp-back">← Volver a los proyectos</a>
+                <div class="page-top page-top--stack">
+                    <div class="page-wordmark"><div class="page-wordmark__inner"><span class="page-wordmark__rule" aria-hidden="true"></span><div class="page-wordmark__name">Escultura con armazón metálico</div><span class="page-wordmark__rule" aria-hidden="true"></span></div></div>
+                    <header class="section__header reveal">
+                        <h1 class="section__title">Pensamiento congelado</h1>
+                        <p class="section__desc">Esculturas de acero, latón y vidrio curvado, iluminadas desde dentro: cada una es un pensamiento atrapado en el instante en que toma forma.</p>
+                    </header>
+                </div>
+
+                <div class="tech-gallery">
+                    <div class="tech-block__photo" style="--r:0.8"><picture><source type="image/webp" srcset="../../../img/opt/2024-05-D7E9A648-1E0A-4ECC-BCD6-D96AF5511CB3-scaled-800.webp 800w, ../../../img/opt/2024-05-D7E9A648-1E0A-4ECC-BCD6-D96AF5511CB3-scaled-1600.webp 1600w, ../../../img/opt/2024-05-D7E9A648-1E0A-4ECC-BCD6-D96AF5511CB3-scaled-2400.webp 2400w" sizes="(max-width: 640px) 90vw, 900px"><img src="../../../img/opt/2024-05-D7E9A648-1E0A-4ECC-BCD6-D96AF5511CB3-scaled-1600.jpg" alt="Welded steel frame before glazing — Metal Frame Sculpting by Arthemii Ionaere" loading="lazy" decoding="async"></picture></div>
+                    <div class="tech-block__photo" style="--r:0.361"><picture><source type="image/webp" srcset="../../../img/opt/2024-05-D7E9A648-1E0A-4ECC-BCD6-D96AF5511CB3-800.webp 800w, ../../../img/opt/2024-05-D7E9A648-1E0A-4ECC-BCD6-D96AF5511CB3-1600.webp 1600w, ../../../img/opt/2024-05-D7E9A648-1E0A-4ECC-BCD6-D96AF5511CB3-2400.webp 2400w" sizes="(max-width: 640px) 90vw, 900px"><img src="../../../img/opt/2024-05-D7E9A648-1E0A-4ECC-BCD6-D96AF5511CB3-1600.jpg" alt="Glazed frame sculpture lit from within — Arthemii Ionaere" loading="lazy" decoding="async"></picture></div>
+                    <div class="tech-block__photo" style="--r:2.332"><picture><source type="image/webp" srcset="../../../img/opt/2024-02-IMG_1542-800.webp 800w, ../../../img/opt/2024-02-IMG_1542-1600.webp 1600w, ../../../img/opt/2024-02-IMG_1542-2400.webp 2400w" sizes="(max-width: 640px) 90vw, 900px"><img src="../../../img/opt/2024-02-IMG_1542-1600.jpg" alt="Suspended frame sculpture with iridescent glass — Arthemii Ionaere" loading="lazy" decoding="async"></picture></div>
+                </div>
+
+                <div class="kp-text mf-text">
+                    <h2 class="kp-h">La idea</h2>
+                    <p>Un pensamiento no nace entero. Empieza como ruido: innumerables señales que se disparan a la vez, imágenes y fragmentos sin forma. Luego algunas empiezan a dispararse juntas, las conexiones se refuerzan y del caos surge un patrón. Durante un instante sigue siendo fluido, una sensación sin palabras. Después se asienta, encuentra una forma capaz de sostenerlo y se convierte en pensamiento.</p>
+                    <p>Las esculturas siguen el mismo camino. Cada una es una red de celdas de acero soldadas unas a otras, como las conexiones del cerebro. El vidrio, ablandado en el horno, se hunde en la curva del marco y se solidifica; y el vidrio es, por su propia naturaleza, caos congelado: un sólido cuyos átomos conservan el desorden de un líquido. Una corriente recorre la columna central y la luz se enciende desde dentro.</p>
+                    <blockquote class="mf-quote">Lo que tienes delante es un pensamiento atrapado en el instante en que toma forma.</blockquote>
+                    <p>Pero no permanece congelado. La luz, el color y los reflejos cambiantes ponen en movimiento la mente de quien mira, y en cada espectador la misma forma se despliega en un pensamiento distinto.</p>
+
+                    <h2 class="kp-h">De la línea libre a un alfabeto de formas</h2>
+                    <p>La práctica de Arthemii nace de la línea libre, un método que desarrolló mientras estudiaba psicología con especialización en arteterapia: una línea trazada sin boceto ni plan, antes de que el control consciente pueda darle forma. Sus primeros experimentos en tres dimensiones siguieron el mismo método en acero: marco tras marco, soldados de forma intuitiva, elemento a elemento.</p>
+                    <p>Las formas eran libres, pero el vidrio no podía seguirlas. El vidrio solo se curva hasta cierto punto, y las proporciones de una línea libre trazada en metal no podían llenarse de vidrio. Así que la línea tuvo que aprender el lenguaje de su material. Arthemii desarrolló un conjunto de formas de marco determinadas por la física del vidrio curvado: curvas, nunca rectangulares ni rectas, cada una tan libre como el vidrio permite. Cada escultura se construye con este alfabeto de formas, marco a marco, celda a celda.</p>
+                    <p class="mf-balance">La línea libre y las leyes de la materia, el caos y la precisión, se mantienen aquí en equilibrio: un caos ordenado.</p>
+
+                    <h2 class="kp-h">Proceso</h2>
+                    <ol class="mf-steps">
+                        <li><strong>Marcos.</strong> <span>Cada escultura empieza como un conjunto de marcos individuales hechos con una técnica poco convencional: el metal se suelda en ángulo y cada unión se ajusta con precisión, para que más tarde se pueda colocar en cada marco un perfil H de latón que sujete el vidrio.</span></li>
+                        <li><strong>Curvatura.</strong> <span>Cada marco se curva al radio que exige el diseño.</span></li>
+                        <li><strong>Estructura.</strong> <span>Los marcos se sueldan, paso a paso, en una única estructura sólida sin sujeciones aparte. Normalmente una barra metálica atraviesa su centro: lleva el cableado y permite colgar la escultura, colocarla en vertical o fijarla a la pared.</span></li>
+                        <li><strong>Vidrio.</strong> <span>El vidrio de cada marco se curva en el horno para ajustarse a la curvatura del metal.</span></li>
+                        <li><strong>Color.</strong> <span>La estructura recibe un recubrimiento en polvo, en cualquier color.</span></li>
+                        <li><strong>Luz y montaje.</strong> <span>Solo entonces se tiende el cableado y se instalan las lámparas (casi todas las obras tienen iluminación integrada), y el vidrio se coloca en el perfil H de cada marco.</span></li>
+                    </ol>
+                    <p>Desde el primer diseño hasta la obra terminada pasa alrededor de mes y medio.</p>
+                    <a class="tech-block__cta" href="../epsilon-y/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5 21 7.5v9L12 21.5 3 16.5v-9z"/><path d="M3 7.5 12 12.5 21 7.5M12 12.5v9"/></svg><span>Cómo está hecha: explórala en 3D</span><span class="tech-block__cta-arrow" aria-hidden="true">→</span></a>
+                </div>
+
+                <h2 class="kp-h mf-section">Obras</h2>
+                <article class="mf-work">
+                    <h3 class="mf-work__title">Glass Cocoon</h3>
+                    <p class="mf-work__meta">2018 · aprox. 170 × 70 × 40 cm · acero, vidrio curvado, perfil de latón estañado</p>
+                    <p class="mf-work__desc">Una de las primeras obras de la serie Frame Sculpting: una forma elipsoidal sobre una estructura de acero, con vidrio de color curvado unido con perfil de latón estañado. Se le puede integrar iluminación, aunque actualmente se muestra sin ella. La última foto muestra una estructura de acero pintada de la misma época, antes de colocar el vidrio.</p>
+                    <div class="tech-gallery">
+                        <div class="tech-block__photo" style="--r:1.333"><picture><source type="image/webp" srcset="../../../img/opt/2024-02-06C52AD8-82B2-46BB-B951-3B6548D050B4-800.webp 800w, ../../../img/opt/2024-02-06C52AD8-82B2-46BB-B951-3B6548D050B4-1600.webp 1600w, ../../../img/opt/2024-02-06C52AD8-82B2-46BB-B951-3B6548D050B4-2400.webp 2400w" sizes="(max-width: 640px) 90vw, 900px"><img src="../../../img/opt/2024-02-06C52AD8-82B2-46BB-B951-3B6548D050B4-1600.jpg" alt="Glass Cocoon, 2018 — Metal Frame Sculpting by Arthemii Ionaere" loading="lazy" decoding="async"></picture></div>
+                        <div class="tech-block__photo" style="--r:0.8"><picture><source type="image/webp" srcset="../../../img/opt/2026-11-22765709-FFF9-4172-9E40-5EC03888E8B3-800.webp 800w, ../../../img/opt/2026-11-22765709-FFF9-4172-9E40-5EC03888E8B3-1600.webp 1600w, ../../../img/opt/2026-11-22765709-FFF9-4172-9E40-5EC03888E8B3-2400.webp 2400w" sizes="(max-width: 640px) 90vw, 900px"><img src="../../../img/opt/2026-11-22765709-FFF9-4172-9E40-5EC03888E8B3-1600.jpg" alt="Glass Cocoon, side view — Arthemii Ionaere" loading="lazy" decoding="async"></picture></div>
+                        <div class="tech-block__photo" style="--r:0.75"><picture><source type="image/webp" srcset="../../../img/opt/2026-11-IMG_1850-800.webp?v=2 800w, ../../../img/opt/2026-11-IMG_1850-1600.webp?v=2 1600w, ../../../img/opt/2026-11-IMG_1850-2400.webp?v=2 2400w" sizes="(max-width: 640px) 90vw, 900px"><img src="../../../img/opt/2026-11-IMG_1850-1600.jpg?v=2" alt="Painted steel frame before glazing — Arthemii Ionaere" loading="lazy" decoding="async"></picture></div>
+                    </div>
+                    <p class="kp-yt"><a href="../../gallery/glass-cocoon/">Ver la obra →</a></p>
+                </article>
+                <article class="mf-work">
+                    <h3 class="mf-work__title">Floating Ember</h3>
+                    <p class="mf-work__meta">2020 · aprox. 180 × 40 cm · latón, acero, vidrio curvado, iluminación integrada · Expuesta en: Enter the Void, Bashmet Centre (2023) · Vendida</p>
+                    <p class="mf-work__desc">Una escultura de luz alargada, en forma de huso, de la serie Frame Sculpting. Vidrio de color curvado se engasta en una estructura de latón y acero con la técnica mixta de vitral propia del artista, y unas ocho lámparas instaladas en su interior la iluminan desde dentro. Puede colgarse del techo o exponerse sobre un soporte.</p>
+                    <div class="tech-gallery">
+                        <div class="tech-block__photo" style="--r:2.356"><picture><source type="image/webp" srcset="../../../img/opt/2024-02-IMG_1539-800.webp?v=2 800w, ../../../img/opt/2024-02-IMG_1539-1600.webp?v=2 1600w, ../../../img/opt/2024-02-IMG_1539-2400.webp?v=2 2400w" sizes="(max-width: 640px) 90vw, 900px"><img src="../../../img/opt/2024-02-IMG_1539-1600.jpg?v=2" alt="Floating Ember, 2020, suspended — Metal Frame Sculpting by Arthemii Ionaere" loading="lazy" decoding="async"></picture></div>
+                        <div class="tech-block__photo" style="--r:1.333"><picture><source type="image/webp" srcset="../../../img/opt/2024-02-IMG_1574-800.webp 800w, ../../../img/opt/2024-02-IMG_1574-1600.webp 1600w, ../../../img/opt/2024-02-IMG_1574-2400.webp 2400w" sizes="(max-width: 640px) 90vw, 900px"><img src="../../../img/opt/2024-02-IMG_1574-1600.jpg" alt="Floating Ember on a stand — Arthemii Ionaere" loading="lazy" decoding="async"></picture></div>
+                        <div class="tech-block__photo" style="--r:1.333"><picture><source type="image/webp" srcset="../../../img/opt/2024-05-IMG_7158-scaled-800.webp 800w, ../../../img/opt/2024-05-IMG_7158-scaled-1600.webp 1600w, ../../../img/opt/2024-05-IMG_7158-scaled-2400.webp 2400w" sizes="(max-width: 640px) 90vw, 900px"><img src="../../../img/opt/2024-05-IMG_7158-scaled-1600.jpg" alt="Floating Ember lit from within — Arthemii Ionaere" loading="lazy" decoding="async"></picture></div>
+                        <div class="tech-block__photo" style="--r:3.162"><picture><source type="image/webp" srcset="../../../img/opt/2024-12-Artjemii-Ionaere-epsylon-scaled-800.webp 800w, ../../../img/opt/2024-12-Artjemii-Ionaere-epsylon-scaled-1600.webp 1600w, ../../../img/opt/2024-12-Artjemii-Ionaere-epsylon-scaled-2400.webp 2400w" sizes="(max-width: 640px) 90vw, 900px"><img src="../../../img/opt/2024-12-Artjemii-Ionaere-epsylon-scaled-1600.jpg" alt="Floating Ember, side view — Arthemii Ionaere" loading="lazy" decoding="async"></picture></div>
+                    </div>
+                    <p class="kp-yt"><a href="../../gallery/floating-ember/">Ver la obra →</a></p>
+                </article>
+                <article class="mf-work">
+                    <h3 class="mf-work__title">Epsilon Y</h3>
+                    <p class="mf-work__meta">2020 · aprox. 180 × 50 × 50 cm · acero, latón, vidrio, película dicroica, iluminación integrada · Expuesta en: Enter the Void (2023), Architecture of Light (2024)</p>
+                    <p class="mf-work__desc">Una escultura elipsoidal de la serie Frame Sculpting en la que cada elemento de vidrio está cubierto con película dicroica, de modo que sus colores cambian según el ángulo y la luz. La iluminación interior la hace brillar desde dentro; puede colgarse o colocarse sobre un pedestal.</p>
+                    <div class="tech-gallery">
+                        <div class="tech-block__photo" style="--r:2.895"><picture><source type="image/webp" srcset="../../../img/opt/epsilon-y-wide-800.webp 800w, ../../../img/opt/epsilon-y-wide-1600.webp 1600w" sizes="(max-width: 640px) 90vw, 900px"><img src="../../../img/opt/epsilon-y-wide-1600.jpg" alt="Epsilon Y, 2020 — Metal Frame Sculpting by Arthemii Ionaere" loading="lazy" decoding="async"></picture></div>
+                        <div class="tech-block__photo" style="--r:0.75"><picture><source type="image/webp" srcset="../../../img/opt/2024-05-IMG_7127-scaled-800.webp 800w, ../../../img/opt/2024-05-IMG_7127-scaled-1600.webp 1600w, ../../../img/opt/2024-05-IMG_7127-scaled-2400.webp 2400w" sizes="(max-width: 640px) 90vw, 900px"><img src="../../../img/opt/2024-05-IMG_7127-scaled-1600.jpg" alt="Epsilon Y on a pedestal — Arthemii Ionaere" loading="lazy" decoding="async"></picture></div>
+                        <div class="tech-block__photo" style="--r:2.222"><picture><source type="image/webp" srcset="../../../img/opt/epsilon-y-studio-1-800.webp 800w, ../../../img/opt/epsilon-y-studio-1-1600.webp 1600w, ../../../img/opt/epsilon-y-studio-1-2400.webp 2400w" sizes="(max-width: 640px) 90vw, 900px"><img src="../../../img/opt/epsilon-y-studio-1-1600.jpg" alt="Epsilon Y in the studio — Arthemii Ionaere" loading="lazy" decoding="async"></picture></div>
+                        <div class="tech-block__photo" style="--r:1.333"><picture><source type="image/webp" srcset="../../../img/opt/epsilon-y-studio-2-800.webp 800w, ../../../img/opt/epsilon-y-studio-2-1600.webp 1600w, ../../../img/opt/epsilon-y-studio-2-2400.webp 2400w" sizes="(max-width: 640px) 90vw, 900px"><img src="../../../img/opt/epsilon-y-studio-2-1600.jpg" alt="Epsilon Y, dichroic glass — Arthemii Ionaere" loading="lazy" decoding="async"></picture></div>
+                        <div class="tech-block__photo" style="--r:2.165"><picture><source type="image/webp" srcset="../../../img/opt/epsilon-y-studio-3-800.webp 800w, ../../../img/opt/epsilon-y-studio-3-1600.webp 1600w, ../../../img/opt/epsilon-y-studio-3-2400.webp 2400w" sizes="(max-width: 640px) 90vw, 900px"><img src="../../../img/opt/epsilon-y-studio-3-1600.jpg" alt="Epsilon Y, side view — Arthemii Ionaere" loading="lazy" decoding="async"></picture></div>
+                        <div class="tech-block__photo" style="--r:1.909"><picture><source type="image/webp" srcset="../../../img/opt/about-sculpture-800.webp 800w, ../../../img/opt/about-sculpture-1325.webp 1325w" sizes="(max-width: 640px) 90vw, 900px"><img src="../../../img/opt/about-sculpture-1325.jpg" alt="Epsilon Y, detail with iridescent glass — Arthemii Ionaere" loading="lazy" decoding="async"></picture></div>
+                    </div>
+                    <p class="kp-yt"><a href="../../gallery/exhibition-piece/">Ver la obra →</a></p>
+                </article>
+                <article class="mf-work">
+                    <h3 class="mf-work__title">Olymp</h3>
+                    <p class="mf-work__meta">c. 2020 · aprox. 200 × 40 × 10 cm · acero, perfil de latón, vidrio curvado</p>
+                    <p class="mf-work__desc">Una escultura alta y ondulada de la serie Frame Sculpting. Vidrio curvado engastado en una estructura de acero con perfiles de latón forma una superficie vertical fluida de unos dos metros de altura. Está concebida para colgarse.</p>
+                    <div class="tech-gallery">
+                        <div class="tech-block__photo" style="--r:0.307"><picture><source type="image/webp" srcset="../../../img/opt/2024-12-Arthemii-Ionaere-olymp-800.webp?v=3 800w, ../../../img/opt/2024-12-Arthemii-Ionaere-olymp-1600.webp?v=3 1600w, ../../../img/opt/2024-12-Arthemii-Ionaere-olymp-2400.webp?v=3 2400w" sizes="(max-width: 640px) 90vw, 900px"><img src="../../../img/opt/2024-12-Arthemii-Ionaere-olymp-1600.jpg?v=3" alt="Olymp, a wave-shaped sculpture about two metres high — Arthemii Ionaere" loading="lazy" decoding="async"></picture></div>
+                    </div>
+                    <p class="kp-yt"><a href="../../gallery/olymp-glass-sculpture/">Ver la obra →</a></p>
+                </article>
+                <article class="mf-work">
+                    <h3 class="mf-work__title">Rainbow Ark</h3>
+                    <p class="mf-work__meta">2021 · aprox. 170 × 30–40 cm · latón, acero, vidrio curvado, iluminación integrada</p>
+                    <p class="mf-work__desc">Una escultura de luz suspendida de la serie Frame Sculpting, realizada con la misma técnica mixta de vitral que su predecesora de 2020. Vidrio de color curvado se engasta en una estructura metálica con iluminación integrada; está pensada para colgar del techo.</p>
+                    <div class="tech-gallery">
+                        <div class="tech-block__photo" style="--r:2.356"><picture><source type="image/webp" srcset="../../../img/opt/2024-12-Arthemii-ionaere-lamp-fgj-800.webp?v=8 800w, ../../../img/opt/2024-12-Arthemii-ionaere-lamp-fgj-1600.webp?v=8 1600w, ../../../img/opt/2024-12-Arthemii-ionaere-lamp-fgj-2400.webp?v=8 2400w" sizes="(max-width: 640px) 90vw, 900px"><img src="../../../img/opt/2024-12-Arthemii-ionaere-lamp-fgj-1600.jpg?v=8" alt="Rainbow Ark, 2021, suspended — Metal Frame Sculpting by Arthemii Ionaere" loading="lazy" decoding="async"></picture></div>
+                    </div>
+                    <p class="kp-yt"><a href="../../gallery/rainbow-ark/">Ver la obra →</a></p>
+                </article>
+
+                <h2 class="kp-h mf-section">Luz y espacio</h2>
+                <p class="mf-work__desc">De día, las esculturas recogen la luz de la sala; de noche, se convierten en su fuente.</p>
+                <div class="tech-gallery">
+                    <div class="tech-block__photo" style="--r:1.5"><picture><source type="image/webp" srcset="../../../img/opt/2024-05-Screenshot-2024-05-13-at-22.24.31-800.webp 800w, ../../../img/opt/2024-05-Screenshot-2024-05-13-at-22.24.31-1600.webp 1600w, ../../../img/opt/2024-05-Screenshot-2024-05-13-at-22.24.31-2400.webp 2400w" sizes="(max-width: 640px) 90vw, 900px"><img src="../../../img/opt/2024-05-Screenshot-2024-05-13-at-22.24.31-1600.jpg" alt="Frame sculptures glowing in a room at night — Arthemii Ionaere" loading="lazy" decoding="async"></picture></div>
+                    <div class="tech-block__photo" style="--r:1.5"><picture><source type="image/webp" srcset="../../../img/opt/2024-05-Screenshot-2024-05-13-at-22.25.06-800.webp 800w, ../../../img/opt/2024-05-Screenshot-2024-05-13-at-22.25.06-1600.webp 1600w, ../../../img/opt/2024-05-Screenshot-2024-05-13-at-22.25.06-2400.webp 2400w" sizes="(max-width: 640px) 90vw, 900px"><img src="../../../img/opt/2024-05-Screenshot-2024-05-13-at-22.25.06-1600.jpg" alt="Suspended frame sculpture at night — Arthemii Ionaere" loading="lazy" decoding="async"></picture></div>
+                    <div class="tech-block__photo" style="--r:0.361"><picture><source type="image/webp" srcset="../../../img/opt/2024-02-IMG_1555-800.webp 800w, ../../../img/opt/2024-02-IMG_1555-1600.webp 1600w, ../../../img/opt/2024-02-IMG_1555-2400.webp 2400w" sizes="(max-width: 640px) 90vw, 900px"><img src="../../../img/opt/2024-02-IMG_1555-1600.jpg" alt="Vertical frame sculpture by the window — Arthemii Ionaere" loading="lazy" decoding="async"></picture></div>
+                    <div class="tech-block__photo" style="--r:0.75"><picture><source type="image/webp" srcset="../../../img/opt/2024-02-IMG_7252-800.webp 800w, ../../../img/opt/2024-02-IMG_7252-1600.webp 1600w, ../../../img/opt/2024-02-IMG_7252-2400.webp 2400w" sizes="(max-width: 640px) 90vw, 900px"><img src="../../../img/opt/2024-02-IMG_7252-1600.jpg" alt="Frame sculpture lit in a dark room — Arthemii Ionaere" loading="lazy" decoding="async"></picture></div>
+                    <div class="tech-block__photo" style="--r:0.865"><picture><source type="image/webp" srcset="../../../img/opt/2024-12-IMG_8428-scaled-800.webp 800w, ../../../img/opt/2024-12-IMG_8428-scaled-1600.webp 1600w, ../../../img/opt/2024-12-IMG_8428-scaled-2400.webp 2400w" sizes="(max-width: 640px) 90vw, 900px"><img src="../../../img/opt/2024-12-IMG_8428-scaled-1600.jpg" alt="Frame sculpture on a pedestal in an exhibition — Arthemii Ionaere" loading="lazy" decoding="async"></picture></div>
+                </div>
+
+                <p class="kp-yt mf-back-bottom"><a href="../">← Volver a los proyectos</a></p>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <div class="footer__inner">
+                <div class="footer__brand">Arthemii Ionaere</div>
+                <nav class="footer__nav">
+                    <a href="../../about/" class="footer__link">Acerca de</a>
+                    <a href="../../works/" class="footer__link">Obras</a>
+                    <a href="../../exhibitions/" class="footer__link">Exposiciones</a>
+                    <a href="../../gallery/" class="footer__link">Galería</a>
+                    <a href="../../contact/" class="footer__link">Contacto</a>
+                </nav>
+                <div class="footer__contacts">
+                    <a class="footer__instagram" href="https://www.instagram.com/ionaerestudio/" target="_blank" rel="noopener" aria-label="Instagram @ionaerestudio">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><defs><radialGradient id="footerIgGradient" cx="30%" cy="107%" r="150%"><stop offset="0" stop-color="#fdf497"/><stop offset="0.05" stop-color="#fdf497"/><stop offset="0.45" stop-color="#fd5949"/><stop offset="0.6" stop-color="#d6249f"/><stop offset="0.9" stop-color="#285aeb"/></radialGradient></defs><rect width="24" height="24" rx="6.5" fill="url(#footerIgGradient)"/><rect x="5" y="5" width="14" height="14" rx="4.2" fill="none" stroke="#fff" stroke-width="1.7"/><circle cx="12" cy="12" r="3.3" fill="none" stroke="#fff" stroke-width="1.7"/><circle cx="16.4" cy="7.6" r="1.05" fill="#fff"/></svg>
+                        <span>@ionaerestudio</span>
+                    </a>
+                    <a class="footer__email" href="mailto:info@ionaere.com">info@ionaere.com</a>
+                </div>
+                <div class="footer__copy">&copy; 2026 Arthemii Ionaere</div>
+            </div>
+        </div>
+    </footer>
+    <script>
+    var mb=document.getElementById("menuBtn"),mn=document.getElementById("mobileNav"),mc=document.getElementById("mobileNavClose");
+    if(mb&&mn)mb.onclick=function(){mn.classList.add("is-open")};
+    if(mc&&mn)mc.onclick=function(){mn.classList.remove("is-open")};
+    if(mn){var ls=mn.querySelectorAll("a");for(var i=0;i<ls.length;i++)ls[i].onclick=function(){mn.classList.remove("is-open")}};
+    var yts=document.querySelectorAll(".yt-placeholder");
+    for(var i=0;i<yts.length;i++){(function(el){
+        el.onclick=function(){
+            var id=this.getAttribute("data-yt");
+            var f=document.createElement("iframe");
+            f.src="https://www.youtube.com/embed/"+id+"?autoplay=1&mute=0&controls=1&rel=0";
+            f.allow="accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture";
+            f.allowFullscreen=true;
+            f.style.cssText="width:100%;height:100%;border:none";
+            this.parentNode.replaceChild(f,this);
+        };
+    })(yts[i])};
+    var vcs=document.querySelectorAll(".video-card");
+    for(var i=0;i<vcs.length;i++){(function(c){
+        var v=c.querySelector("video");if(!v)return;
+        c.onmouseenter=function(){v.play().catch(function(){})};
+        c.onmouseleave=function(){v.pause();v.currentTime=0};
+    })(vcs[i])};
+    </script>
+    <script>
+    /* Projects page: justified rows — every photo visible, uncropped, nothing wider than the screen */
+    (function () {
+        var galleries = document.querySelectorAll('.tech-gallery');
+        function target(w) { return w < 500 ? 150 : w < 900 ? 210 : 300; }   // preferred row height (px)
+        function layout(g) {
+            var W = g.clientWidth; if (!W) return;
+            var gap = parseFloat(getComputedStyle(g).columnGap) || 8;
+            var items = Array.prototype.slice.call(g.querySelectorAll('.tech-block__photo, .tech-video'));
+            var H = target(W);
+            var maxH = Math.min(H * 1.6, window.innerHeight * 0.8);
+            var row = [], sum = 0, lastH = 0;
+            function place(r, h) {
+                lastH = h;
+                r.forEach(function (it) {
+                    it.style.width = Math.floor(it._r * h * 100) / 100 + 'px';
+                    it.style.height = Math.floor(h * 100) / 100 + 'px';
+                });
+            }
+            items.forEach(function (it) {
+                it._r = parseFloat(getComputedStyle(it).getPropertyValue('--r')) || 1.5;
+                row.push(it); sum += it._r;
+                var h = (W - gap * (row.length - 1)) / sum;
+                if (h <= H) { place(row, Math.min(h, maxH)); row = []; sum = 0; }
+            });
+            if (row.length) {
+                // last row: same height as the rows above (fills the width only if that makes it smaller)
+                var h = (W - gap * (row.length - 1)) / sum;
+                place(row, Math.min(h, lastH || maxH, maxH));
+            }
+            g.classList.add('is-laid-out');
+        }
+        function all() { for (var i = 0; i < galleries.length; i++) layout(galleries[i]); }
+        all();
+        var t; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(all, 100); });
+    })();
+    </script>
+    <script src="../../../lightbox.js"></script>
+    <script src="../../../tech-video.js"></script>
+    <script src="../../../video-lightbox.js"></script>
+    <script src="../../../yt-autoplay.js?v=20261123a"></script>
+    <script src="../../../smooth-scroll.js?v=20261124saf" defer></script>
+    <script src="../../../i18n.js?v=20261219mf"></script>
+    <script src="../../../page-wordmark.js?v=20261126st" defer></script>
+</body>
+</html>
