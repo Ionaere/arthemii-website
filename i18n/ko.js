@@ -601,5 +601,6 @@ window.I18N_DATA["ko"] = {
   "Light and space": "빛과 공간",
   "By day the sculptures gather the light of the room; by night they become its source.": "낮에는 조각들이 방 안의 빛을 모으고, 밤에는 스스로 빛의 근원이 됩니다.",
   "Concept, process and works →": "콘셉트, 제작 과정과 작품 →",
+  "And there are only a few of these cells. Where his Glass Parts sculptures can gather a hundred pieces of glass, these works are usually built from just six to nine frames. Arthemii did not set out to follow this number, yet it echoes a classic finding of psychology: in 1956 George A. Miller described “the magical number seven, plus or minus two” — roughly how many things the mind can hold at once. Six to nine frames is about as much as a single thought can contain.": "그리고 이 셀은 많지 않습니다. 그의 Glass Parts 조각이 백 개의 유리 조각을 모을 수 있는 반면, 이 작품들은 보통 여섯에서 아홉 개의 프레임만으로 만들어집니다. Arthemii가 이 숫자를 의도한 것은 아니지만, 이는 심리학의 고전적인 발견과 맞닿아 있습니다. 1956년 조지 A. 밀러는 ‘마법의 수 7±2’를 제시했습니다. 마음이 한 번에 붙잡을 수 있는 대략적인 개수입니다. 여섯에서 아홉 개의 프레임은 하나의 생각이 담을 수 있는 만큼의 양입니다.",
   "Metal Frame Sculpting — Arthemii Ionaere": "금속 프레임 조각 — Arthemii Ionaere"
 };

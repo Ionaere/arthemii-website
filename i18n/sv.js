@@ -601,5 +601,6 @@ window.I18N_DATA["sv"] = {
   "Light and space": "Ljus och rum",
   "By day the sculptures gather the light of the room; by night they become its source.": "På dagen samlar skulpturerna rummets ljus, på natten blir de själva dess källa.",
   "Concept, process and works →": "Koncept, process och verk →",
+  "And there are only a few of these cells. Where his Glass Parts sculptures can gather a hundred pieces of glass, these works are usually built from just six to nine frames. Arthemii did not set out to follow this number, yet it echoes a classic finding of psychology: in 1956 George A. Miller described “the magical number seven, plus or minus two” — roughly how many things the mind can hold at once. Six to nine frames is about as much as a single thought can contain.": "Och det är bara några få sådana celler. Där hans Glass Parts-skulpturer kan samla hundra glasbitar byggs dessa verk oftast av bara sex till nio ramar. Arthemii utgick inte medvetet från detta tal, men det ekar av en klassisk upptäckt inom psykologin: 1956 beskrev George A. Miller ”det magiska talet sju, plus minus två” – ungefär så många saker som sinnet kan hålla på en gång. Sex till nio ramar är ungefär vad en enda tanke rymmer.",
   "Metal Frame Sculpting — Arthemii Ionaere": "Skulpturer på metallram — Arthemii Ionaere"
 };

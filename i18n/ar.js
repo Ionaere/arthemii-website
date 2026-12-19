@@ -600,5 +600,6 @@ window.I18N_DATA["ar"] = {
   "Light and space": "الضوء والمكان",
   "By day the sculptures gather the light of the room; by night they become its source.": "في النهار تجمع المنحوتات ضوء المكان، وفي الليل تصير هي مصدره.",
   "Concept, process and works →": "الفكرة ومراحل العمل والأعمال ←",
+  "And there are only a few of these cells. Where his Glass Parts sculptures can gather a hundred pieces of glass, these works are usually built from just six to nine frames. Arthemii did not set out to follow this number, yet it echoes a classic finding of psychology: in 1956 George A. Miller described “the magical number seven, plus or minus two” — roughly how many things the mind can hold at once. Six to nine frames is about as much as a single thought can contain.": "وهذه الخلايا قليلة. فبينما قد تجمع منحوتاته من سلسلة Glass Parts مئة قطعة من الزجاج، تُبنى هذه الأعمال عادةً من ستة إلى تسعة إطارات فقط. لم يقصد Arthemii اتّباع هذا العدد، لكنه يردّد صدى اكتشاف كلاسيكي في علم النفس: ففي عام 1956 وصف جورج أ. ميلر «الرقم السحري سبعة، زائد أو ناقص اثنين» — أي تقريبًا عدد الأشياء التي يستطيع العقل الإمساك بها في آن واحد. ستة إلى تسعة إطارات هي تقريبًا ما تتّسع له فكرة واحدة.",
   "Metal Frame Sculpting — Arthemii Ionaere": "النحت على هيكل معدني — Arthemii Ionaere"
 };

@@ -601,5 +601,6 @@ window.I18N_DATA["tr"] = {
   "Light and space": "Işık ve mekân",
   "By day the sculptures gather the light of the room; by night they become its source.": "Gündüz heykeller odanın ışığını toplar; gece ise ışığın kaynağı olurlar.",
   "Concept, process and works →": "Konsept, süreç ve eserler →",
+  "And there are only a few of these cells. Where his Glass Parts sculptures can gather a hundred pieces of glass, these works are usually built from just six to nine frames. Arthemii did not set out to follow this number, yet it echoes a classic finding of psychology: in 1956 George A. Miller described “the magical number seven, plus or minus two” — roughly how many things the mind can hold at once. Six to nine frames is about as much as a single thought can contain.": "Üstelik bu hücreler azdır. Glass Parts heykelleri yüz cam parçasını bir araya getirebilirken, bu eserler genellikle yalnızca altı ila dokuz çerçeveden oluşur. Arthemii bu sayıyı bilinçli olarak izlemedi, ama sayı psikolojinin klasik bir bulgusunu yankılar: 1956’da George A. Miller “sihirli sayı yedi, artı eksi iki”yi tanımladı — zihnin aynı anda tutabildiği şeylerin aşağı yukarı sayısı. Altı ila dokuz çerçeve, tek bir düşüncenin taşıyabileceği kadardır.",
   "Metal Frame Sculpting — Arthemii Ionaere": "Metal Çerçeve Heykelciliği — Arthemii Ionaere"
 };

@@ -601,5 +601,6 @@ window.I18N_DATA["ro"] = {
   "Light and space": "Lumină și spațiu",
   "By day the sculptures gather the light of the room; by night they become its source.": "Ziua, sculpturile adună lumina încăperii; noaptea, devin ele însele sursa ei.",
   "Concept, process and works →": "Concept, proces și lucrări →",
+  "And there are only a few of these cells. Where his Glass Parts sculptures can gather a hundred pieces of glass, these works are usually built from just six to nine frames. Arthemii did not set out to follow this number, yet it echoes a classic finding of psychology: in 1956 George A. Miller described “the magical number seven, plus or minus two” — roughly how many things the mind can hold at once. Six to nine frames is about as much as a single thought can contain.": "Și aceste celule sunt puține. Dacă sculpturile sale Glass Parts pot aduna o sută de bucăți de sticlă, aceste lucrări sunt de obicei construite din doar șase până la nouă cadre. Arthemii nu și-a propus să urmeze acest număr, dar el face ecou unei descoperiri clasice a psihologiei: în 1956, George A. Miller descria „numărul magic șapte, plus sau minus doi” — cam câte lucruri poate ține mintea deodată. Șase până la nouă cadre înseamnă cam cât poate cuprinde un singur gând.",
   "Metal Frame Sculpting — Arthemii Ionaere": "Sculptură pe cadru metalic — Arthemii Ionaere"
 };
