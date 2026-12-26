@@ -118,12 +118,13 @@
     .back { padding: 10px; }
     .modes button { padding: 7px 9px 7px 8px; font-size: 11px; gap: 5px; }
   }
-  @media (max-width: 1030px) {
+  @media (max-width: 1180px) {
     .modes button span { display: none; }
     .modes button.is-on span { display: inline; }
   }
-  @media (max-width: 440px) { .modes { gap: 0; } .modes button { padding: 7px 5px; } .modes button[data-mode^="infinity"] { padding: 7px 8px; } .modes button[data-mode="infinity"] span { display: none !important; } }
-  @media (max-width: 385px) { .modes button.is-on span { display: none; } .modes button { padding: 7px 7px; } }
+  /* phones: only the icons, all in one row */
+  @media (max-width: 520px) { .modes { gap: 0; } .modes button.is-on span { display: none; } .modes button { padding: 8px 6px; } .modes button[data-mode^="infinity"] { padding: 8px 7px; } }
+  @media (max-width: 375px) { .modes button { padding: 8px 4px; } .modes button[data-mode^="infinity"] { padding: 8px 5px; } }
 </style>
 </head>
 <body><div class="sr-only"><h1>3D Space — Arthemii Ionaere</h1><p>Walk through a virtual 3D gallery of all work by Arthemii Ionaere: stained glass sculpture and installations, Kinetic Prizm, drawings, videos, architecture and exhibitions.</p><a href="/gallery/">Gallery</a> <a href="/projects/">Projects</a> <a href="/drawings/">Drawings</a> <a href="/videos/">Videos</a> <a href="/architecture/">Architecture</a> <a href="/exhibitions/">Exhibitions</a> <a href="/">Arthemii Ionaere — home</a></div>
@@ -483,7 +484,7 @@ function smoothCopy(geo) {
 const CUBE_SIDES = isTouch ? 2 : 3;   // sides filmed in one frame
 let cubeFace = 0;
 function updateReflections() {
-  if (!cubeCam || (mode !== 'prism' && mode !== 'fractal' && mode !== 'free') || opening()) return;
+  if (!cubeCam || (mode !== 'prism' && mode !== 'fractal' && mode !== 'crystal' && mode !== 'free') || opening()) return;
   // film into one picture while the walls show the other, then swap
   const into = cubes[1 - cubeSide], sides = cubeCam.children;
   room.material.envMap = cubes[cubeSide].texture;
@@ -510,18 +511,19 @@ function updateReflections() {
    cosmos  — the open black cosmos with stars and a faint haze, as the space first was
    kaleido — a three-mirror kaleidoscope: the view is folded into a triangle and mirrored in its three sides
    fractal — the glass prism seen through soft, curved mirrors: works clear ahead, mirrored copies flowing round them
+   crystal — the prism as it is, clear in the middle; round it a spiral of cut glass, triangle in triangle, mirrors it a little
    free    — freestyle: one endless journey through the prism, the kaleidoscope, the fractal and the three infinities, in random order
    infinity — screen facing screen: works hold works that hold works, all moving away without end
    infinity2 — you fly forward from work to work, and each one is uncovered in turn
    infinity3 — like infinity, but flying forward, into the depth
    infinity4 — the same, but in one long rush through thirty different works */
-const MODES = ['prism', 'cosmos', 'kaleido', 'fractal', 'cascade', 'free', 'infinity', 'infinity2', 'infinity3', 'infinity4'];
+const MODES = ['prism', 'cosmos', 'kaleido', 'fractal', 'crystal', 'cascade', 'free', 'infinity', 'infinity2', 'infinity3', 'infinity4'];
 const isEndless = m => m.startsWith('infinity');
-const kalLike = m => m === 'kaleido' || m === 'fractal' || m === 'free';
+const kalLike = m => m === 'kaleido' || m === 'fractal' || m === 'crystal' || m === 'free';
 const MODE_NAMES = {
-  en: ['Prism', 'Cosmos', 'Kaleidoscope', 'Fractal', 'Cascade', 'Freestyle', 'Infinity'], de: ['Prisma', 'Kosmos', 'Kaleidoskop', 'Fraktal', 'Kaskade', 'Freestyle', 'Unendlich'], es: ['Prisma', 'Cosmos', 'Caleidoscopio', 'Fractal', 'Cascada', 'Estilo libre', 'Infinito'],
-  fr: ['Prisme', 'Cosmos', 'Kaléidoscope', 'Fractale', 'Cascade', 'Freestyle', 'Infini'], it: ['Prisma', 'Cosmo', 'Caleidoscopio', 'Frattale', 'Cascata', 'Freestyle', 'Infinito'], ru: ['Призма', 'Космос', 'Калейдоскоп', 'Фрактал', 'Каскад', 'Фристайл', 'Бесконечность'],
-  ar: ['منشور', 'الكون', 'مشكال', 'فراكتال', 'شلال', 'حر', 'لانهاية'], he: ['מנסרה', 'קוסמוס', 'קליידוסקופ', 'פרקטל', 'מפל', 'פריסטייל', 'אינסוף']
+  en: ['Prism', 'Cosmos', 'Kaleidoscope', 'Fractal', 'Crystal', 'Cascade', 'Freestyle', 'Infinity'], de: ['Prisma', 'Kosmos', 'Kaleidoskop', 'Fraktal', 'Kristall', 'Kaskade', 'Freestyle', 'Unendlich'], es: ['Prisma', 'Cosmos', 'Caleidoscopio', 'Fractal', 'Cristal', 'Cascada', 'Estilo libre', 'Infinito'],
+  fr: ['Prisme', 'Cosmos', 'Kaléidoscope', 'Fractale', 'Cristal', 'Cascade', 'Freestyle', 'Infini'], it: ['Prisma', 'Cosmo', 'Caleidoscopio', 'Frattale', 'Cristallo', 'Cascata', 'Freestyle', 'Infinito'], ru: ['Призма', 'Космос', 'Калейдоскоп', 'Фрактал', 'Кристалл', 'Каскад', 'Фристайл', 'Бесконечность'],
+  ar: ['منشور', 'الكون', 'مشكال', 'فراكتال', 'بلورة', 'شلال', 'حر', 'لانهاية'], he: ['מנסרה', 'קוסמוס', 'קליידוסקופ', 'פרקטל', 'גביש', 'מפל', 'פריסטייל', 'אינסוף']
 };
 const MODE_L = MODE_NAMES[T[LANG] ? LANG : 'en'] || MODE_NAMES.en;
 const MODE_ICONS = [
@@ -529,6 +531,7 @@ const MODE_ICONS = [
   '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.3 6.3l2.2 2.2M15.5 15.5l2.2 2.2M6.3 17.7l2.2-2.2M15.5 8.5l2.2-2.2"/><circle cx="12" cy="12" r="1.6"/>',
   '<path d="M12 3.5l8.5 15h-17z"/><path d="M12 3.5v15M3.5 18.5l12.8-7.4M20.5 18.5L7.7 11.1"/>',
   '<path d="M12 3.5l8.5 15h-17z"/><path d="M7.75 11l4.25 7.5 4.25-7.5z"/><path d="M9.9 7.25l2.1 3.75 2.1-3.75z"/>',
+  '<path d="M12 2.8l9 15.9H3z"/><path d="M8.6 8.8l9 3.9-7.9 6z"/><path d="M12.9 10.7l-.5 5.9-3.2-4.6z"/>',
   '<rect x="3.5" y="3" width="4.5" height="7" rx="1"/><rect x="3.5" y="13" width="4.5" height="8" rx="1"/><rect x="9.75" y="3" width="4.5" height="10" rx="1"/><rect x="9.75" y="16" width="4.5" height="5" rx="1"/><rect x="16" y="3" width="4.5" height="5" rx="1"/><rect x="16" y="11" width="4.5" height="10" rx="1"/>',
   '<path d="M12 12c-2-3-3.6-4.5-5.6-4.5a4.5 4.5 0 0 0 0 9c2 0 3.6-1.5 5.6-4.5s3.6-4.5 5.6-4.5a4.5 4.5 0 0 1 0 9c-2 0-3.6-1.5-5.6-4.5z"/>',
   '<rect x="3" y="4" width="18" height="16" rx="1.2"/><rect x="7" y="7.6" width="10.4" height="9.2" rx="1"/><rect x="10" y="10.2" width="4.8" height="4.2" rx=".7"/>'
@@ -567,7 +570,7 @@ function applyMode() {
   const kaleido = kalLike(mode) && mode !== 'free';   // freestyle fades the writing out and in by itself
   layoutFor(mode);
   if (room) {
-    room.visible = mode === 'prism' || mode === 'fractal' || mode === 'free';   // the fractal is seen inside the prism
+    room.visible = mode === 'prism' || mode === 'fractal' || mode === 'crystal' || mode === 'free';   // the fractal is seen inside the prism
     room.geometry = mode === 'free' ? freeGeometry() : mode === 'fractal' ? room.userData.smooth : room.userData.flat;
   }
   const starry = mode === 'cosmos' || mode === 'kaleido';
@@ -610,7 +613,7 @@ MODES.forEach((m, i) => {
   b.type = 'button';
   b.dataset.mode = m;
   // the three infinities stand together: the first carries the icon and the name, the others only their number
-  const nr = isEndless(m) ? Number(m.slice(8) || 1) : 0, name = nr ? MODE_L[6] + ' ' + nr : MODE_L[i];
+  const nr = isEndless(m) ? Number(m.slice(8) || 1) : 0, name = nr ? MODE_L[7] + ' ' + nr : MODE_L[i];
   b.setAttribute('aria-label', name); b.title = name;
   b.innerHTML = nr > 1 ? '<b>' + nr + '</b>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">' + MODE_ICONS[i] + '</svg><span></span>' + (nr ? '<b>1</b>' : '');
   if (nr < 2) b.querySelector('span').textContent = MODE_L[i];
@@ -626,7 +629,7 @@ MODES.forEach((m, i) => {
 // window, works close in round it from behind you, and at last they all shrink into a point of the next space. What comes next is drawn by lot every time.
 // Infinity 2 is left out of the journey; it has its own button.
 const FREE_NEXT = {              // what may follow what: the kaleidoscope is only a glimpse between the prism and the fractal
-  prism: ['fractal', 'kaleido', 'inf1', 'inf3', 'inf4'], fractal: ['prism', 'kaleido', 'inf1', 'inf3', 'inf4'], kaleido: ['prism', 'fractal'], inf1: ['prism', 'fractal'], inf2: ['prism', 'fractal'], inf3: ['prism', 'fractal'], inf4: ['prism', 'fractal']
+  prism: ['fractal', 'crystal', 'kaleido', 'inf1', 'inf3', 'inf4'], fractal: ['prism', 'kaleido', 'inf1', 'inf3', 'inf4'], kaleido: ['prism', 'fractal'], crystal: ['prism', 'inf1', 'inf3', 'inf4'], inf1: ['prism', 'fractal', 'crystal'], inf2: ['prism', 'fractal', 'crystal'], inf3: ['prism', 'fractal', 'crystal'], inf4: ['prism', 'fractal', 'crystal']
 };
 const FREE_HOLD = 9;             // seconds the prism and the fractal stay whole (the kaleidoscope does not stay at all)
 const FREE_GLIMPSE = 0.5;        // the kaleidoscope only begins to close: half way, then it turns into the next form
@@ -638,9 +641,11 @@ const freeFlow = (a, b) => b === 'kaleido' ? (free.n < FREE_USUAL ? 6 : 16) : a 
 const FREE_USUAL = 2;
 const freeVary = (usual, lo, hi) => free.n <= FREE_USUAL ? usual : lo * Math.pow(hi / lo, Math.random());
 // form: where you are; next: the form or the chain drawn to follow it; to: where the window of the chain opens; seen: when each one last came
-const free = { chain: null, over: 0, form: 'prism', next: 'fractal', to: 'prism', seen: {}, n: 0, hold: FREE_HOLD, flow: 1, glide: 1, pace: 1, t: 0, kal: 0, fr: 0, peak: FREE_GLIMPSE, melted: -1, geo: null };
+const free = { chain: null, over: 0, form: 'prism', next: 'fractal', to: 'prism', seen: {}, n: 0, hold: FREE_HOLD, flow: 1, glide: 1, pace: 1, t: 0, kal: 0, fr: 0, cr: 0, peak: FREE_GLIMPSE, melted: -1, geo: null };
 const ease5 = x => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (x * 6 - 15) + 10); };
-const mirrored = () => mode === 'free' ? Math.max(free.kal, free.fr) : kalLike(mode) ? 1 : 0;   // how far the view is in the mirrors
+const crystal = () => mode === 'free' ? free.cr : mode === 'crystal' ? 1 : 0;
+const lens = () => mode === 'free' ? Math.max(free.kal, free.fr, 0.4 * free.cr) : mode === 'crystal' ? 0.4 : 1;   // how much wider the picture is filmed; the crystal keeps nearly the view of the prism
+const mirrored = () => mode === 'free' ? Math.max(free.kal, free.fr, free.cr) : kalLike(mode) ? 1 : 0;   // how far the view is in the mirrors
 // drawn by lot, but the longer something has not been seen, the better its chances, so nothing stays away for long
 function freeDraw(after, not) {
   const all = FREE_NEXT[after].filter(m => m !== not), w = all.map(m => { const age = free.n - (free.seen[m] ?? free.n - 4); return age * age + 0.3; });
@@ -659,7 +664,7 @@ function freeEnter(form) {
 function freeStart(from) {
   free.peak = from === 'kaleido' ? 1 : FREE_GLIMPSE;   // coming from the whole kaleidoscope, it opens from there, without a jump
   free.seen = {}; free.n = 0;
-  freeEnter(from === 'kaleido' || from === 'fractal' ? from : 'prism');
+  freeEnter(from === 'kaleido' || from === 'fractal' || from === 'crystal' ? from : 'prism');
   freeShape();
 }
 // Opened straight in freestyle: three large works are all it takes for infinity 3, so the journey sets out there, sharp
@@ -704,7 +709,7 @@ function freeShape() {
   else if (isChain(b)) { out = 1; into = 0; }
   else { const x = (free.t - free.hold) / free.flow; out = 1 - ease5(x / 0.8); into = ease5((x - 0.2) / 0.8); }   // the old form is still leaving when the new one arrives
   const part = m => a === m && b === m ? 1 : a === m ? out : b === m ? into : 0;
-  free.kal = part('kaleido') * free.peak; free.fr = part('fractal');
+  free.kal = part('kaleido') * free.peak; free.fr = part('fractal'); free.cr = part('crystal');
 }
 function freeTick(dt) {
   if (focus && !free.chain) return;   // looking at one work: the journey waits
@@ -849,8 +854,24 @@ const KAL_SPIN = -0.035;     // radians per second (the triangle inside it)
 const KAL_FOV = 100;         // the wider lens that films the picture of the works
 const kalCam = new THREE.PerspectiveCamera(KAL_FOV, 1, 0.05, 420);
 kalCam.layers.enable(2);
-let kal = null, kalRot = 0, kalSpin = 0, frT = 0, frPhase = 0;
+let kal = null, kalRot = 0, kalSpin = 0, frT = 0, frPhase = 0, crT = 0, crPhase = 0;
 const kalSize = new THREE.Vector2();
+
+// The crystal: the prism seen through a cut stone. Inside a triangle the picture is as it is; round it lie facets, each
+// mirroring what is on the other side of its edge, and round them larger ones, each triangle turned a little further
+// than the one inside it. New facets grow out of the edge of the clear triangle as thin slivers and open outwards
+// without end, so nothing is ever cross-faded.
+const CR_IN = isTouch ? 0.3 : 0.27;   // inradius of the clear triangle, as a share of the shorter side of the screen
+const CR_GROW = 1.6;         // each triangle is this much larger than the one inside it
+const CR_TWIST = 0.26;       // and turned by so much (radians)
+const CR_LEVEL = 8;          // seconds for a triangle to grow into the next one
+const CR_SHRINK = 0.86;      // the pictures in the facets get a little smaller outwards, so they reach over more of the view
+const crTurn = () => 0.1 + 0.22 * Math.sin(crT * 0.045);   // the whole stone sways slowly
+// the inradius of the clear triangle now, for a picture w x h; not yet there (free.cr = 0), it lies far outside the screen
+function crSize(w, h) {
+  const big = Math.hypot(w, h) * 1.15;
+  return soakRoom(w, h, big * Math.pow(CR_IN * Math.min(w, h) / big, crystal()));
+}
 
 // The fractal: the glass prism — its facets melted into one smooth curved mirror — seen as an endless tunnel.
 // Around the point the view flies towards (a little to the side of the middle) the works ahead are seen as they
@@ -882,6 +903,7 @@ function ensureKal() {
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         tDiffuse: { value: rt.texture }, res: { value: new THREE.Vector2() }, r: { value: 100 }, rot: { value: 0 }, spin: { value: 0 },
+        cr: { value: 0 }, crPh: { value: 0 }, crA: { value: 0 },
         frac: { value: 0 }, ft: { value: 0 }, fph: { value: 0 },
         kk: { value: 0 }, fk: { value: 0 }, ring: { value: 1e5 }, md: { value: new THREE.Vector4() }
       },
@@ -925,8 +947,38 @@ function ensureKal() {
           }
           return tex(p / res + 0.5) * pow(0.985, n * kk);
         }
+        uniform float cr; uniform float crPh; uniform float crA;   // the crystal: size of its clear triangle (0: none), growth, turn
+        // the side of a triangle turned by a that p looks at: x how far out p is there, y along it, zw the direction of that side
+        vec4 side(vec2 p, float a) {
+          const float T = 2.0943951;
+          float b = floor((atan(p.y, p.x) - a) / T + 0.5) * T + a, c = cos(b), s = sin(b);
+          return vec4(c * p.x + s * p.y, c * p.y - s * p.x, c, s);
+        }
+        vec3 wrapped(vec2 uv) { return tex(1.0 - abs(1.0 - mod(uv, 2.0))); }
+        vec3 stone(vec2 p, vec2 F) {
+          if (side(p, crA).x <= cr) return tex((p + F) / res);
+          float inner = cr, m = min(res.x, res.y), age = crPh;
+          for (int i = 0; i < 12; i++) {
+            float outer = cr * pow(${CR_GROW.toFixed(3)}, age);
+            if (side(p, crA + ${CR_TWIST.toFixed(3)} * age).x <= outer) break;
+            inner = outer; age += 1.0;
+          }
+          vec4 f = side(p, crA + ${CR_TWIST.toFixed(3)} * max(0.0, age - 1.0));
+          float k = pow(${CR_SHRINK.toFixed(3)}, age), u = (2.0 * inner - f.x) * k, v = f.y * k;
+          vec2 q = vec2(u * f.z - v * f.w, u * f.w + v * f.z);
+          // glass bends each colour a little differently
+          float g = 0.003 * min(age, 3.0);
+          vec3 c = vec3(wrapped((q * (1.0 - g) + F) / res).r, wrapped((q + F) / res).g, wrapped((q * (1.0 + g) + F) / res).b);
+          float grown = min(1.0, age * 3.0), d = max(f.x - inner, 0.0);
+          c *= (1.0 + 0.16 * grown * (f.z * -0.42 + f.w * 0.91)) * pow(0.97, age);   // light from above
+          float px = max(1.0, m / 900.0);
+          return c + (0.2 * (1.0 - smoothstep(0.6 * px, 1.8 * px, d)) + 0.05 * exp(-d / (m * 0.01))) * grown;   // the cut edge
+        }
         void main() {
-          if (frac > 1.5) {
+          if (cr > 0.0) {
+            vec2 F = vec2(${FR_FX.toFixed(3)}, ${FR_FY.toFixed(3)}) * res;
+            gl_FragColor = vec4(stone(gl_FragCoord.xy - F, F), 1.0);
+          } else if (frac > 1.5) {
             float m = min(res.x, res.y);
             vec2 C = 0.5 * res, F = vec2(${FR_FX.toFixed(3)}, ${FR_FY.toFixed(3)}) * res, p = gl_FragCoord.xy - F;
             if (fk > 0.0) {
@@ -1000,6 +1052,7 @@ function ensureKal() {
   u.frac.value = mode === 'fractal' ? 1 : 0;
   u.ft.value = frT;
   u.fph.value = frPhase;
+  u.cr.value = crystal() > 0 ? crSize(kalSize.x, kalSize.y) : 0; u.crPh.value = crPhase; u.crA.value = crTurn();
   if (mode === 'free') {
     const M = freeMirrors(kalSize.x, kalSize.y);
     u.frac.value = 2; u.kk.value = free.kal; u.fk.value = free.fr;
@@ -1019,6 +1072,16 @@ function triFold(qx, qy, r) {
 }
 function kalFold(x, y) {
   const w = innerWidth, h = innerHeight, m = Math.min(w, h);
+  if (crystal() > 0) {
+    const Fx = FR_FX * w, Fy = FR_FY * h, px = x - Fx, py = (h - y) - Fy, r = crSize(w, h), turn = crTurn(), T = 2 * Math.PI / 3;
+    const side = a => { const b = Math.round((Math.atan2(py, px) - a) / T) * T + a, c = Math.cos(b), s = Math.sin(b); return [c * px + s * py, c * py - s * px, c, s]; };
+    if (side(turn)[0] <= r) return [x, y];
+    let inner = r, age = crPhase;
+    for (let i = 0; i < 12; i++, age++) { const outer = r * Math.pow(CR_GROW, age); if (side(turn + CR_TWIST * age)[0] <= outer) break; inner = outer; }
+    const f = side(turn + CR_TWIST * Math.max(0, age - 1)), k = Math.pow(CR_SHRINK, age), u = (2 * inner - f[0]) * k, v = f[1] * k;
+    const back = (q, l) => { q = ((q % (2 * l)) + 2 * l) % (2 * l); return q > l ? 2 * l - q : q; };
+    return [back(u * f[2] - v * f[3] + Fx, w), h - back(u * f[3] + v * f[2] + Fy, h)];
+  }
   if (mode === 'free') {
     const M = freeMirrors(w, h), Fx = FR_FX * w, Fy = FR_FY * h, ux = x - Fx, uy = (h - y) - Fy;
     let px = ux, py = uy;
@@ -1159,7 +1222,7 @@ function present() {
     kalCam.quaternion.copy(camera.quaternion);
     // the lens opens wider as the mirrors close in
     const half = a => Math.tan(THREE.MathUtils.degToRad(a) / 2);
-    const fov = mode === 'free' ? THREE.MathUtils.radToDeg(2 * Math.atan(half(camera.fov) + (half(KAL_FOV) - half(camera.fov)) * mirrored())) : KAL_FOV;
+    const fov = THREE.MathUtils.radToDeg(2 * Math.atan(half(camera.fov) + (half(KAL_FOV) - half(camera.fov)) * lens()));
     if (kalCam.aspect !== camera.aspect || kalCam.fov !== fov) { kalCam.aspect = camera.aspect; kalCam.fov = fov; kalCam.updateProjectionMatrix(); }
     if (mode === 'free') soakTick(); else if (soak.quad) soak.quad.visible = false;
     renderer.setRenderTarget(kal.rt);
@@ -2538,6 +2601,7 @@ function tick() {
   }
   if (mode === 'free') freeTick(dt);
   if (mode === 'kaleido' || mode === 'free') { kalRot += dt * KAL_TURN; kalSpin += dt * KAL_SPIN; }
+  if (mode === 'crystal' || mode === 'free') { crT += dt; crPhase = (crPhase + dt / CR_LEVEL) % 1; }
   if (mode === 'fractal' || mode === 'free') { frT += dt; frPhase = (frPhase + dt / FR_LEVEL) % 1; }
 
   // works drift a little and always turn their face to you
