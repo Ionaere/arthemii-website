@@ -1890,6 +1890,7 @@ function stampTick(dt) {
 function stampTex(two) {
   const lines = two ? ['IONAERE', 'STUDIO'] : ['IONAERE STUDIO'], size = two ? 330 : 210, c = document.createElement('canvas'), g = c.getContext('2d');
   c.width = 2048; c.height = two ? 860 : 340;
+  g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);   // opaque, or the soft edges of the shadow would turn hard
   g.textBaseline = 'middle'; g.globalCompositeOperation = 'lighter';
   const gap = size * (two ? 0.08 : 0.12);
   const write = (dx, color) => lines.forEach((text, n) => {
@@ -1904,8 +1905,8 @@ function stampTex(two) {
     for (const ch of text) { g.fillText(ch, x + dx, y); x += g.measureText(ch).width + gap * fit; }
   });
   write(0, '#f00');
-  g.shadowColor = '#0f0'; g.shadowBlur = 60; g.shadowOffsetX = 4096;   // only the shadow falls onto the canvas
-  write(-4096, '#0f0');
+  g.shadowColor = '#0f0'; g.shadowBlur = 42; g.shadowOffsetX = 4096;   // only the shadow falls onto the canvas
+  write(-4096, '#0f0'); write(-4096, '#0f0');
   const t = new THREE.CanvasTexture(c);
   t.anisotropy = 4;
   stamp.tall = c.height / c.width;
