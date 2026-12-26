@@ -234,7 +234,7 @@ window.addEventListener('pageshow', () => $('fade').classList.remove('is-on'));
 /* ---------- renderer ---------- */
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ antialias: (devicePixelRatio || 1) < 1.5, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 } catch (e) {
   if (window.parent !== window) parent.postMessage('intro:enter', location.origin);   // no 3D here: straight on to the website
   $('errTxt').innerHTML = L.err + '<br><br><a href="' + PREFIX + '/">' + L.site + '</a>';
@@ -242,7 +242,7 @@ try {
   throw e;
 }
 // as sharp as the screen, but never more pixels than can be drawn smoothly: on a large window a little less sharp, always fluid
-const PIXELS = 2.5e6, prMost = () => Math.min(devicePixelRatio || 1, 2, Math.max(1, Math.sqrt(PIXELS / (innerWidth * innerHeight))));
+const PIXELS = 3.2e6, prMost = () => Math.min(devicePixelRatio || 1, 2, Math.max(1, Math.sqrt(PIXELS / (innerWidth * innerHeight))));
 renderer.setPixelRatio(prMost());
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -340,29 +340,6 @@ function setSize(o, w, h) {
   o.pic.scale.set(fw, fh, 1);
   o.back.scale.set(fw + 0.08, fh + 0.08, 1);
   o.label.position.set(0, -fh / 2 - 0.3, 0.01);
-  if (o.glow) o.glow.scale.set(fw * 1.9 + 0.6, fh * 1.9 + 0.6, 1);
-}
-function addGlow(o, color) {
-  // A soft halo in the work's own colour behind it, like light passing through glass
-  if (o.glow) return;
-  const m = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map: glowTex, color, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false }));
-  m.position.z = -0.12;
-  m.scale.set(o.w * 1.9 + 0.6, o.h * 1.9 + 0.6, 1);
-  m.layers.set(2);
-  o.group.add(m);
-  o.glow = m;
-}
-function averageColor(img) {
-  try {
-    const c = document.createElement('canvas'); c.width = c.height = 8;
-    const g = c.getContext('2d'); g.drawImage(img, 0, 0, 8, 8);
-    const d = g.getImageData(0, 0, 8, 8).data; let r = 0, gg = 0, b = 0;
-    for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; }
-    const col = new THREE.Color(r / 64 / 255, gg / 64 / 255, b / 64 / 255);
-    const hsl = {}; col.getHSL(hsl);
-    col.setHSL(hsl.h, Math.min(1, hsl.s * 1.8 + 0.15), 0.55);
-    return col;
-  } catch (e) { return new THREE.Color(0xffffff); }
 }
 
 let starGroup = null;
@@ -439,7 +416,7 @@ function buildRoom() {
   // two reflection pictures used in turn: the walls show one while the other is filmed — with the walls in it,
   // so the facets reflect each other too, like mirrors facing mirrors, and there is no empty black anywhere
   const mkCube = () => {
-    const c = new THREE.WebGLCubeRenderTarget(768, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+    const c = new THREE.WebGLCubeRenderTarget(1024, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
     c.texture.anisotropy = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 1;   // crisp on facets seen at a slant
     return c;
   };
@@ -457,7 +434,7 @@ function buildRoom() {
   // no edges, no corners, and the mirror-in-mirror reflections flow into each other like a fractal
   room.userData.flat = geo;
   room.userData.smooth = smoothCopy(geo);
-  room.renderOrder = -1;          // after the works, before the glows, labels and stars
+  room.renderOrder = -1;          // after the works, before the labels and stars
   scene.add(room);
   // no visible edge lines: the facets show only through what they reflect
   roomEdges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 1),
@@ -482,7 +459,7 @@ function smoothCopy(geo) {
 }
 // The reflection is filmed from where you are, a few of its six sides in each frame, and shown only when all six are done:
 // they always match, so nothing jumps, and the work is spread evenly. The mirrors see the pictures themselves, without
-// their labels, backs and halos (these are on layer 2). Mipmaps keep the small facets from flickering.
+// their labels and backs (these are on layer 2). Mipmaps keep the small facets from flickering.
 // all six sides in every frame: the reflections move exactly as smoothly as you do. Only if the device cannot keep up, fewer
 let cubeEase = isTouch ? 1 : 0;   // 0: six sides in a frame, 1: three, 2: two
 const cubeSides = () => mirrorsDone < 2 ? 6 : [6, 3, 2][cubeEase];
@@ -920,7 +897,7 @@ const FR_WAVE_GLSL = FR_WAVES.map(w => `vec2(${w[0].toFixed(3)}, ${w[1].toFixed(
 function ensureKal() {
   renderer.getDrawingBufferSize(kalSize);
   if (!kal) {
-    const rt = new THREE.WebGLRenderTarget(kalSize.x, kalSize.y, { type: THREE.HalfFloatType, samples: 2 });
+    const rt = new THREE.WebGLRenderTarget(kalSize.x, kalSize.y, { type: THREE.HalfFloatType, samples: isTouch ? 2 : 4 });
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         tDiffuse: { value: rt.texture }, res: { value: new THREE.Vector2() }, r: { value: 100 }, rot: { value: 0 }, spin: { value: 0 },
@@ -1429,7 +1406,6 @@ function loadImage(o) {
       o.pic.geometry = plane;   // no longer the small picture from the sheet
       const im = tex.image;
       setSize(o, im.width || 4, im.height || 3);
-      addGlow(o, averageColor(im));
       showWork(o);
       o.state = 'ready';
     });
