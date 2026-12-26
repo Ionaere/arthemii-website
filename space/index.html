@@ -491,15 +491,14 @@ function smoothCopy(geo) {
 let cubeEase = isTouch ? 1 : 0;   // 0: six sides in a frame, 1: three, 2: two
 const cubeSides = () => mirrorsDone < 2 ? 6 : [6, 3, 2][cubeEase];
 let cubeFace = 0, mirrorsDone = 0;   // how often all six sides have been filmed
-// Each side is filmed with smooth edges first and then laid into its place: without that the edges in the reflections are
-// little stairs, which crawl along with every movement and make the whole background tremble
+// Each side is filmed once and then laid into two places: the picture the walls show you, and the calm one they show each other
 // The walls reflect each other again and again, and every further reflection moves faster than the one before: taken as they are, they
 // become a nervous flicker in the background. So a wall seen in a wall shows the calm picture: the same one, but flowing softly from frame to frame
 const side = { rt: null, scene: null, cam: null, mat: null, calm: null };
 const CALM = 0.3;    // how much of the newest picture flows into the calm one in every frame
 function filmSide(into, face, cam) {
   if (!side.rt) {
-    side.rt = new THREE.WebGLRenderTarget(into.width, into.width, { samples: 4, generateMipmaps: false });
+    side.rt = new THREE.WebGLRenderTarget(into.width, into.width, { generateMipmaps: false });
     side.mat = new THREE.ShaderMaterial({
       uniforms: { t: { value: side.rt.texture }, a: { value: 1 } }, depthTest: false, depthWrite: false, transparent: true,
       vertexShader: 'varying vec2 at; void main(){ at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
