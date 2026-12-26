@@ -2019,8 +2019,8 @@ function nstTick(dt) {
 }
 /* The name on the opening of the site, like the title on a cover: "Ionaere Studio" sits on the frame of the window into the
    prism, right on its upper edge, and the frame runs on from it left and right as thin rules, like in the wordmark of the
-   home page. All of it is glass: it bends what lies behind it, its edges catch the light and now and then a gleam runs
-   across. It comes closer with the window, and when you fly in it leaves over the edge of the screen at once. */
+   home page. Fine clear letters, hairlines, a breath of glass. It is never quite still: the row floats up and down
+   like something on calm water, and breathes a little. It comes closer with the window and leaves over the edge of the screen as you fly in. */
 const stamp = { tex: null, asked: false, done: false, gl: null, tall: 1 };
 const stampTwo = () => innerWidth / innerHeight < 0.8;   // phones: two lines
 function stampTick() {
@@ -2037,13 +2037,13 @@ function stampTick() {
     stamp.tex = stamp.gl = null;
   }
 }
-// red: the letters; green: their wide soft shadow; blue: the letters rounded off, the thickness of the glass
+// red: the letters; green: their wide soft shadow
 function stampTex(two) {
   const lines = two ? ['IONAERE', 'STUDIO'] : ['IONAERE STUDIO'], size = two ? 330 : 200, c = document.createElement('canvas'), g = c.getContext('2d');
   c.width = 2048; c.height = two ? 1100 : 400;
   g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);   // opaque, or the soft edges of the shadow would turn hard
   g.textBaseline = 'alphabetic'; g.globalCompositeOperation = 'lighter';
-  const gap = size * (two ? 0.1 : 0.2);
+  const gap = size * (two ? 0.17 : 0.36);
   const font = k => { g.font = `400 ${size * k}px Italiana, "Cormorant Garamond", Georgia, serif`; };
   const wide = (text, k) => { let w = -gap * k; for (const ch of text) w += g.measureText(ch).width + gap * k; return w; };
   // whatever the font, the longest line runs from edge to edge
@@ -2055,13 +2055,12 @@ function stampTex(two) {
     let x = 1024 - wide(text, fit) / 2;
     const y = c.height / 2 + cap / 2 + (n - (lines.length - 1) / 2) * cap * 1.5;   // the capitals stand exactly round the middle
     g.fillStyle = color;
-    g.strokeStyle = color; g.lineWidth = two ? 8 : 5; g.lineJoin = 'round';
+    g.strokeStyle = color; g.lineWidth = two ? 3 : 2; g.lineJoin = 'round';
     for (const ch of text) { g.fillText(ch, x + dx, y); g.strokeText(ch, x + dx, y); x += g.measureText(ch).width + gap * fit; }
   });
   write(0, '#f00');
   g.shadowOffsetX = 4096;   // only the shadows fall onto the canvas
   g.shadowColor = '#0f0'; g.shadowBlur = 56; write(-4096, '#0f0'); write(-4096, '#0f0');
-  g.shadowColor = '#00f'; g.shadowBlur = two ? 16 : 11; write(-4096, '#00f');
   const t = new THREE.CanvasTexture(c);
   t.anisotropy = 4;
   stamp.tall = c.height / c.width;
@@ -2079,53 +2078,34 @@ function stampDraw() {
       fragmentShader: `
         uniform sampler2D tx; uniform sampler2D back;   // the name; the picture drawn so far
         uniform vec2 res; uniform vec2 v; uniform vec2 m; uniform vec2 f; uniform vec2 h; uniform vec2 row; uniform float px; uniform float time; uniform float on;
-        vec3 mark(vec2 uv, vec2 dx, vec2 dy) {
-          return uv.x <= 0.0 || uv.x >= 1.0 || uv.y <= 0.0 || uv.y >= 1.0 ? vec3(0.0) : textureGrad(tx, uv, dx, dy).rgb;
+        vec2 mark(vec2 uv, vec2 dx, vec2 dy) {
+          return uv.x <= 0.0 || uv.x >= 1.0 || uv.y <= 0.0 || uv.y >= 1.0 ? vec2(0.0) : textureGrad(tx, uv, dx, dy).rg;
         }
         vec3 behind(vec2 at) { return texture2D(back, clamp(at / res, 0.001, 0.999)).rgb; }
-        // what lies behind, bent by the glass, each colour a little differently
-        vec3 bent(vec2 by) { return vec3(behind(gl_FragCoord.xy + by * 0.9).r, behind(gl_FragCoord.xy + by).g, behind(gl_FragCoord.xy + by * 1.12).b); }
         void main() {
           // the place in the window, from its middle; one pixel is px
           vec2 q = gl_FragCoord.xy - v, p = vec2(m.x * q.x - m.y * q.y, m.y * q.x + m.x * q.y) + f * h;
           vec2 d2 = abs(p) - h;
           float box = length(max(d2, 0.0)) + min(max(d2.x, d2.y), 0.0);       // distance to the frame
-          vec2 t = vec2(p.x, p.y - h.y), uv = t / row * 0.5 + 0.5;
-          if (abs(box) > 0.05 && (abs(t.x) > row.x || abs(t.y) > row.y)) discard;
+          vec2 t = vec2(p.x, p.y - h.y);
+          if (abs(box) > 0.03 && (abs(t.x) > row.x * 1.04 || abs(t.y) > row.y)) discard;
+          // the row breathes and floats
+          float breath = 1.0 + 0.016 * sin(time * 0.7), at = t.x / row.x;
+          vec2 uv = vec2(t.x / breath, t.y + row.x * (0.007 * sin(time * 0.9) + 0.0045 * sin(time * 0.63 - at * 1.5))) / row * 0.5 + 0.5;
           vec2 dx = vec2(px * 0.5 / row.x, 0.0), dy = vec2(0.0, px * 0.5 / row.y);
-          vec3 k = mark(uv, dx, dy);
-          vec2 e = max(vec2(1.5 / 2048.0, 1.5 / 2048.0 * row.x / row.y), vec2(dx.x, dy.y));
-          vec2 n = vec2(mark(uv + vec2(e.x, 0.0), dx, dy).b - mark(uv - vec2(e.x, 0.0), dx, dy).b, mark(uv + vec2(0.0, e.y), dx, dy).b - mark(uv - vec2(0.0, e.y), dx, dy).b) * 3.0;
-          float far = clamp(1.3 - row.x / px / 380.0, 0.0, 1.0);               // 1: the name is small, its hairlines need help
-          float ink = min(1.0, k.r * (1.0 + 1.1 * far));
-          // the frame: a thin rod of glass, open where the name stands; its upper side makes the two rules
-          float top = smoothstep(-0.02, 0.02, p.y - h.y + 0.03), hole = 1.0 - smoothstep(row.x * 1.0, row.x * 1.0 + 2.0 * px, abs(t.x));
-          float w = max(0.8 * px, 0.0032), rod = (1.0 - smoothstep(w, w + 1.2 * px, abs(box))) * (1.0 - hole * step(0.0, p.y));
-          float across = clamp(box / w, -1.0, 1.0);
-          vec2 side = d2.x > d2.y ? vec2(sign(p.x), 0.0) : vec2(0.0, sign(p.y));
-          n = mix(n, -side * across * 0.8, rod * (1.0 - ink));
-          float body = max(ink, rod);
-          // a gleam that runs along from left to right, leaning a little, and a faint second one behind it
-          float run = p.x / h.x + 0.35 * (p.y - h.y), beat = mod(time * 0.62, 2.1) * 2.0 - 1.6;
-          float gleam = exp(-pow((run - beat) / 0.09, 2.0)) + 0.45 * exp(-pow((run - beat + 0.26) / 0.035, 2.0));
-          vec3 base = behind(gl_FragCoord.xy);
-          // round it: a soft shadow, so that it stands off from every work, and a faint light of its own
-          float glow = 0.5 + 0.14 * sin(time * 1.3);
-          vec3 col = base * (1.0 - 0.72 * k.g * on);
-          float halo = k.b * (1.0 - ink) + 0.35 * exp(-abs(box) / 0.012) * (1.0 - hole * step(0.0, p.y)) * mix(0.35, 1.0, top);
-          col += vec3(0.62, 0.72, 0.95) * halo * (1.15 * glow + 1.1 * gleam) * on;
-          // the glass
-          float steep = clamp(length(n), 0.0, 1.0);
-          vec2 light = normalize(vec2(-0.55 + 0.35 * sin(time * 0.5), 0.85));
-          float lit = dot(n, -light);
-          vec3 glass = bent(-n * 26.0 * (row.x / px) / 420.0) * 0.62 + vec3(0.36, 0.40, 0.46);
-          glass += vec3(1.0) * pow(max(lit, 0.0), 1.4) * 1.1;                 // the edge towards the light
-          glass += vec3(0.45, 0.62, 0.85) * pow(max(-lit, 0.0), 1.6) * 0.55;  // light gathered on the far edge
-          glass += vec3(0.10) * steep;
-          glass = mix(glass, vec3(0.93, 0.96, 1.0), 0.22 + 0.46 * far);        // from afar mostly light, close by clear
-          glass += vec3(1.0, 0.98, 0.94) * gleam * 0.75;
-          float strength = max(ink * 0.98, rod * mix(0.7, 0.95, top));
-          col = mix(col, min(glass, vec3(1.0)), strength * on);
+          vec2 k = mark(uv, dx, dy);
+          float far = clamp(1.4 - row.x / px / 420.0, 0.0, 1.0);               // 1: the name is small, its hairlines need help
+          float ink = min(1.0, k.r * (1.0 + 1.9 * far));
+          // the two rules beside the name, and a frame that fades away from them downwards
+          float upper = step(0.0, p.y), hole = 1.0 - smoothstep(row.x * breath, row.x * breath + 2.0 * px, abs(t.x));
+          float hair = (1.0 - smoothstep(0.8, 1.7, abs(box - 0.5 * px) / max(px, 0.0014))) * (1.0 - hole * upper);
+          float rule = smoothstep(-0.012, -0.004, p.y - h.y), side = 0.42 * smoothstep(-1.0, 1.0, p.y / h.y);
+          vec3 col = behind(gl_FragCoord.xy);
+          col *= 1.0 - 0.64 * k.g * on;
+          // clear, almost white; a little of what lies behind shows through, and the light on it changes very slowly
+          vec3 under = behind(gl_FragCoord.xy + vec2(0.0, 5.0));
+          float light = 0.95 + 0.05 * sin(time * 0.5 - at * 1.6);
+          col = mix(col, mix(under, vec3(1.0, 0.995, 0.985), 0.92) * light, max(ink * 0.97, hair * mix(side, 0.92, rule)) * on);
           gl_FragColor = vec4(col, 1.0);
         }`,
       depthTest: false, depthWrite: false
