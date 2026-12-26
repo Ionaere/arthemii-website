@@ -1870,9 +1870,10 @@ function nstTick(dt) {
     nst.next = null;
   }
 }
-/* The name on the opening of the site: "Ionaere Studio" in large letters flies in from in front, settles on the works as
-   if printed on them, and from then on belongs to the picture: it grows with it, always level, and leaves over the edges. */
-const STAMP_LAND = 1.7;          // seconds until it has settled
+/* The name on the opening of the site: "Ionaere Studio" in large letters belongs to the picture, as if printed on the works.
+   It comes softly out of the depth in the upper part of the screen, at the very pace of the works, always level, grows
+   until it reaches from edge to edge, and leaves over the top. */
+const STAMP_SOFT = 2.8;          // seconds in which it becomes visible
 const stamp = { t: -1, level: 0, tex: null, wide: 1, tall: 1, done: false };
 function stampTick(dt) {
   if (stamp.done || !nst.deep) return;
@@ -1882,25 +1883,26 @@ function stampTick(dt) {
     ready.catch(() => {}).then(() => { stamp.tex = stampTex(innerWidth / innerHeight < 0.8); });
   }
   if (!stamp.tex) return;
-  if (stamp.t === 0) stamp.level = nst.z + 2.1;   // the depth of the picture it is printed on
+  if (stamp.t === 0) stamp.level = nst.z + 2.9;   // the depth of the picture it is printed on
   stamp.t += dt;
-  if (stamp.level - nst.z < -2.6) { stamp.done = true; stamp.tex.dispose(); stamp.tex = null; }
+  if (stamp.level - nst.z < -1.6) { stamp.done = true; stamp.tex.dispose(); stamp.tex = null; }
 }
 // red: the letters; green: their soft shadow
 function stampTex(two) {
   const lines = two ? ['IONAERE', 'STUDIO'] : ['IONAERE STUDIO'], size = two ? 330 : 210, c = document.createElement('canvas'), g = c.getContext('2d');
-  c.width = 2048; c.height = two ? 860 : 340;
+  c.width = 2048; c.height = two ? 1100 : 400;
   g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);   // opaque, or the soft edges of the shadow would turn hard
   g.textBaseline = 'middle'; g.globalCompositeOperation = 'lighter';
   const gap = size * (two ? 0.08 : 0.12);
+  const font = k => { g.font = `400 ${size * k}px Italiana, "Cormorant Garamond", Georgia, serif`; };
+  const wide = (text, k) => { let w = -gap * k; for (const ch of text) w += g.measureText(ch).width + gap * k; return w; };
+  // whatever the font, the longest line runs from edge to edge
+  font(1);
+  const fit = Math.min(1.45, ...lines.map(text => 1920 / wide(text, 1)));
   const write = (dx, color) => lines.forEach((text, n) => {
-    g.font = `400 ${size}px Italiana, "Cormorant Garamond", Georgia, serif`;
-    let w = -gap;
-    for (const ch of text) w += g.measureText(ch).width + gap;
-    const fit = Math.min(1, 1900 / w);
-    g.font = `400 ${size * fit}px Italiana, "Cormorant Garamond", Georgia, serif`;
-    let x = 1024 - w * fit / 2;
-    const y = c.height / 2 + (n - (lines.length - 1) / 2) * size * 1.12;
+    font(fit);
+    let x = 1024 - wide(text, fit) / 2;
+    const y = c.height / 2 + (n - (lines.length - 1) / 2) * size * fit * 1.12;
     g.fillStyle = color;
     for (const ch of text) { g.fillText(ch, x + dx, y); x += g.measureText(ch).width + gap * fit; }
   });
@@ -2012,12 +2014,13 @@ function nstDraw() {
   u.txOn.value.z = 0;
   if (stamp.tex && stamp.t > 0 && chain) {
     // it lies in the plane of one depth of the works: same growth, same vanishing point; only it always stays level
-    const V = nstView(G.size.x, G.size.y), deep = stamp.level - nst.z, land = Math.min(1, stamp.t / STAMP_LAND), rest = 1 - land;
-    const grow = Math.pow(NST_S, deep), scale = grow * (1 + 4.5 * rest * rest * rest);
-    const half = G.size.x * (G.size.x / G.size.y < 0.8 ? 0.49 : 0.48);   // as wide as the screen when it is level with you
+    const V = nstView(G.size.x, G.size.y), deep = stamp.level - nst.z;
+    const scale = Math.pow(NST_S, deep);
+    const half = G.size.x * 0.53;   // the letters themselves then reach from edge to edge
+    const high = G.size.y * 0.8 - (G.size.x / G.size.y < 0.8 ? half * stamp.tall * 0.35 : 0);
     u.tx.value = stamp.tex;
-    u.txAt.value.set(V.vx + (G.size.x / 2 - V.vx) * scale, V.vy + (G.size.y / 2 - V.vy) * scale, 1, 0);
-    u.txOn.value.set(half * scale, half * scale * stamp.tall, ease5(land * 1.25) * Math.min(1, Math.max(0, (deep + 2.5) / 1)), 0);
+    u.txAt.value.set(V.vx + (G.size.x / 2 - V.vx) * scale, V.vy + (high - V.vy) * scale, 1, 0);
+    u.txOn.value.set(half * scale, half * scale * stamp.tall, ease5(stamp.t / STAMP_SOFT) * Math.min(1, Math.max(0, deep + 1.6)), 0);
   }
   u.show.value = nst.deep ? ease5(nst.show) : 0;
   renderer.autoClear = !chain;   // the chain is drawn over the space
