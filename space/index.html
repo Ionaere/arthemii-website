@@ -312,7 +312,7 @@ function addFrame(it, x, y, z, phase) {
   back.position.z = -0.03;
   const pic = new THREE.Mesh(plane, placeholderMat);
   g.add(back, pic);
-  const label = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.3), new THREE.MeshBasicMaterial({ map: textTex(it.t || '', { size: 30, w: 512, h: 84, color: '#f4f1ff', subColor: '#a99cff', weight: 400, sub: it.kind === 'video' ? '▶' : '' }), transparent: true, depthWrite: false }));
+  const label = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.3), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));   // written when the picture arrives
   g.add(label);
   back.layers.set(2); label.layers.set(2);   // seen by the eye, not by the mirrors
   g.visible = false;   // appears once its picture has arrived
@@ -477,7 +477,7 @@ function smoothCopy(geo) {
 const CUBE_SIDES = isTouch ? 2 : 3;   // sides filmed in one frame
 let cubeFace = 0;
 function updateReflections() {
-  if (!cubeCam || (mode !== 'prism' && mode !== 'fractal' && mode !== 'free')) return;
+  if (!cubeCam || (mode !== 'prism' && mode !== 'fractal' && mode !== 'free') || opening()) return;
   // film into one picture while the walls show the other, then swap
   const into = cubes[1 - cubeSide], sides = cubeCam.children;
   room.material.envMap = cubes[cubeSide].texture;
@@ -649,7 +649,7 @@ function freeOpen() {
   freeStart('prism');
   free.chain = 'inf3'; free.seen.inf3 = free.n; free.to = 'prism'; free.pace = 1; free.over = 6;
   nstStart();
-  nst.first = Math.floor(nst.z) - 4; nst.last = Math.floor(nst.z) + 6;
+  nst.first = Math.floor(nst.z) - 4; nst.last = Math.floor(nst.z) + 7;
 }
 function freeShape() {
   const a = free.form;
@@ -700,7 +700,7 @@ function chainTick(dt) {
   let done = false;
   if (free.chain === 'inf3') {
     if (!nst.deep) { if (free.t > 5) { free.chain = null; free.over = free.t = 0; nstFree(); } return; }   // nothing came: then the prism after all
-    nst.show = Math.min(1, nst.show + dt / 0.8);
+    nst.show = Math.min(1, nst.show + dt / 0.4);
     nst.t += dt; nst.z += dt / (0.9 + 0.5 * ease5((5.5 - (nst.first - nst.z)) / 3) + (3.4 * free.pace - 1.4) * ease5(free.over / 5));
     const V = nstView(innerWidth, innerHeight), base = Math.floor(nst.z);
     if (free.over || nstFills(V, nst.first - base)) free.over += dt;
@@ -988,7 +988,7 @@ function kalFold(x, y) {
 }
 function present() {
   if (isEndless(mode)) { if (mode === 'infinity2') infDraw(); else nstDraw(); return; }
-  if (mode === 'free' && free.chain === 'inf3' && !nst.deep) { renderer.clear(); return; }
+  if (opening()) { renderer.clear(); if (nst.deep) nstDraw(); return; }   // nothing behind them can be seen yet
   if (kalLike(mode)) {
     ensureKal();
     kalCam.position.copy(camera.position);
@@ -1049,6 +1049,11 @@ videoBox.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;overf
 document.body.appendChild(videoBox);
 const isHeavy = o => o.heavy && !(isTouch && o.m);
 function playV(v) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+// a work appears once its picture or video is there; its label is written only then
+function showWork(o) {
+  if (!o.label.material.map) { o.label.material.map = textTex(o.t || '', { size: 30, w: 512, h: 84, color: '#f4f1ff', subColor: '#a99cff', weight: 400, sub: o.kind === 'video' ? '▶' : '' }); o.label.material.needsUpdate = true; }
+  o.group.visible = true;
+}
 let loadingCount = 0;
 // Arriving pictures are unpacked in the background and handed to the graphics card one by one, between the frames, so loading never makes the picture stutter
 const arrivals = [];
@@ -1076,7 +1081,7 @@ function loadImage(o) {
       const im = tex.image;
       setSize(o, im.width || 4, im.height || 3);
       addGlow(o, averageColor(im));
-      o.group.visible = true;
+      showWork(o);
       o.state = 'ready';
     });
   }, undefined, () => { loadingCount--; o.state = 'failed'; });
@@ -1124,7 +1129,7 @@ function startVideo(o) {
     o.vtex = vt;
     o.pic.material = new THREE.MeshBasicMaterial({ map: vt, toneMapped: false });
     if (v.videoWidth) setSize(o, v.videoWidth, v.videoHeight);
-    o.group.visible = true;
+    showWork(o);
   }, { once: true });
   playV(v);
 }
@@ -1138,7 +1143,10 @@ function stopVideo(o) {
   if (!o.tex) o.group.visible = false;
 }
 let lastStream = 0;
+// opening: the first works fill the screen and the window at their end is still too small to see through
+const opening = () => mode === 'free' && free.chain === 'inf3' && (!nst.deep || nst.last - nst.z > 5.2);
 function stream(now) {
+  if (mode === 'free' && free.chain === 'inf3' && !nst.deep) return;
   if (now - lastStream < 250) return;
   lastStream = now;
   const near = [];
@@ -2216,7 +2224,11 @@ document.addEventListener('visibilitychange', () => {
 /* ---------- start ---------- */
 fetch('content.json', { cache: 'no-cache' })
   .then(r => r.json())
-  .then(d => { cascade.data = d; return build(d); })
+  .then(d => {
+    cascade.data = d;
+    if (mode === 'free') nstStart();   // the three works it opens with are fetched before anything else
+    return build(d);
+  })
   .then(() => {
     stream(performance.now() + 300);
     scene.updateMatrixWorld();
