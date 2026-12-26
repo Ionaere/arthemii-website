@@ -1167,7 +1167,7 @@ function soakTick() {
   const two = free.chain === 'inf2', size = free.chain ? soakSize() : 9;
   const out = ease5((size - 0.12) / 0.34);
   soak.solid = ease5((size - 0.47) / 0.1);   // the same picture, only sharper
-  soak.lift = ease5((size - 0.5) / 0.3);     // its shadow
+  soak.lift = ease5((size - 0.5) / 0.3);     // its edge
   const on = !!free.chain && size < 6 && !!(two ? inf.cur : nst.deep);
   if (soak.quad) soak.quad.visible = on;
   if (!on) return;
@@ -2017,7 +2017,6 @@ addEventListener('pointercancel', endCascDrag);
    Infinity 3 is the same picture flown the other way, forward, into the depth: there the next three grow out of it. */
 const NST_S = 0.56;              // each copy is this much smaller than the one that holds it
 const NST_ASIDE = 0.8;           // how far to the side the depth lies: 0 the middle, 1 the very edge of the works
-const NST_GLOW = 0.55;           // the halo round the first frame of a chain, the one that arrives; the works inside it have none
 const NST_TRAIL = 0.24;          // the faint trail behind the moving edges
 const NST_PACE = 4.5;            // seconds for a copy to shrink into the next one's place
 const NST_SET = 3;               // different works that take turns
@@ -2273,16 +2272,8 @@ function nstDraw() {
         uniform sampler2D veil; uniform float veiled; uniform vec2 whole;   // a picture of the space the window looks into, and whether there is one
         uniform vec2 win;   // half size of the window, if it has its own shape
         vec2 half_(float j) { return win.x > 0.0 && j == last ? win : hs[which(j)]; }
-        uniform float lift; uniform float solid;   // strength of its shadow, and of itself
+        uniform float lift; uniform float solid;   // strength of its soft edge, and of itself
         uniform float trail;   // how many copies the trail reaches back; its sign: which way they move
-        // the light round a copy: the colours of its own edge, run out over the frame; q: the point, d: how far outside
-        vec3 halo(vec2 q, float j, float d) {
-          vec2 h = half_(j), uv = clamp(local(q, j, h) / h * 0.5 + 0.5, 0.03, 0.97);
-          vec3 c = pic(which(j), uv, vec2(0.035, 0.0), vec2(0.0, 0.035));
-          c = mix(c, vec3(max(c.r, max(c.g, c.b))), 0.25) + 0.02;
-          c *= 0.95 / max(c.r, max(c.g, c.b));   // always light, also round a dark work
-          return c * exp(-d / vec3(0.4, 0.28, 0.2));   // red reaches a little further than blue, like in a lens
-        }
         // the bare works at a point, as the trail sees them; a: 0 where there is none
         vec4 bare(vec2 q) {
           float j = min(floor(ph - log(4.0 / max(length(q), 1e-4)) / log(S)), min(14.0, last));
@@ -2308,11 +2299,10 @@ function nstDraw() {
           float g = pow(S, ph - j) / unit;       // size of one pixel in this copy
           vec2 uv = p / h * 0.5 + 0.5, dx = vec2(g * 0.5 / h.x, 0.0), dy = vec2(0.0, g * 0.5 / h.y);
           if (j < first) {
-            // before the chain begins: the space behind, with the soft shadow of the first work
+            // before the chain begins: the space behind, right up to the clean edge of the first work
             vec2 hf = half_(first), of = abs(local(q, first, hf)) - hf;
             float df = length(max(of, 0.0));
-            gl_FragColor = vec4(0.0, 0.0, 0.0, 0.6 * exp(-df / 0.1));
-            if (win.x <= 0.0 && df < 0.8) gl_FragColor = vec4(linearToOutputTexel(vec4(halo(q, first, df) * show, 1.0)).rgb, ${NST_GLOW.toFixed(3)} * exp(-df / 0.16) * smoothstep(0.8, 0.5, df));
+            gl_FragColor = vec4(0.004, 0.003, 0.008, 1.0 - smoothstep(0.0, 1.5 * pow(S, ph - first) / unit, df));
             return;
           }
           if (j >= last && open >= 1.0) {
@@ -2327,10 +2317,9 @@ function nstDraw() {
             return;
           }
           vec3 col = pic(which(j), uv, dx, dy);
-          // the copy inside casts a soft shadow on the one that holds it
+          // the clean edge of the copy inside; no shadow, no halo
           vec2 h1 = half_(j + 1.0), o = abs(local(q, j + 1.0, h1)) - h1;
           float d = (length(max(o, 0.0)) + min(max(o.x, o.y), 0.0)) * S;
-          col *= 1.0 - 0.6 * exp(-max(d, 0.0) / 0.06);
           // the trail: where the edges were a moment ago, three faint echoes, each in a slightly different colour
           if (trail != 0.0 && win.x <= 0.0) {
             for (int n = 1; n <= 3; n++) {
@@ -2515,7 +2504,7 @@ function infDraw() {
           ${each.map(i => `if (n == ${i}) return textureGrad(t${i}, uv, dx, dy).rgb;`).join('\n          ')}
           return vec3(0.0);
         }
-        uniform float lift; uniform float solid;   // strength of its shadow, and of itself
+        uniform float lift; uniform float solid;   // strength of its soft edge, and of itself
         void paint() {
           vec2 q = (gl_FragCoord.xy - v) / unit;
           // the deepest work that covers this point
@@ -2527,12 +2516,12 @@ function infDraw() {
             i--; k *= S; p = q * k + lv[i].xy;
           }
           if (i < first) {
-            // before the chain begins: the space behind, with the soft shadow of the first works
+            // before the chain begins: the space behind, right up to the clean edges of the first works
             float dark = 0.0;
             for (int b = first; b <= min(first + 1, last); b++) {
               float kb = pow(S, ph - float(b - ${INF_OUT}));
               vec2 of = abs(q * kb + lv[b].xy) - lv[b].zw;
-              dark = max(dark, 0.6 * exp(-length(max(of, 0.0)) / 0.09));
+              dark = max(dark, 1.0 - smoothstep(0.0, 1.5 * kb / unit, length(max(of, 0.0))));
             }
             gl_FragColor = vec4(0.0, 0.0, 0.0, dark);
             return;
@@ -2547,14 +2536,12 @@ function infDraw() {
           }
           vec3 col = pic(int(wn[i] + 0.5), p / h * 0.5 + 0.5, vec2(g * 0.5 / h.x, 0.0), vec2(0.0, g * 0.5 / h.y));
           if (i < ${INF_N - 1}) {
-            // the works in front of it cast a soft shadow
+            // the clean edges of the works in front of it; no shadow, no halo
             vec2 o = abs(q * k / S + lv[i + 1].xy) - lv[i + 1].zw;
             float d = (length(max(o, 0.0)) + min(max(o.x, o.y), 0.0)) * S;
-            col *= 1.0 - 0.6 * exp(-max(d, 0.0) / 0.045);
             if (i < ${INF_N - 2} && i + 2 <= last) {   // the one after it can hang over the edge, too
               vec2 o2 = abs(q * k / (S * S) + lv[i + 2].xy) - lv[i + 2].zw;
               float d2 = (length(max(o2, 0.0)) + min(max(o2.x, o2.y), 0.0)) * S * S;
-              col *= 1.0 - 0.6 * exp(-max(d2, 0.0) / 0.016);
               d = min(d, d2);
             }
             col = mix(EDGE, col, smoothstep(0.0, 1.5 * g, d));
