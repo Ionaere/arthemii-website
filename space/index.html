@@ -621,8 +621,9 @@ MODES.forEach((m, i) => {
 // grows a chain of works holding works (infinity 2 or 3) and covers everything; you fly through it, and at its end a
 // window opens into the prism or the fractal. Infinity 1 is the same thing backwards: the space draws away from you into a
 // window, works close in round it from behind you, and at last they all shrink into a point of the next space. What comes next is drawn by lot every time.
+// Infinity 2 is left out of the journey; it has its own button.
 const FREE_NEXT = {              // what may follow what: the kaleidoscope is only a glimpse between the prism and the fractal
-  prism: ['fractal', 'kaleido', 'inf1', 'inf2', 'inf3', 'inf4'], fractal: ['prism', 'kaleido', 'inf1', 'inf2', 'inf3', 'inf4'], kaleido: ['prism', 'fractal'], inf1: ['prism', 'fractal'], inf2: ['prism', 'fractal'], inf3: ['prism', 'fractal'], inf4: ['prism', 'fractal']
+  prism: ['fractal', 'kaleido', 'inf1', 'inf3', 'inf4'], fractal: ['prism', 'kaleido', 'inf1', 'inf3', 'inf4'], kaleido: ['prism', 'fractal'], inf1: ['prism', 'fractal'], inf2: ['prism', 'fractal'], inf3: ['prism', 'fractal'], inf4: ['prism', 'fractal']
 };
 const FREE_HOLD = 9;             // seconds the prism and the fractal stay whole (the kaleidoscope does not stay at all)
 const FREE_GLIMPSE = 0.5;        // the kaleidoscope only begins to close: half way, then it turns into the next form
