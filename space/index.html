@@ -519,7 +519,7 @@ function filmSide(into, face, cam) {
 function updateReflections() {
   glass.tick();
   if (glass.on) return;
-  if (!cubeCam || (mode !== 'prism' && mode !== 'fractal' && mode !== 'crystal' && mode !== 'free') || opening() || unseen()) return;
+  if (!cubeCam || (mode !== 'prism' && mode !== 'fractal' && mode !== 'band' && mode !== 'crystal' && mode !== 'free') || opening() || unseen()) return;
   // film into one picture while the walls show the other, then swap
   const into = cubes[1 - cubeSide], sides = cubeCam.children;
   if (!side.calm) side.calm = new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
@@ -720,18 +720,19 @@ let roomOn = false;
    cosmos  — the open black cosmos with stars and a faint haze, as the space first was
    kaleido — a three-mirror kaleidoscope: the view is folded into a triangle and mirrored in its three sides
    fractal — the glass prism seen through soft, curved mirrors: works clear ahead, mirrored copies flowing round them
+   band    — like the fractal, but what is clear is no circle: a horizontal band across the screen, slowly growing wider and narrower
    crystal — the prism as it is, clear in the middle; round it a spiral of cut glass, triangle in triangle, mirrors it a little
    free    — freestyle: one endless journey through the prism, the kaleidoscope, the fractal and the infinities 1 and 3, in random order
    infinity — screen facing screen: works hold works that hold works, all moving away without end
    infinity2 — you fly forward from work to work, and each one is uncovered in turn
    infinity3 — like infinity, but flying forward, into the depth */
-const MODES = ['prism', 'cosmos', 'kaleido', 'fractal', 'crystal', 'cascade', 'free', 'infinity', 'infinity2', 'infinity3'];
+const MODES = ['prism', 'cosmos', 'kaleido', 'fractal', 'band', 'crystal', 'cascade', 'free', 'infinity', 'infinity2', 'infinity3'];
 const isEndless = m => m.startsWith('infinity');
-const kalLike = m => m === 'kaleido' || m === 'fractal' || m === 'crystal' || m === 'free';
+const kalLike = m => m === 'kaleido' || m === 'fractal' || m === 'band' || m === 'crystal' || m === 'free';
 const MODE_NAMES = {
-  en: ['Prism', 'Cosmos', 'Kaleidoscope', 'Fractal', 'Crystal', 'Cascade', 'Freestyle', 'Infinity'], de: ['Prisma', 'Kosmos', 'Kaleidoskop', 'Fraktal', 'Kristall', 'Kaskade', 'Freestyle', 'Unendlich'], es: ['Prisma', 'Cosmos', 'Caleidoscopio', 'Fractal', 'Cristal', 'Cascada', 'Estilo libre', 'Infinito'],
-  fr: ['Prisme', 'Cosmos', 'Kaléidoscope', 'Fractale', 'Cristal', 'Cascade', 'Freestyle', 'Infini'], it: ['Prisma', 'Cosmo', 'Caleidoscopio', 'Frattale', 'Cristallo', 'Cascata', 'Freestyle', 'Infinito'], ru: ['Призма', 'Космос', 'Калейдоскоп', 'Фрактал', 'Кристалл', 'Каскад', 'Фристайл', 'Бесконечность'],
-  ar: ['منشور', 'الكون', 'مشكال', 'فراكتال', 'بلورة', 'شلال', 'حر', 'لانهاية'], he: ['מנסרה', 'קוסמוס', 'קליידוסקופ', 'פרקטל', 'גביש', 'מפל', 'פריסטייל', 'אינסוף']
+  en: ['Prism', 'Cosmos', 'Kaleidoscope', 'Fractal', 'Horizon', 'Crystal', 'Cascade', 'Freestyle', 'Infinity'], de: ['Prisma', 'Kosmos', 'Kaleidoskop', 'Fraktal', 'Horizont', 'Kristall', 'Kaskade', 'Freestyle', 'Unendlich'], es: ['Prisma', 'Cosmos', 'Caleidoscopio', 'Fractal', 'Horizonte', 'Cristal', 'Cascada', 'Estilo libre', 'Infinito'],
+  fr: ['Prisme', 'Cosmos', 'Kaléidoscope', 'Fractale', 'Horizon', 'Cristal', 'Cascade', 'Freestyle', 'Infini'], it: ['Prisma', 'Cosmo', 'Caleidoscopio', 'Frattale', 'Orizzonte', 'Cristallo', 'Cascata', 'Freestyle', 'Infinito'], ru: ['Призма', 'Космос', 'Калейдоскоп', 'Фрактал', 'Горизонт', 'Кристалл', 'Каскад', 'Фристайл', 'Бесконечность'],
+  ar: ['منشور', 'الكون', 'مشكال', 'فراكتال', 'أفق', 'بلورة', 'شلال', 'حر', 'لانهاية'], he: ['מנסרה', 'קוסמוס', 'קליידוסקופ', 'פרקטל', 'אופק', 'גביש', 'מפל', 'פריסטייל', 'אינסוף']
 };
 const MODE_L = MODE_NAMES[T[LANG] ? LANG : 'en'] || MODE_NAMES.en;
 const MODE_ICONS = [
@@ -739,6 +740,7 @@ const MODE_ICONS = [
   '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.3 6.3l2.2 2.2M15.5 15.5l2.2 2.2M6.3 17.7l2.2-2.2M15.5 8.5l2.2-2.2"/><circle cx="12" cy="12" r="1.6"/>',
   '<path d="M12 3.5l8.5 15h-17z"/><path d="M12 3.5v15M3.5 18.5l12.8-7.4M20.5 18.5L7.7 11.1"/>',
   '<path d="M12 3.5l8.5 15h-17z"/><path d="M7.75 11l4.25 7.5 4.25-7.5z"/><path d="M9.9 7.25l2.1 3.75 2.1-3.75z"/>',
+  '<path d="M3 9.2c3-1 6 1 9 0s6-1 9 0M3 14.8c3-1 6 1 9 0s6-1 9 0"/><path d="M5 5h14M5 19h14M8 2.6h8M8 21.4h8"/>',
   '<path d="M12 2.8l9 15.9H3z"/><path d="M8.6 8.8l9 3.9-7.9 6z"/><path d="M12.9 10.7l-.5 5.9-3.2-4.6z"/>',
   '<rect x="3.5" y="3" width="4.5" height="7" rx="1"/><rect x="3.5" y="13" width="4.5" height="8" rx="1"/><rect x="9.75" y="3" width="4.5" height="10" rx="1"/><rect x="9.75" y="16" width="4.5" height="5" rx="1"/><rect x="16" y="3" width="4.5" height="5" rx="1"/><rect x="16" y="11" width="4.5" height="10" rx="1"/>',
   '<path d="M12 12c-2-3-3.6-4.5-5.6-4.5a4.5 4.5 0 0 0 0 9c2 0 3.6-1.5 5.6-4.5s3.6-4.5 5.6-4.5a4.5 4.5 0 0 1 0 9c-2 0-3.6-1.5-5.6-4.5z"/>',
@@ -778,7 +780,7 @@ function applyMode() {
   const kaleido = kalLike(mode) && mode !== 'free';   // freestyle fades the writing out and in by itself
   layoutFor(mode);
   if (room) {
-    roomOn = mode === 'prism' || mode === 'fractal' || mode === 'crystal' || mode === 'free';   // the fractal is seen inside the prism
+    roomOn = mode === 'prism' || mode === 'fractal' || mode === 'band' || mode === 'crystal' || mode === 'free';   // the fractal is seen inside the prism
     room.geometry = mode === 'free' ? freeGeometry() : mode === 'fractal' ? room.userData.smooth : room.userData.flat;
   }
   const starry = mode === 'cosmos' || mode === 'kaleido';
@@ -821,7 +823,7 @@ MODES.forEach((m, i) => {
   b.type = 'button';
   b.dataset.mode = m;
   // the three infinities stand together: the first carries the icon and the name, the others only their number
-  const nr = isEndless(m) ? Number(m.slice(8) || 1) : 0, name = nr ? MODE_L[7] + ' ' + nr : MODE_L[i];
+  const nr = isEndless(m) ? Number(m.slice(8) || 1) : 0, name = nr ? MODE_L[8] + ' ' + nr : MODE_L[i];
   b.setAttribute('aria-label', name); b.title = name;
   b.innerHTML = nr > 1 ? '<b>' + nr + '</b>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">' + MODE_ICONS[i] + '</svg><span></span>' + (nr ? '<b>1</b>' : '');
   if (nr < 2) b.querySelector('span').textContent = MODE_L[i];
@@ -1104,6 +1106,9 @@ function crSize(w, h) {
 // are; outside that circle the same picture repeats in rings, each twice as large as the one inside it, so towards
 // the corners the works come big and close. The rings flow outwards without end, as if flying in, and blend softly
 // into each other; overlaid waves (big, smaller, smaller again) bend every ring, so there are no edges or corners.
+// The band: how far it reaches up and down from its middle, as a share of the height of the screen; it breathes between these two
+const BAND_MIN = 0.105, BAND_MAX = 0.3, BAND_TIME = 24;   // seconds from narrow to wide and back
+const bandHalf = h => { const k = 0.5 - 0.5 * Math.cos(2 * Math.PI * (frT / BAND_TIME + 0.2)); return h * BAND_MIN * Math.pow(BAND_MAX / BAND_MIN, k); };
 const FR_IN = 0.34;          // radius of the clear circle ahead, as a share of the shorter side of the screen
 const FR_LEVEL = 6;          // seconds for a ring to grow into the next one
 const FR_FX = 0.42, FR_FY = 0.5;   // the point flown towards: a little to the left of the middle
@@ -1128,7 +1133,7 @@ function ensureKal() {
     const rt = new THREE.WebGLRenderTarget(kalSize.x, kalSize.y, { type: THREE.HalfFloatType, samples: 4 });
     const mat = new THREE.ShaderMaterial({
       uniforms: {
-        tDiffuse: { value: rt.texture }, close: { value: null }, closeAt: { value: new THREE.Vector4() }, closeBy: { value: 0 }, res: { value: new THREE.Vector2() }, r: { value: 100 }, rot: { value: 0 }, spin: { value: 0 },
+        tDiffuse: { value: rt.texture }, close: { value: null }, closeAt: { value: new THREE.Vector4() }, closeBy: { value: 0 }, near2: { value: null }, near2At: { value: new THREE.Vector4() }, near2By: { value: 0 }, near2Top: { value: 1 }, near2On: { value: 0 }, band: { value: 0 }, res: { value: new THREE.Vector2() }, r: { value: 100 }, rot: { value: 0 }, spin: { value: 0 },
         cr: { value: 0 }, crPh: { value: 0 }, crA: { value: 0 },
         frac: { value: 0 }, ft: { value: 0 }, fph: { value: 0 },
         kk: { value: 0 }, fk: { value: 0 }, ring: { value: 1e5 }, md: { value: new THREE.Vector4() }
@@ -1136,11 +1141,12 @@ function ensureKal() {
       vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         uniform sampler2D tDiffuse; uniform vec2 res; uniform float r; uniform float rot; uniform float spin;
-        uniform float frac; uniform float ft; uniform float fph;
+        uniform float band; uniform float frac; uniform float ft; uniform float fph;
         uniform float kk; uniform float fk; uniform float ring; uniform vec4 md;
         vec2 turn(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
         float big = 1.0;   // how much larger the picture is being shown right now
         uniform sampler2D close; uniform vec4 closeAt; uniform float closeBy;   // the middle filmed close up: where it lies in the picture (corner, size) and how many times finer it is (0: there is none)
+        uniform sampler2D near2; uniform vec4 near2At; uniform float near2By; uniform float near2Top; uniform float near2On;   // for the band: its middle, closer still, for the largest copies
         // larger than it was filmed, its edges would turn into little stairs: then they are drawn as smooth curves between the pixels (cubic B-spline)
         vec3 curved(sampler2D t, vec2 uv, vec2 dots) {
           vec2 p = uv * dots - 0.5, f = fract(p), i = p - f, g = 1.0 - f;
@@ -1150,13 +1156,25 @@ function ensureKal() {
                + (textureLod(t, vec2(pa.x, pb.y), 0.0).rgb * a.x + textureLod(t, pb, 0.0).rgb * b.x) * b.y;
         }
         vec3 tex(vec2 uv) {
-          uv = clamp(uv, 0.001, 0.999);
+          uv = clamp(1.0 - abs(1.0 - abs(uv)), 0.001, 0.999);   // beyond the edge the picture is mirrored, not smeared
           if (closeBy > 0.0 && big > 1.0) {
             vec2 k = (uv - closeAt.xy) / closeAt.zw;
             if (min(k.x, k.y) > 0.002 && max(k.x, k.y) < 0.998) {
               vec3 fine = textureLod(close, k, max(0.0, log2(closeBy / big))).rgb;
               float m = smoothstep(1.05, 1.5, big / closeBy);
-              return m > 0.0 ? mix(fine, curved(close, k, vec2(textureSize(close, 0))), m) : fine;
+              if (m > 0.0) fine = mix(fine, curved(close, k, vec2(textureSize(close, 0))), m);
+              float n = near2On * smoothstep(2.0, 2.2, big);
+              if (n > 0.0) {
+                vec2 q = (uv - near2At.xy) / near2At.zw;
+                if (min(q.x, q.y) > 0.003 && max(q.x, q.y) < 0.997) {
+                  q.y *= near2Top;
+                  vec3 finer = textureLod(near2, q, max(0.0, log2(near2By / big))).rgb;
+                  float c = smoothstep(1.05, 1.5, big / near2By);
+                  if (c > 0.0) finer = mix(finer, curved(near2, q, vec2(textureSize(near2, 0))), c);
+                  fine = mix(fine, finer, n);
+                }
+              }
+              return fine;
             }
           }
           vec3 plain = texture2D(tDiffuse, uv).rgb;
@@ -1256,8 +1274,8 @@ function ensureKal() {
             float d = length(p) / m, k = 0.25 + 0.75 * clamp((d - 0.08) / 0.5, 0.0, 1.0);
             vec2 w = wave(p, m, ${FR_WAVE_GLSL[0]}) + wave(p, m, ${FR_WAVE_GLSL[1]})
                    + wave(p, m, ${FR_WAVE_GLSL[2]}) + wave(p, m, ${FR_WAVE_GLSL[3]});
-            p += w * m * k;
-            float rho = max(length(p), 1e-3);
+            p += w * m * k * (band > 0.5 ? 0.45 : 1.0);   // the edges of the band only sway a little
+            float rho = max(band > 0.5 ? abs(p.y) : length(p), 1e-3);
             float t = log2(rho / r) - fph;          // which ring, and how far across it
             float lv = ceil(t), f = t - (lv - 1.0); // f in (0, 1]
             vec2 q = p / exp2(lv + fph);            // back into the clear circle (between half and full radius)
@@ -1298,10 +1316,11 @@ function ensureKal() {
   if (kal.rt.width !== kalSize.x || kal.rt.height !== kalSize.y) kal.rt.setSize(kalSize.x, kalSize.y);
   const u = kal.mat.uniforms;
   u.res.value.copy(kalSize);
-  u.r.value = (mode === 'fractal' ? FR_IN : KAL_IN) * Math.min(kalSize.x, kalSize.y);
+  u.r.value = mode === 'band' ? bandHalf(kalSize.y) : (mode === 'fractal' ? FR_IN : KAL_IN) * Math.min(kalSize.x, kalSize.y);
+  u.band.value = mode === 'band' ? 1 : 0;
   u.rot.value = kalRot;
   u.spin.value = kalSpin;
-  u.frac.value = mode === 'fractal' ? 1 : 0;
+  u.frac.value = mode === 'fractal' || mode === 'band' ? 1 : 0;
   u.ft.value = frT;
   u.fph.value = frPhase;
   u.cr.value = crystal() > 0 ? crSize(kalSize.x, kalSize.y) : 0; u.crPh.value = crPhase; u.crA.value = crTurn();
@@ -1354,10 +1373,11 @@ function kalFold(x, y) {
     }
     return [w / 2 + px, h / 2 - py];
   }
-  if (mode === 'fractal') {
+  if (mode === 'fractal' || mode === 'band') {
     const Fx = FR_FX * w, Fy = FR_FY * h;
     let [px, py] = frWarp(x - Fx, (h - y) - Fy, m, frT);
-    const r = FR_IN * m, rho = Math.max(Math.hypot(px, py), 1e-3);
+    if (mode === 'band') { px = x - Fx + (px - x + Fx) * 0.45; py = h - y - Fy + (py - h + y + Fy) * 0.45; }
+    const r = mode === 'band' ? bandHalf(h) : FR_IN * m, rho = Math.max(mode === 'band' ? Math.abs(py) : Math.hypot(px, py), 1e-3);
     if (rho > r) {
       const t = Math.log2(rho / r) - frPhase, lv = Math.ceil(t), sc = Math.pow(2, lv + frPhase);
       px /= sc; py /= sc;
@@ -1469,14 +1489,37 @@ function soakTick() {
 const soakClear = new THREE.Color();
 // The rings of the fractal show the clear circle in the middle two, three, four times as large. So that they stay sharp, that
 // circle is filmed once more by itself, close up
-let closeRt = null;
+let closeRt = null, near2Rt = null;
+const closeNew = (w, h) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 2, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
 function filmClose() {
   const CLOSE = isTouch ? 1024 : cubeEase ? 1280 : 1792;   // a little less where the device cannot keep up
   const u = kal.scene.children[0].material.uniforms, m = Math.min(kalSize.x, kalSize.y), half = u.ring && mode === 'free' ? u.ring.value * 1.02 : u.r.value * 1.02, by = CLOSE / (2 * half);
-  u.closeBy.value = 0;
+  u.closeBy.value = 0; u.near2On.value = 0;
+  if (mode === 'band') {
+    const fine = isTouch || cubeEase ? 1.25 : 1.6, W = kalSize.x, H = 2 * Math.ceil(kalSize.y * BAND_MAX * 1.02), w = Math.round(W * fine), h = Math.round(H * fine), y = Math.round(FR_FY * kalSize.y - H / 2);
+    if (!closeRt) closeRt = closeNew(w, h);
+    if (closeRt.width !== w || closeRt.height !== h) closeRt.setSize(w, h);
+    kalCam.setViewOffset(W, kalSize.y, 0, kalSize.y - y - H, W, H);
+    renderer.setRenderTarget(closeRt); renderer.render(scene, kalCam);
+    kalCam.clearViewOffset();
+    u.close.value = closeRt.texture; u.closeAt.value.set(0, y / kalSize.y, 1, H / kalSize.y); u.closeBy.value = fine;
+    // the narrower the band, the larger the outermost copies: they come from a picture of its middle taken closer still
+    const TOP = 0.23, z = isTouch || cubeEase ? 2.3 : 3, half = u.r.value * 1.03, on = 1 - smooth(0.19, 0.22, u.r.value / kalSize.y);
+    if (on > 0) {
+      const w2 = Math.round(W * 0.52 * z), h2 = Math.round(2 * TOP * 1.03 * kalSize.y * z), part = Math.min(1, Math.round(2 * half * z) / h2), high = part * h2 / z, x = FR_FX * W - W * 0.26, low = FR_FY * kalSize.y - high / 2;
+      if (!near2Rt) near2Rt = closeNew(w2, h2);
+      if (near2Rt.width !== w2 || near2Rt.height !== h2) near2Rt.setSize(w2, h2);
+      near2Rt.viewport.set(0, 0, w2, part * h2); near2Rt.scissor.set(0, 0, w2, part * h2); near2Rt.scissorTest = true;
+      kalCam.setViewOffset(W, kalSize.y, x, kalSize.y - low - high, W * 0.52, high);
+      renderer.setRenderTarget(near2Rt); renderer.render(scene, kalCam);
+      kalCam.clearViewOffset();
+      u.near2.value = near2Rt.texture; u.near2At.value.set(x / W, low / kalSize.y, 0.52, high / kalSize.y); u.near2By.value = z; u.near2Top.value = part; u.near2On.value = on;
+    }
+    return;
+  }
   if (past.filming || !(mode === 'fractal' || mode === 'free' && free.fr > 0.02 && free.cr <= 0) || by < 1.15) return;
-  if (!closeRt) closeRt = new THREE.WebGLRenderTarget(CLOSE, CLOSE, { type: THREE.HalfFloatType, samples: 2, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
-  if (closeRt.width !== CLOSE) closeRt.setSize(CLOSE, CLOSE);
+  if (!closeRt) closeRt = closeNew(CLOSE, CLOSE);
+  if (closeRt.width !== CLOSE || closeRt.height !== CLOSE) closeRt.setSize(CLOSE, CLOSE);
   const x = FR_FX * kalSize.x - half, y = FR_FY * kalSize.y - half;
   kalCam.setViewOffset(kalSize.x, kalSize.y, x, kalSize.y - y - 2 * half, 2 * half, 2 * half);
   renderer.setRenderTarget(closeRt);
@@ -2975,7 +3018,7 @@ function tick(at) {
   if (mode === 'free') freeTick(dt);
   if (mode === 'kaleido' || mode === 'free') { kalRot += dt * KAL_TURN; kalSpin += dt * KAL_SPIN; }
   if (mode === 'crystal' || mode === 'free') { crT += dt; crPhase = (crPhase + dt / CR_LEVEL) % 1; }
-  if (mode === 'fractal' || mode === 'free') { frT += dt; frPhase = (frPhase + dt / FR_LEVEL) % 1; }
+  if (mode === 'fractal' || mode === 'band' || mode === 'free') { frT += dt; frPhase = (frPhase + dt / FR_LEVEL) % 1; }
 
   // works drift a little and always turn their face to you
   const t = floatT += dt;
