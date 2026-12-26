@@ -108,6 +108,8 @@
   .ct i::after { content: ''; position: absolute; left: 10px; top: 8px; border-left: 8px solid #fff; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
   .fade { inset: 0; z-index: 30; background: #05040c; opacity: 0; pointer-events: none; transition: opacity .35s ease; }
   .fade.is-on { opacity: 1; }
+  /* the slow entrance: the space comes out of this darkness (the buttons stay above it) */
+  .dawn { position: fixed; inset: 0; z-index: 6; background: #000; pointer-events: none; }
   .err { inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; padding: 24px; text-align: center; background: #07070f; }
   .err a { color: #fff; }
   @media (max-width: 640px) {
@@ -130,6 +132,7 @@
 <div class="ui tip" id="tip"></div>
 <div class="ui stick" id="stick" aria-hidden="true"><i></i></div>
 <div class="cascade" id="cascade" aria-label="Cascade"></div>
+<div class="dawn" id="dawn"></div>
 <div class="ui fade" id="fade"></div>
 <div class="ui err" id="err"><p id="errTxt"></p></div>
 
@@ -604,7 +607,7 @@ function freeShape() {
   free.kal = part('kaleido') * free.peak; free.fr = part('fractal');
 }
 function freeTick(dt) {
-  if (focus) return;   // looking at one work: the journey waits
+  if (focus || dawn < 1) return;   // looking at one work, or still coming out of the dark: the journey waits
   free.t += dt;
   if (free.t >= FREE_HOLD[free.i] + FREE_FLOW[free.i]) { free.t -= FREE_HOLD[free.i] + FREE_FLOW[free.i]; free.i = (free.i + 1) % FREE_STAGES.length; if (free.i !== 1) free.peak = FREE_GLIMPSE; }
   freeShape();
@@ -1361,7 +1364,7 @@ function tourTick(dt) {
   const ahead = tourQ.clone().sub(tourP);
   let bend = 0;
   if (tanNow.lengthSq() > 1e-8 && ahead.lengthSq() > 1e-4) bend = tanNow.angleTo(ahead);
-  const want = (mode === 'free' ? 0.4 - 0.12 * mirrored() : kalLike(mode) ? 0.28 : TOUR_SPEED) * (1 - 0.4 * Math.min(1, bend / 0.9));
+  const want = (mode === 'free' ? 0.4 - 0.12 * mirrored() : kalLike(mode) ? 0.28 : TOUR_SPEED) * (1 - 0.4 * Math.min(1, bend / 0.9)) * dawnPace();
   T.speed += (want - T.speed) * (1 - Math.exp(-dt / 1.6));
   seg.s += T.speed * dt;
   while (seg.s >= seg.len) {
@@ -1731,11 +1734,32 @@ function infDraw() {
   renderer.render(G.scene, G.cam);
 }
 
+/* ---------- the entrance ----------
+   On opening, the space comes out of the dark very slowly and starts moving very slowly, while the works load.
+   As long as few works have arrived it goes slower still; any touch, click or key brings the light up at once. */
+const DAWN_T = 22;               // seconds from darkness to full light and full speed
+const DAWN_WORKS = 40;           // until this many works have arrived, the light rises at a third of the pace (for 8 seconds at most)
+let dawn = 0, dawnWait = 0, dawnRush = false;
+const dawnPace = () => dawn >= 1 ? 1 : 0.12 + 0.88 * dawn * dawn;   // how fast things move meanwhile
+['keydown', 'pointerdown', 'wheel', 'touchstart'].forEach(ev => addEventListener(ev, () => { dawnRush = true; }, { capture: true, passive: true }));
+function dawnTick(dt) {
+  if (dawn >= 1) return;
+  let ready = 0;
+  for (const o of items) if (o.state === 'ready') ready++;
+  const waiting = mode === 'infinity' ? !inf.deep : mode !== 'cascade' && ready < Math.min(DAWN_WORKS, items.length);
+  const slow = waiting && dawnWait < 8;
+  if (slow) dawnWait += dt;
+  dawn = Math.min(1, dawn + dt / DAWN_T * (dawnRush ? 12 : slow ? 0.33 : 1));
+  const box = $('dawn');
+  if (dawn >= 1) box.remove(); else box.style.opacity = 1 - Math.pow(dawn, 1.25);
+}
+
 function tick() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const now = performance.now();
+  dawnTick(dt);
   if (mode === 'cascade') { cascadeTick(dt); requestAnimationFrame(tick); return; }
-  if (mode === 'infinity') { infTick(dt); adaptQuality(dt); present(); requestAnimationFrame(tick); return; }
+  if (mode === 'infinity') { infTick(dt * dawnPace()); adaptQuality(dt); present(); requestAnimationFrame(tick); return; }
   // turning with the left / right arrows
   const turn = (keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0);
   yaw += turn * 1.9 * dt;
@@ -1838,6 +1862,8 @@ fetch('content.json', { cache: 'no-cache' })
     // Straight into space: no start screen
     el.focus();
     showHint();
+    // the flight sets out at once, but hardly moving, together with the light
+    if (mode !== 'cascade' && mode !== 'infinity') startTour();
     // nobody touches anything for 3 seconds: the slow automatic tour starts (the idle check runs in every frame)
     if (!lastInput) lastInput = performance.now();
     // every touch or click restarts any video the browser held back (e.g. iPhone in Low Power Mode)
@@ -1847,6 +1873,7 @@ fetch('content.json', { cache: 'no-cache' })
   })
   .catch(err => {
     console.error(err);
+    $('dawn').remove();
     $('errTxt').innerHTML = L.err + '<br><br><a href="' + PREFIX + '/">' + L.site + '</a>';
     $('err').style.display = 'flex';
   });
