@@ -491,7 +491,7 @@ function updateReflections() {
    cosmos  — the open black cosmos with stars and a faint haze, as the space first was
    kaleido — a three-mirror kaleidoscope: the view is folded into a triangle and mirrored in its three sides
    fractal — the glass prism seen through soft, curved mirrors: works clear ahead, mirrored copies flowing round them
-   free    — freestyle: one endless journey, the prism melting into the kaleidoscope, then the fractal, and back
+   free    — freestyle: one endless journey, the prism melting into the kaleidoscope, then the fractal, then infinity 3, and back
    infinity — screen facing screen: works hold works that hold works, all moving away without end
    infinity2 — you fly forward from work to work, and each one is uncovered in turn
    infinity3 — like infinity, but flying forward, into the depth */
@@ -591,20 +591,29 @@ MODES.forEach((m, i) => {
 
 // Freestyle: nothing is cross-faded, the space itself is re-shaped. The kaleidoscope's mirrors slide in from beyond
 // the edge of the screen one after another and close round the middle; then they slide out again while the rings of the
-// fractal close in from the corners and the facets of the prism melt into one curved mirror; then all of it opens up.
-const FREE_STAGES = ['prism', 'kaleido', 'fractal'];
-const FREE_HOLD = [9, 0, 13];    // seconds a form stays whole (the kaleidoscope does not stay at all)
-const FREE_FLOW = [6, 8, 16];    // seconds each form takes to flow into the next
+// fractal close in from the corners and the facets of the prism melt into one curved mirror. Out of the fractal's depth
+// grows a chain of works holding works (infinity 3); you fly through it, and at its end a window opens into the prism.
+const FREE_STAGES = ['prism', 'kaleido', 'fractal', 'chain'];
+const FREE_HOLD = [9, 0, 9, 0];    // seconds a form stays whole (the kaleidoscope does not stay at all)
+const FREE_FLOW = [6, 8, 0, 16];    // seconds each form takes to flow into the next
 const FREE_GLIMPSE = 0.5;        // the kaleidoscope only begins to close: half way, then it turns into the fractal
-const free = { i: 0, t: 0, kal: 0, fr: 0, peak: FREE_GLIMPSE, melted: -1, geo: null };
+const FREE_WORKS = 7;            // works in the chain, one inside the other
+const FREE_DEEP = 8;             // how many copies deep it starts (there it is a few pixels wide)
+const free = { chain: false, over: 0, i: 0, t: 0, kal: 0, fr: 0, peak: FREE_GLIMPSE, melted: -1, geo: null };
 const ease5 = x => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (x * 6 - 15) + 10); };
 const mirrored = () => mode === 'free' ? Math.max(free.kal, free.fr) : kalLike(mode) ? 1 : 0;   // how far the view is in the mirrors
 function freeStart(from) {
   free.i = Math.max(0, FREE_STAGES.indexOf(from)); free.t = 0;
   free.peak = from === 'kaleido' ? 1 : FREE_GLIMPSE;   // coming from the whole kaleidoscope, it opens from there, without a jump
+  free.chain = false;
   freeShape();
 }
 function freeShape() {
+  if (free.i >= 2) {   // the fractal, and behind the chain (or, without works for one, by itself) its way back into the prism
+    free.kal = 0;
+    free.fr = free.i === 2 ? 1 : 1 - ease5(free.chain ? free.over / 9 : free.t / FREE_FLOW[3]);
+    return;
+  }
   const n = FREE_STAGES.length, x = (free.t - FREE_HOLD[free.i]) / FREE_FLOW[free.i];
   const now = FREE_STAGES[free.i], next = FREE_STAGES[(free.i + 1) % n];
   const out = 1 - ease5(x / 0.8), into = ease5((x - 0.2) / 0.8);   // the old form is still leaving when the new one arrives
@@ -612,11 +621,34 @@ function freeShape() {
   free.kal = part('kaleido') * free.peak; free.fr = part('fractal');
 }
 function freeTick(dt) {
-  if (focus) return;   // looking at one work: the journey waits
+  if (focus && !free.chain) return;   // looking at one work: the journey waits
   free.t += dt;
-  if (free.t >= FREE_HOLD[free.i] + FREE_FLOW[free.i]) { free.t -= FREE_HOLD[free.i] + FREE_FLOW[free.i]; free.i = (free.i + 1) % FREE_STAGES.length; if (free.i !== 1) free.peak = FREE_GLIMPSE; }
+  if (free.i === 1 || free.i === 2) nstStart();   // the works of the chain are loaded in good time
+  if (free.i === 2) {
+    // the chain sets out as soon as its works are there (after 20 seconds without them the journey goes on without it)
+    if (free.t > FREE_HOLD[2] && (nst.deep || free.t > FREE_HOLD[2] + 20)) { free.i = 3; free.t = 0; if (nst.deep) chainStart(); }
+  } else if (free.chain) chainTick(dt);
+  else if (free.t >= FREE_HOLD[free.i] + FREE_FLOW[free.i]) { free.t -= FREE_HOLD[free.i] + FREE_FLOW[free.i]; free.i = (free.i + 1) % FREE_STAGES.length; if (free.i !== 1) free.peak = FREE_GLIMPSE; }
   freeShape();
   freeApply();
+}
+function chainStart() {
+  if (nst.near) { nstDrop(nst.near); nst.near = null; }
+  nst.at = -1e9; nst.show = 1; nst.boost = 0;
+  nst.first = Math.floor(nst.z) + FREE_DEEP; nst.last = nst.first + FREE_WORKS;
+  free.chain = true; free.over = 0;
+}
+function chainTick(dt) {
+  // quickly while the chain is still a point, then at the pace of the flight
+  nst.t += dt; nst.z += dt / (1.6 + 1.8 * ease5((5.5 - (nst.first - nst.z)) / 3));
+  const V = nstView(innerWidth, innerHeight), base = Math.floor(nst.z);
+  if (free.over || nstFills(V, nst.first - base)) free.over += dt;
+  if (nst.last - base <= 0 && nstFills(V, nst.last - base)) {
+    // through the window: this is the prism again. The next time other works come
+    free.chain = false; free.i = 0; free.t = 0; free.over = 0;
+    nstFree();
+    if (nst.next) { nstDrop(nst.deep); nst.deep = nst.next; nst.next = null; nstLoad(nst.run); }
+  }
 }
 // the prism's own copy, whose facets can melt gradually: its normals go from flat to smooth
 function freeGeometry() {
@@ -891,6 +923,7 @@ function present() {
     renderer.render(scene, kalCam);
     renderer.setRenderTarget(null);
     renderer.render(kal.scene, kal.cam);
+    if (mode === 'free' && free.chain) nstDraw();
   } else {
     renderer.render(scene, camera);
   }
@@ -1108,6 +1141,7 @@ const ray = new THREE.Raycaster();
 const mouse = { x: 0, y: 0, in: false };
 const ndc = new THREE.Vector2();
 function pick(x, y) {
+  if (mode === 'free' && free.chain && nstPick(x, y)) return null;   // behind the chain
   if (kalLike(mode)) [x, y] = kalFold(x, y);
   ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, kalLike(mode) ? kalCam : camera);
@@ -1132,6 +1166,7 @@ function flyTo(o) {
   hideHint();
 }
 function clickAt(x, y) {
+  if (mode === 'free' && free.chain) { const w = nstPick(x, y); if (w) { leave(pageUrl(w.it.url)); return; } }
   if (isEndless(mode)) { const w = mode === 'infinity2' ? infPick(x, y) : nstPick(x, y); if (w) leave(pageUrl(w.it.url)); return; }
   const o = pick(x, y);
   if (!o) return;
@@ -1594,7 +1629,8 @@ const NST_SET = 3;               // different works that take turns
 const NST_STAY = 4;              // copies that arrive before the next works may follow
 const NST_DEEP = 10;             // how many copies deep nothing can be told apart any more
 // deep: the works in the depth; near: the works that follow them, from the level "at" outwards
-const nst = { cat: null, list: [], n: 0, deep: null, near: null, next: null, at: -1e9, z: 0, t: Math.random() * 60, stay: 0, show: 0, run: 0, boost: 0, mx: 0, my: 0, gl: null };
+// first, last: in freestyle the works are a chain; outside its first and inside its last one you see the space behind
+const nst = { first: -1e9, last: 1e9, cat: null, list: [], n: 0, deep: null, near: null, next: null, at: -1e9, z: 0, t: Math.random() * 60, stay: 0, show: 0, run: 0, boost: 0, mx: 0, my: 0, gl: null };
 const nstDrop = set => { if (set) new Set(set.map(w => w.tex)).forEach(t => t.dispose()); };
 function nstLoad(run, set = [], tries = 0) {
   if (!nst.list.length) return;
@@ -1636,14 +1672,23 @@ function nstLocal(V, qx, qy, j, w) {
   const e = nst.z - Math.floor(nst.z) - j, k = Math.pow(NST_S, e), a = V.turn * e, c = Math.cos(a) * k, s = Math.sin(a) * k;
   return [(c * qx - s * qy) + V.fx * w.h[0], (s * qx + c * qy) + V.fy * w.h[1]];
 }
+function nstFree() { nst.first = -1e9; nst.last = 1e9; }
 function nstPick(x, y) {
   if (!nst.deep) return null;
   const V = nstView(innerWidth, innerHeight), qx = (x - V.vx) / V.unit, qy = (innerHeight - y - V.vy) / V.unit, base = Math.floor(nst.z);
-  for (let j = 14; j > -12; j--) {
+  for (let j = Math.min(14, nst.last - base); j > -12 && base + j >= nst.first; j--) {
     const w = nstWork(base + j), p = nstLocal(V, qx, qy, j, w);
-    if (Math.abs(p[0]) <= w.h[0] && Math.abs(p[1]) <= w.h[1]) return w;
+    if (Math.abs(p[0]) <= w.h[0] && Math.abs(p[1]) <= w.h[1]) return base + j >= nst.last ? null : w;
   }
   return null;
+}
+// does the copy at depth j cover the whole screen?
+function nstFills(V, j) {
+  const w = nstWork(Math.floor(nst.z) + j);
+  return [[0, 0], [innerWidth, 0], [0, innerHeight], [innerWidth, innerHeight]].every(([x, y]) => {
+    const p = nstLocal(V, (x - V.vx) / V.unit, (y - V.vy) / V.unit, j, w);
+    return Math.abs(p[0]) < w.h[0] && Math.abs(p[1]) < w.h[1];
+  });
 }
 function nstTick(dt) {
   if (!nst.deep) return;
@@ -1658,10 +1703,7 @@ function nstTick(dt) {
   nst.t += dt; nst.z += forward ? step : -step; nst.stay += step;
   const base = Math.floor(nst.z);
   const V = nstView(innerWidth, innerHeight);
-  const fills = j => { const w = nstWork(base + j); return [[0, 0], [innerWidth, 0], [0, innerHeight], [innerWidth, innerHeight]].every(([x, y]) => {
-    const p = nstLocal(V, (x - V.vx) / V.unit, (y - V.vy) / V.unit, j, w);
-    return Math.abs(p[0]) < w.h[0] && Math.abs(p[1]) < w.h[1];
-  }); };
+  const fills = j => nstFills(V, j);
   if (nst.near) {
     // once only one of the two sets can be seen, the other is let go and the works after it are fetched
     const outer = nst.at - base > NST_DEEP, inner = nst.at - base <= 0 && fills(nst.at - base);
@@ -1687,13 +1729,13 @@ function nstDraw() {
       uniforms: {
         t0: { value: null }, t1: { value: null }, t2: { value: null }, t3: { value: null }, t4: { value: null }, t5: { value: null },
         hs: { value: Array.from({ length: NST_SET * 2 }, () => new THREE.Vector2(1, 1)) }, turn0: { value: 0 }, f: { value: new THREE.Vector2() }, v: { value: new THREE.Vector2() },
-        unit: { value: 1 }, ang: { value: 0 }, ph: { value: 0 }, at: { value: -1e6 }, show: { value: 0 }
+        unit: { value: 1 }, ang: { value: 0 }, ph: { value: 0 }, at: { value: -1e6 }, first: { value: -1e6 }, last: { value: 1e6 }, show: { value: 0 }
       },
       vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         uniform sampler2D t0; uniform sampler2D t1; uniform sampler2D t2; uniform sampler2D t3; uniform sampler2D t4; uniform sampler2D t5;
         uniform vec2 hs[${NST_SET * 2}]; uniform float turn0; uniform vec2 f; uniform vec2 v;
-        uniform float unit; uniform float ang; uniform float ph; uniform float at; uniform float show;
+        uniform float unit; uniform float ang; uniform float ph; uniform float at; uniform float first; uniform float last; uniform float show;
         const float S = ${NST_S.toFixed(4)};
         vec2 local(vec2 q, float j, vec2 h) {
           float e = ph - j, k = pow(S, e), a = ang * e, c = cos(a) * k, s = sin(a) * k;
@@ -1706,14 +1748,27 @@ function nstDraw() {
           vec2 q = (gl_FragCoord.xy - v) / unit;
           float len = max(length(q), 1e-4);
           // the deepest copy that covers this point
-          float j = min(floor(ph - log(4.0 / len) / log(S)), 14.0);
+          float j = min(floor(ph - log(4.0 / len) / log(S)), min(14.0, last));
           vec2 h = half_(j), p = local(q, j, h);
           for (int i = 0; i < 16; i++) {
-            if (abs(p.x) <= h.x && abs(p.y) <= h.y) break;
+            if (j < first || abs(p.x) <= h.x && abs(p.y) <= h.y) break;
             j -= 1.0; h = half_(j); p = local(q, j, h);
           }
           float g = pow(S, ph - j) / unit;       // size of one pixel in this copy
           vec2 uv = p / h * 0.5 + 0.5, dx = vec2(g * 0.5 / h.x, 0.0), dy = vec2(0.0, g * 0.5 / h.y);
+          if (j < first) {
+            // before the chain begins: the space behind, with the soft shadow of the first work
+            vec2 hf = half_(first), of = abs(local(q, first, hf)) - hf;
+            float df = length(max(of, 0.0));
+            gl_FragColor = vec4(0.0, 0.0, 0.0, 0.6 * exp(-df / 0.1));
+            return;
+          }
+          if (j >= last) {
+            // the last one is a window with a thin dark rim
+            vec2 rw = h - abs(p);
+            gl_FragColor = vec4(0.004, 0.003, 0.008, 1.0 - smoothstep(0.012, 0.012 + 1.5 * g, min(rw.x, rw.y)));
+            return;
+          }
           int n = which(j);
           vec3 col = n == 0 ? textureGrad(t0, uv, dx, dy).rgb : n == 1 ? textureGrad(t1, uv, dx, dy).rgb : n == 2 ? textureGrad(t2, uv, dx, dy).rgb
                    : n == 3 ? textureGrad(t3, uv, dx, dy).rgb : n == 4 ? textureGrad(t4, uv, dx, dy).rgb : textureGrad(t5, uv, dx, dy).rgb;
@@ -1730,7 +1785,7 @@ function nstDraw() {
           gl_FragColor = vec4(col, 1.0);
           #include <colorspace_fragment>
         }`,
-      depthTest: false, depthWrite: false
+      transparent: true, depthTest: false, depthWrite: false
     });
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat), sc = new THREE.Scene();
     quad.frustumCulled = false;
@@ -1746,8 +1801,12 @@ function nstDraw() {
     u.f.value.set(V.fx, V.fy); u.v.value.set(V.vx, V.vy); u.unit.value = V.unit; u.ang.value = V.turn;
     u.ph.value = nst.z - base; u.at.value = nst.near ? nst.at - base : -1e6;
   }
+  const base0 = Math.floor(nst.z), chain = nst.first > -1e8;
+  u.first.value = chain ? nst.first - base0 : -1e6; u.last.value = chain ? nst.last - base0 : 1e6;
   u.show.value = nst.deep ? ease5(nst.show) : 0;
+  renderer.autoClear = !chain;   // the chain is drawn over the space
   renderer.render(G.scene, G.cam);
+  renderer.autoClear = true;
 }
 
 /* ---------- infinity 2: from work to work ----------
@@ -1915,6 +1974,7 @@ function infDraw() {
 
 // all three: open one of them (again), and let the pictures of the others leave the graphics memory
 function endlessStart() {
+  nstFree();
   const two = mode === 'infinity2';
   for (const set of two ? [nst.deep, nst.near, nst.next] : [inf.cur, inf.inner, inf.next]) if (set) set.forEach(w => w.tex.dispose());   // they come back by themselves when needed
   if (two) infStart(); else nstStart();
