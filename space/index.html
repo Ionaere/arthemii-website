@@ -577,13 +577,15 @@ MODES.forEach((m, i) => {
 // the edge of the screen one after another and close round the middle; then they slide out again while the rings of the
 // fractal close in from the corners and the facets of the prism melt into one curved mirror; then all of it opens up.
 const FREE_STAGES = ['prism', 'kaleido', 'fractal'];
-const FREE_HOLD = [9, 2, 13];    // seconds a form stays whole (the kaleidoscope only flashes up: about 5 seconds with its soft edges)
-const FREE_FLOW = [8, 8, 16];    // seconds each form takes to flow into the next
-const free = { i: 0, t: 0, kal: 0, fr: 0, melted: -1, geo: null };
+const FREE_HOLD = [9, 0, 13];    // seconds a form stays whole (the kaleidoscope does not stay at all)
+const FREE_FLOW = [6, 8, 16];    // seconds each form takes to flow into the next
+const FREE_GLIMPSE = 0.5;        // the kaleidoscope only begins to close: half way, then it turns into the fractal
+const free = { i: 0, t: 0, kal: 0, fr: 0, peak: FREE_GLIMPSE, melted: -1, geo: null };
 const ease5 = x => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (x * 6 - 15) + 10); };
 const mirrored = () => mode === 'free' ? Math.max(free.kal, free.fr) : kalLike(mode) ? 1 : 0;   // how far the view is in the mirrors
 function freeStart(from) {
   free.i = Math.max(0, FREE_STAGES.indexOf(from)); free.t = 0;
+  free.peak = from === 'kaleido' ? 1 : FREE_GLIMPSE;   // coming from the whole kaleidoscope, it opens from there, without a jump
   freeShape();
 }
 function freeShape() {
@@ -591,12 +593,12 @@ function freeShape() {
   const now = FREE_STAGES[free.i], next = FREE_STAGES[(free.i + 1) % n];
   const out = 1 - ease5(x / 0.8), into = ease5((x - 0.2) / 0.8);   // the old form is still leaving when the new one arrives
   const part = m => now === m ? out : next === m ? into : 0;
-  free.kal = part('kaleido'); free.fr = part('fractal');
+  free.kal = part('kaleido') * free.peak; free.fr = part('fractal');
 }
 function freeTick(dt) {
   if (focus) return;   // looking at one work: the journey waits
   free.t += dt;
-  if (free.t >= FREE_HOLD[free.i] + FREE_FLOW[free.i]) { free.t -= FREE_HOLD[free.i] + FREE_FLOW[free.i]; free.i = (free.i + 1) % FREE_STAGES.length; }
+  if (free.t >= FREE_HOLD[free.i] + FREE_FLOW[free.i]) { free.t -= FREE_HOLD[free.i] + FREE_FLOW[free.i]; free.i = (free.i + 1) % FREE_STAGES.length; if (free.i !== 1) free.peak = FREE_GLIMPSE; }
   freeShape();
   freeApply();
 }
