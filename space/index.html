@@ -249,6 +249,8 @@ scene.fog = null;   // no haze: far works and their reflections keep their full 
 const camera = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, 0.05, 420);
 const EYE = 1.62;
 camera.rotation.order = 'YXZ';
+camera.layers.enable(2);
+scene.matrixWorldAutoUpdate = false;   // once in every frame is enough (see tick), however many times the scene is drawn
 
 scene.add(new THREE.HemisphereLight(0x9fb4ff, 0x1a0f2e, 1.2));
 const sun = new THREE.DirectionalLight(0xffe2c4, 2.4);
@@ -312,6 +314,7 @@ function addFrame(it, x, y, z, phase) {
   g.add(back, pic);
   const label = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.3), new THREE.MeshBasicMaterial({ map: textTex(it.t || '', { size: 30, w: 512, h: 84, color: '#f4f1ff', subColor: '#a99cff', weight: 400, sub: it.kind === 'video' ? '▶' : '' }), transparent: true, depthWrite: false }));
   g.add(label);
+  back.layers.set(2); label.layers.set(2);   // seen by the eye, not by the mirrors
   g.visible = false;   // appears once its picture has arrived
   scene.add(g);
   const o = { ...it, group: g, pic, back, label, w: 1.7, h: 1.25, state: 'idle', baseY: y, phase };
@@ -336,6 +339,7 @@ function addGlow(o, color) {
   const m = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map: glowTex, color, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false }));
   m.position.z = -0.12;
   m.scale.set(o.w * 1.9 + 0.6, o.h * 1.9 + 0.6, 1);
+  m.layers.set(2);
   o.group.add(m);
   o.glow = m;
 }
@@ -467,23 +471,32 @@ function smoothCopy(geo) {
   n.needsUpdate = true;
   return g;
 }
-// The whole reflection is refreshed together, every frame (every other frame on phones), from where you are:
-// all six sides always match, so nothing jumps; mipmaps keep the small facets from flickering
-let cubeTick = 0;
-const CUBE_EVERY = isTouch ? 2 : 1;
+// The reflection is filmed from where you are, a few of its six sides in each frame, and shown only when all six are done:
+// they always match, so nothing jumps, and the work is spread evenly. The mirrors see the pictures themselves, without
+// their labels, backs and halos (these are on layer 2). Mipmaps keep the small facets from flickering.
+const CUBE_SIDES = isTouch ? 2 : 3;   // sides filmed in one frame
+let cubeFace = 0;
 function updateReflections() {
-  if (!cubeCam || (mode !== 'prism' && mode !== 'fractal' && mode !== 'free') || (cubeTick++ % CUBE_EVERY) !== 0) return;
-  // the soft halos behind the works are left out of the reflection, so it stays crisp
-  for (const o of items) if (o.glow) o.glow.visible = false;
+  if (!cubeCam || (mode !== 'prism' && mode !== 'fractal' && mode !== 'free')) return;
   // film into one picture while the walls show the other, then swap
-  const into = cubes[1 - cubeSide];
+  const into = cubes[1 - cubeSide], sides = cubeCam.children;
   room.material.envMap = cubes[cubeSide].texture;
-  cubeCam.renderTarget = into;
-  cubeCam.position.copy(camera.position);
-  cubeCam.update(renderer, scene);
+  if (cubeFace === 0) {
+    if (cubeCam.coordinateSystem !== renderer.coordinateSystem) { cubeCam.coordinateSystem = renderer.coordinateSystem; cubeCam.updateCoordinateSystem(); }
+    cubeCam.position.copy(camera.position);
+    cubeCam.updateMatrixWorld();
+  }
+  for (let k = 0; k < CUBE_SIDES; k++, cubeFace++) {
+    into.texture.generateMipmaps = cubeFace === 5;   // once, when the last side is in
+    renderer.setRenderTarget(into, cubeFace);
+    renderer.render(scene, sides[cubeFace]);
+  }
+  renderer.setRenderTarget(null);
+  into.texture.generateMipmaps = true;
+  if (cubeFace < 6) return;
+  cubeFace = 0;
   room.material.envMap = into.texture;
   cubeSide = 1 - cubeSide;
-  for (const o of items) if (o.glow) o.glow.visible = true;
 }
 
 /* ---------- the views, switched at the top left ----------
@@ -630,6 +643,14 @@ function freeStart(from) {
   freeEnter(from === 'kaleido' || from === 'fractal' ? from : 'prism');
   freeShape();
 }
+// Opened straight in freestyle: three large works are all it takes for infinity 3, so the journey sets out there, sharp
+// from the first moment, while the prism fills up unseen behind it; then the window opens into the finished prism.
+function freeOpen() {
+  freeStart('prism');
+  free.chain = 'inf3'; free.seen.inf3 = free.n; free.to = 'prism'; free.pace = 1; free.over = 6;
+  nstStart();
+  nst.first = Math.floor(nst.z) - 4; nst.last = Math.floor(nst.z) + 6;
+}
 function freeShape() {
   const a = free.form;
   let b = free.next, out, into;
@@ -678,6 +699,8 @@ function chainTick(dt) {
   // quickly until the chain covers what is behind it, then at the calm pace of the flight
   let done = false;
   if (free.chain === 'inf3') {
+    if (!nst.deep) { if (free.t > 5) { free.chain = null; free.over = free.t = 0; nstFree(); } return; }   // nothing came: then the prism after all
+    nst.show = Math.min(1, nst.show + dt / 0.8);
     nst.t += dt; nst.z += dt / (0.9 + 0.5 * ease5((5.5 - (nst.first - nst.z)) / 3) + (3.4 * free.pace - 1.4) * ease5(free.over / 5));
     const V = nstView(innerWidth, innerHeight), base = Math.floor(nst.z);
     if (free.over || nstFills(V, nst.first - base)) free.over += dt;
@@ -748,6 +771,7 @@ const KAL_TURN = 0.018;      // radians per second (the whole rosette)
 const KAL_SPIN = -0.035;     // radians per second (the triangle inside it)
 const KAL_FOV = 100;         // the wider lens that films the picture of the works
 const kalCam = new THREE.PerspectiveCamera(KAL_FOV, 1, 0.05, 420);
+kalCam.layers.enable(2);
 let kal = null, kalRot = 0, kalSpin = 0, frT = 0, frPhase = 0;
 const kalSize = new THREE.Vector2();
 
@@ -964,6 +988,7 @@ function kalFold(x, y) {
 }
 function present() {
   if (isEndless(mode)) { if (mode === 'infinity2') infDraw(); else nstDraw(); return; }
+  if (mode === 'free' && free.chain === 'inf3' && !nst.deep) { renderer.clear(); return; }
   if (kalLike(mode)) {
     ensureKal();
     kalCam.position.copy(camera.position);
@@ -1008,7 +1033,7 @@ async function build(data) {
   scene.add(title);
   applyCatScene();
   buildRoom();   // prism view: no star dots, only the works and their reflections
-  if (mode === 'free') freeStart('prism');   // opened straight in freestyle: the journey draws its first steps
+  if (mode === 'free') freeOpen();
   applyMode();
   // Start just outside the cloud of works, looking into it
   camera.position.set(0, 0, Math.min(RADIUS + 7, ROOM_IN - 1));
@@ -1025,8 +1050,18 @@ document.body.appendChild(videoBox);
 const isHeavy = o => o.heavy && !(isTouch && o.m);
 function playV(v) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
 let loadingCount = 0;
+// Arriving pictures are unpacked in the background and handed to the graphics card one by one, between the frames, so loading never makes the picture stutter
+const arrivals = [];
+function settle(tex, done) {
+  const go = () => arrivals.push(() => { renderer.initTexture(tex); done(); });
+  if (tex.image && tex.image.decode) tex.image.decode().then(go, go); else go();
+}
+function arrive() {
+  const t = performance.now();
+  while (arrivals.length && performance.now() - t < 3) arrivals.shift()();
+}
 function loadImage(o) {
-  if (!o.img || o.state !== 'idle' || loadingCount > 6) return;
+  if (!o.img || o.state !== 'idle' || loadingCount > 11) return;
   o.state = 'loading';
   loadingCount++;
   loader.load(asset(o.img), tex => {
@@ -1034,13 +1069,16 @@ function loadImage(o) {
     if (o.state !== 'loading') { tex.dispose(); return; }
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = renderer.capabilities.getMaxAnisotropy ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
-    o.tex = tex;
-    if (!o.video) o.pic.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
-    const im = tex.image;
-    setSize(o, im.width || 4, im.height || 3);
-    addGlow(o, averageColor(im));
-    o.group.visible = true;
-    o.state = 'ready';
+    settle(tex, () => {
+      if (o.state !== 'loading') { tex.dispose(); return; }
+      o.tex = tex;
+      if (!o.video) o.pic.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+      const im = tex.image;
+      setSize(o, im.width || 4, im.height || 3);
+      addGlow(o, averageColor(im));
+      o.group.visible = true;
+      o.state = 'ready';
+    });
   }, undefined, () => { loadingCount--; o.state = 'failed'; });
 }
 // Right in front of a work: swap the small picture for the large one
@@ -1192,6 +1230,7 @@ function moveJoy(e) {
 
 /* ---------- picking ---------- */
 const ray = new THREE.Raycaster();
+ray.layers.enable(2);
 const mouse = { x: 0, y: 0, in: false };
 const ndc = new THREE.Vector2();
 function pick(x, y) {
@@ -1550,14 +1589,22 @@ window.__spaceTour = () => tour ? 'on ' + plan.cat + ' ' + plan.i + ' ' + plan.d
 
 /* ---------- keep it smooth: lower the sharpness a little when the device cannot keep up ---------- */
 // phones have dense screens: never drop below 1.5x there, or everything turns soft
-const PR_MAX = Math.min(devicePixelRatio || 1, 2), PR_MIN = Math.min(isTouch ? 1.5 : 1, PR_MAX);
-let pr = PR_MAX, slowT = 0, fastT = 0;
+const PR_MAX = Math.min(devicePixelRatio || 1, 2), PR_MIN = Math.min(1.5, PR_MAX);
+let pr = PR_MAX, prTop = PR_MAX, qN = 0, qT = 0, qWas = 0, qGood = 0, qFixed = false;
+function setSharpness(v) { pr = v; renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); }
+// Judged over two seconds at a time, and never while pictures are still arriving. A step down that does not make it
+// any faster is taken back for good: then it is not the sharpness that is slow.
 function adaptQuality(dt) {
-  if (dt > 0.021) { slowT += dt; fastT = 0; } else if (dt < 0.0145) { fastT += dt; slowT = Math.max(0, slowT - dt * 0.5); }
-  let next = pr;
-  if (slowT > 0.8 && pr > PR_MIN) { next = Math.max(PR_MIN, pr - 0.25); slowT = 0; }
-  else if (fastT > 4 && pr < PR_MAX) { next = Math.min(PR_MAX, pr + 0.25); fastT = 0; }
-  if (next !== pr) { pr = next; renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); }
+  if (loadingCount || arrivals.length || document.hidden) { qN = qT = 0; return; }
+  qN++; qT += dt;
+  if (qT < 2) return;
+  const each = qT / qN, before = qWas;
+  qN = qT = qWas = 0;
+  if (before && each > before * 0.9) { qFixed = true; setSharpness(pr + 0.25); return; }
+  if (each > 0.024) {
+    qGood = 0;
+    if (!qFixed && pr > PR_MIN) { qWas = each; prTop = pr; setSharpness(Math.max(PR_MIN, pr - 0.25)); }
+  } else if (each < 0.0185 && pr < Math.min(PR_MAX, prTop) && ++qGood > 4) { qGood = 0; prTop = pr + 0.25; setSharpness(prTop); }
 }
 
 /* ---------- loop ---------- */
@@ -1686,25 +1733,24 @@ const NST_DEEP = 10;             // how many copies deep nothing can be told apa
 // first, last: in freestyle the works are a chain; outside its first and inside its last one you see the space behind
 const nst = { first: -1e9, last: 1e9, cat: null, list: [], n: 0, deep: null, near: null, next: null, at: -1e9, z: 0, t: Math.random() * 60, stay: 0, show: 0, run: 0, boost: 0, mx: 0, my: 0, gl: null };
 const nstDrop = set => { if (set) new Set(set.map(w => w.tex)).forEach(t => t.dispose()); };
-function nstLoad(run, set = [], tries = 0) {
-  if (!nst.list.length) return;
-  if (set.length === NST_SET || (tries > 12 && set.length)) {
-    for (let i = 0; set.length < NST_SET; i++) set.push(set[i]);
-    if (!nst.deep) { nst.deep = set; nstLoad(run); } else nst.next = set;
-    return;
+const nstOne = it => new Promise(done => loader.load(asset(it.hi || it.img), tex => {
+  const ratio = tex.image.width / tex.image.height, a = Math.sqrt(ratio);
+  if (ratio > 2.1 || ratio < 0.5) { tex.dispose(); done(null); return; }   // a long strip would not fit into the others
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  settle(tex, () => done({ it, tex, h: [a, 1 / a] }));   // half width and half height: every work gets the same area
+}, undefined, () => done(null)));
+async function nstLoad(run) {
+  const set = [];
+  for (let tries = 0; tries < 12 && set.length < Math.min(NST_SET, nst.list.length); tries++) {
+    const some = [];
+    for (let k = Math.min(NST_SET, nst.list.length) - set.length; k > 0; k--) some.push(nst.list[nst.n++ % nst.list.length]);
+    set.push(...(await Promise.all(some.map(nstOne))).filter(Boolean));
+    if (run !== nst.run) { nstDrop(set); return; }
   }
-  if (tries > 12) return;
-  const it = nst.list[nst.n++ % nst.list.length];
-  loader.load(asset(it.hi || it.img), tex => {
-    if (run !== nst.run) { tex.dispose(); nstDrop(set); return; }
-    const ratio = tex.image.width / tex.image.height;
-    if (ratio > 2.1 || ratio < 0.5) { tex.dispose(); nstLoad(run, set, tries + 1); return; }   // a long strip would not fit into the others
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
-    const a = Math.sqrt(ratio);
-    set.push({ it, tex, h: [a, 1 / a] });   // half width and half height: every work gets the same area
-    nstLoad(run, set, tries);
-  }, undefined, () => { if (run === nst.run) nstLoad(run, set, tries + 1); else nstDrop(set); });
+  if (!set.length) return;
+  for (let i = 0; set.length < NST_SET; i++) set.push(set[i]);
+  if (!nst.deep) { nst.deep = set; nstLoad(run); } else nst.next = set;
 }
 function nstStart() {
   if (nst.cat === cat) return;   // coming back: it goes on from where it was
@@ -1883,7 +1929,7 @@ const infOne = it => new Promise(done => loader.load(asset(it.hi || it.img), tex
   if (ratio > 2.1 || ratio < 0.5) { tex.dispose(); done(null); return; }   // a long strip would not fit into the others
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
-  done({ it, tex, h: [a, 1 / a] });   // half width and half height: every work gets the same area
+  settle(tex, () => done({ it, tex, h: [a, 1 / a] }));   // half width and half height: every work gets the same area
 }, undefined, () => done(null)));
 async function infLoad(run) {
   const set = [];
@@ -2071,6 +2117,7 @@ function endlessStart() {
 function tick() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const now = performance.now();
+  arrive();
   if (mode === 'cascade') { cascadeTick(dt); requestAnimationFrame(tick); return; }
   if (isEndless(mode)) { if (mode === 'infinity2') infTick(dt); else nstTick(dt); adaptQuality(dt); present(); requestAnimationFrame(tick); return; }
   // turning with the left / right arrows
@@ -2148,6 +2195,7 @@ function tick() {
   stream(now);
   hover(now);
   idleCheck(now);
+  scene.updateMatrixWorld();
   updateReflections();
   adaptQuality(dt);
   present();
@@ -2170,6 +2218,7 @@ fetch('content.json', { cache: 'no-cache' })
   .then(d => { cascade.data = d; return build(d); })
   .then(() => {
     stream(performance.now() + 300);
+    scene.updateMatrixWorld();
     present();
     requestAnimationFrame(tick);
     // Straight into space: no start screen
