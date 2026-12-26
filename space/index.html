@@ -507,7 +507,7 @@ const MODE_ICONS = [
 let mode = (() => {
   const q = params.get('view');
   if (MODES.includes(q)) return q;
-  return 'cosmos';   // entering the space always opens the cosmos (a ?view= link can still open another view)
+  return 'free';   // entering the space always opens the freestyle journey (a ?view= link can still open another view)
 })();
 const cosmosFog = new THREE.FogExp2(0x000000, 0.013);
 // In the kaleidoscope the works gather closer together (so the triangle is always full of them, not of black space)
