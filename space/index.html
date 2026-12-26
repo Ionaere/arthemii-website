@@ -591,14 +591,13 @@ MODES.forEach((m, i) => {
 
 // Freestyle: nothing is cross-faded, the space itself is re-shaped. The kaleidoscope's mirrors slide in from beyond
 // the edge of the screen one after another and close round the middle; then they slide out again while the rings of the
-// fractal close in from the corners and the facets of the prism melt into one curved mirror. Then the fractal goes
-// out, and out of the dark grows a chain of works holding works (infinity 3), alone; you fly through it, and at its end a window opens into the prism.
+// fractal close in from the corners and the facets of the prism melt into one curved mirror. Out of the fractal's depth
+// quickly grows a chain of works holding works (infinity 3) and covers it; you fly through it, and at its end a window opens into the prism.
 const FREE_STAGES = ['prism', 'kaleido', 'fractal', 'chain'];
 const FREE_HOLD = [9, 0, 9, 0];    // seconds a form stays whole (the kaleidoscope does not stay at all)
 const FREE_FLOW = [6, 8, 0, 16];    // seconds each form takes to flow into the next
 const FREE_GLIMPSE = 0.5;        // the kaleidoscope only begins to close: half way, then it turns into the fractal
 const FREE_WORKS = 7;            // works in the chain, one inside the other
-const FREE_OUT = 7;              // seconds in which the fractal goes out (from 2 seconds after the chain appears)
 const FREE_DEEP = 8;             // how many copies deep it starts (there it is a few pixels wide)
 const free = { chain: false, over: 0, i: 0, t: 0, kal: 0, fr: 0, peak: FREE_GLIMPSE, melted: -1, geo: null };
 const ease5 = x => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (x * 6 - 15) + 10); };
@@ -639,11 +638,9 @@ function chainStart() {
   nst.first = Math.floor(nst.z) + FREE_DEEP; nst.last = nst.first + FREE_WORKS;
   free.chain = true; free.over = 0;
 }
-// the light of the space behind the chain: it goes out while the chain is still small, and comes back unseen, once the chain covers everything
-const chainLight = () => !free.chain ? 1 : free.over ? ease5(free.over / 2) : 1 - ease5((free.t - 2) / FREE_OUT);
 function chainTick(dt) {
-  // quickly while the chain is still a point, then at the pace of the flight
-  nst.t += dt; nst.z += dt / (1.5 + 0.8 * ease5((5.5 - (nst.first - nst.z)) / 3) + 1.1 * ease5(free.over / 5));
+  // quickly until the chain covers the fractal, then at the calm pace of the flight
+  nst.t += dt; nst.z += dt / (0.9 + 0.5 * ease5((5.5 - (nst.first - nst.z)) / 3) + 2 * ease5(free.over / 5));
   const V = nstView(innerWidth, innerHeight), base = Math.floor(nst.z);
   if (free.over || nstFills(V, nst.first - base)) free.over += dt;
   if (nst.last - base <= 0 && nstFills(V, nst.last - base)) {
@@ -732,13 +729,13 @@ function ensureKal() {
       uniforms: {
         tDiffuse: { value: rt.texture }, res: { value: new THREE.Vector2() }, r: { value: 100 }, rot: { value: 0 }, spin: { value: 0 },
         frac: { value: 0 }, ft: { value: 0 }, fph: { value: 0 },
-        kk: { value: 0 }, fk: { value: 0 }, ring: { value: 1e5 }, md: { value: new THREE.Vector4() }, light: { value: 1 }
+        kk: { value: 0 }, fk: { value: 0 }, ring: { value: 1e5 }, md: { value: new THREE.Vector4() }
       },
       vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         uniform sampler2D tDiffuse; uniform vec2 res; uniform float r; uniform float rot; uniform float spin;
         uniform float frac; uniform float ft; uniform float fph;
-        uniform float kk; uniform float fk; uniform float ring; uniform vec4 md; uniform float light;
+        uniform float kk; uniform float fk; uniform float ring; uniform vec4 md;
         vec2 turn(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
         vec3 tex(vec2 uv) { return texture2D(tDiffuse, clamp(uv, 0.001, 0.999)).rgb; }
         const vec2 N0 = vec2(0.0, -1.0), N1 = vec2(0.8660254, 0.5), N2 = vec2(-0.8660254, 0.5);
@@ -795,7 +792,7 @@ function ensureKal() {
               col += c * e;
             }
             float vig = 1.0 - 0.35 * kk * smoothstep(0.42, 0.95, length(gl_FragCoord.xy - C) / (0.5 * length(res)));
-            gl_FragColor = vec4(col * vig * light, 1.0);
+            gl_FragColor = vec4(col * vig, 1.0);
           } else if (frac > 0.5) {
             float m = min(res.x, res.y);
             vec2 F = vec2(${FR_FX.toFixed(3)}, ${FR_FY.toFixed(3)}) * res;
@@ -851,7 +848,7 @@ function ensureKal() {
   u.fph.value = frPhase;
   if (mode === 'free') {
     const M = freeMirrors(kalSize.x, kalSize.y);
-    u.light.value = chainLight(); u.frac.value = 2; u.kk.value = free.kal; u.fk.value = free.fr;
+    u.frac.value = 2; u.kk.value = free.kal; u.fk.value = free.fr;
     u.r.value = M.tri; u.ring.value = M.ring; u.md.value.fromArray(M.d);
   }
 }
