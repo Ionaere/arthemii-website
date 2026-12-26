@@ -90,6 +90,8 @@
   .cascade { position: fixed; inset: 0; z-index: 5; display: none; gap: 5px; overflow: hidden; background: #07070f; touch-action: none; cursor: grab; }
   .cascade.is-drag { cursor: grabbing; }
   .is-cascade .cascade { display: grid; }
+  /* the opening of the site (home-intro.js shows the space in a frame): only the picture, no buttons */
+  .is-intro .ui, .is-intro .cascade { display: none !important; }
   .is-infinity .stick, .is-infinity #hint, .is-infinity #tip { visibility: hidden; }
   .is-cascade canvas, .is-cascade .stick, .is-cascade #hint, .is-cascade #tip { visibility: hidden; }
   .cascade::before, .cascade::after { content: ''; position: fixed; left: 0; right: 0; height: 90px; z-index: 1; pointer-events: none; }
@@ -231,6 +233,7 @@ let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 } catch (e) {
+  if (window.parent !== window) parent.postMessage('intro:enter', location.origin);   // no 3D here: straight on to the website
   $('errTxt').innerHTML = L.err + '<br><br><a href="' + PREFIX + '/">' + L.site + '</a>';
   $('err').style.display = 'flex';
   throw e;
@@ -526,7 +529,15 @@ const MODE_ICONS = [
   '<path d="M12 12c-2-3-3.6-4.5-5.6-4.5a4.5 4.5 0 0 0 0 9c2 0 3.6-1.5 5.6-4.5s3.6-4.5 5.6-4.5a4.5 4.5 0 0 1 0 9c-2 0-3.6-1.5-5.6-4.5z"/>',
   '<rect x="3" y="4" width="18" height="16" rx="1.2"/><rect x="7" y="7.6" width="10.4" height="9.2" rx="1"/><rect x="10" y="10.2" width="4.8" height="4.2" rx=".7"/>'
 ];
+// ?intro=1: the opening of the site. Always the freestyle journey; clicks open nothing, Enter goes on to the website
+const INTRO = params.has('intro') && window.parent !== window;
+const introEnter = () => parent.postMessage('intro:enter', location.origin);
+if (INTRO) {
+  document.body.classList.add('is-intro');
+  addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') introEnter(); });
+}
 let mode = (() => {
+  if (INTRO) return 'free';
   const q = params.get('view');
   if (MODES.includes(q)) return q;
   return 'free';   // entering the space always opens the freestyle journey (a ?view= link can still open another view)
@@ -1267,6 +1278,7 @@ function flyTo(o) {
   hideHint();
 }
 function clickAt(x, y) {
+  if (INTRO) return;
   if (mode === 'free' && free.chain) { const w = chainPick(x, y); if (w) { leave(pageUrl(w.it.url)); return; } }
   if (isEndless(mode)) { const w = mode === 'infinity2' ? infPick(x, y) : nstPick(x, y); if (w) leave(pageUrl(w.it.url)); return; }
   const o = pick(x, y);
@@ -2235,7 +2247,7 @@ fetch('content.json', { cache: 'no-cache' })
     present();
     requestAnimationFrame(tick);
     // Straight into space: no start screen
-    el.focus();
+    if (!INTRO) el.focus();
     showHint();
     // nobody touches anything for 3 seconds: the slow automatic tour starts (the idle check runs in every frame)
     if (!lastInput) lastInput = performance.now();
@@ -2246,6 +2258,7 @@ fetch('content.json', { cache: 'no-cache' })
   })
   .catch(err => {
     console.error(err);
+    if (INTRO) { introEnter(); return; }
     $('errTxt').innerHTML = L.err + '<br><br><a href="' + PREFIX + '/">' + L.site + '</a>';
     $('err').style.display = 'flex';
   });
