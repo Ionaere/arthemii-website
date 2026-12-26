@@ -1895,7 +1895,7 @@ const nstOne = (it, small) => new Promise(done => loader.load(asset(!small && it
   settle(tex, () => done({ it, tex, h: [a, 1 / a] }));   // half width and half height: every work gets the same area
 }, undefined, () => done(null)));
 // The long flight of infinity 4: thirty different works in a row, each seen only once. at: the level of the first one
-const LONG_N = 30, LONG_PEAK = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1.6 : 4.5;   // works a second at full speed
+const LONG_N = 30, LONG_PEAK = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1.4 : 2.8;   // works a second at full speed
 function longLoad() {
   const L = nst.long = { works: [], at: null, busy: 6, since: performance.now() }, list = cascadeWorks();
   const one = async () => {
