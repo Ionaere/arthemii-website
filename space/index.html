@@ -486,6 +486,7 @@ function smoothCopy(geo) {
 const cubeSides = () => mirrorsDone < 2 ? 3 : isTouch || (mode === 'free' && free.chain) ? 1 : 2;   // sides filmed in one frame
 let cubeFace = 0, mirrorsDone = 0;   // how often all six sides have been filmed
 function updateReflections() {
+  if (past.form && past.rt && past.beat === 0) return;   // not in the same frame as the other space
   if (!cubeCam || (mode !== 'prism' && mode !== 'fractal' && mode !== 'crystal' && mode !== 'free') || opening() || unseen()) return;
   // film into one picture while the walls show the other, then swap
   const into = cubes[1 - cubeSide], sides = cubeCam.children;
@@ -771,7 +772,7 @@ function chainStart(which) {
   }
 }
 // The space a chain set out from, still alive in its window: filmed by itself, as it was, into a picture of its own
-const past = { form: null, fr: 0, cr: 0, rt: null };
+const past = { beat: 0, form: null, fr: 0, cr: 0, rt: null };
 function pastKeep() { past.form = free.form; past.fr = free.fr; past.cr = free.cr; }
 const chainDraw = () => free.chain === 'inf2' ? infDraw() : nstDraw();
 const chainPick = (x, y) => free.chain === 'inf2' ? infPick(x, y) : nstPick(x, y);
@@ -1292,8 +1293,11 @@ function present() {
   if (opening()) { soak.lift = soak.solid = 1; renderer.clear(); if (nst.deep) { nstDraw(); stampDraw(); } return; }   // nothing behind them can be seen yet
   if (kalLike(mode)) {
     if (past.form && !(mode === 'free' && free.chain === 'inf1')) past.form = null;
-    if (past.form && (windowSize() > 1 || !past.rt)) pastFilm();
-    else if (past.form) { /* the window is a speck: its last picture will do */ }
+    // the smaller the window, the less often what is in it is filmed anew; as a speck it keeps its last picture
+    if (past.form) {
+      const left = nst.last - nst.z;
+      if (!past.rt || windowSize() > 1 && ++past.beat >= (left > 2.4 ? 4 : left > 1 ? 2 : 1)) { past.beat = 0; pastFilm(); }
+    }
     else if (past.rt) { past.rt.dispose(); past.rt = null; }
     // while the works leave nothing of the next space to be seen, it need not be drawn
     if (past.form && nstFills(nstView(innerWidth, innerHeight), nst.first - Math.floor(nst.z))) { soak.lift = soak.solid = 1; if (soak.quad) soak.quad.visible = false; renderer.clear(); }
