@@ -433,7 +433,6 @@ function buildRoom() {
   cubes = [mkCube(), mkCube()];
   const cube = cubes[0];
   cubeCam = new THREE.CubeCamera(0.1, 600, cubes[1]);
-  cubeCam.layers.enable(1);   // it also sees what only the mirrors show (the chain in freestyle)
   const geo = crystalGeometry(ROOM_R, ROOM_H, S, bands, ROOM_R * 0.55);
   // a perfect mirror: a plain cube-map lookup, no blur, no darkening — reflections as bright as the works
   const mat = new THREE.MeshBasicMaterial({
@@ -476,7 +475,6 @@ function updateReflections() {
   if (!cubeCam || (mode !== 'prism' && mode !== 'fractal' && mode !== 'free') || (cubeTick++ % CUBE_EVERY) !== 0) return;
   // the soft halos behind the works are left out of the reflection, so it stays crisp
   for (const o of items) if (o.glow) o.glow.visible = false;
-  chainMirror();
   // film into one picture while the walls show the other, then swap
   const into = cubes[1 - cubeSide];
   room.material.envMap = cubes[cubeSide].texture;
@@ -593,13 +591,14 @@ MODES.forEach((m, i) => {
 
 // Freestyle: nothing is cross-faded, the space itself is re-shaped. The kaleidoscope's mirrors slide in from beyond
 // the edge of the screen one after another and close round the middle; then they slide out again while the rings of the
-// fractal close in from the corners and the facets of the prism melt into one curved mirror. Out of the fractal's depth
-// grows a chain of works holding works (infinity 3); you fly through it, and at its end a window opens into the prism.
+// fractal close in from the corners and the facets of the prism melt into one curved mirror. Then the fractal goes
+// out, and out of the dark grows a chain of works holding works (infinity 3), alone; you fly through it, and at its end a window opens into the prism.
 const FREE_STAGES = ['prism', 'kaleido', 'fractal', 'chain'];
 const FREE_HOLD = [9, 0, 9, 0];    // seconds a form stays whole (the kaleidoscope does not stay at all)
 const FREE_FLOW = [6, 8, 0, 16];    // seconds each form takes to flow into the next
 const FREE_GLIMPSE = 0.5;        // the kaleidoscope only begins to close: half way, then it turns into the fractal
 const FREE_WORKS = 7;            // works in the chain, one inside the other
+const FREE_OUT = 7;              // seconds in which the fractal goes out (from 2 seconds after the chain appears)
 const FREE_DEEP = 8;             // how many copies deep it starts (there it is a few pixels wide)
 const free = { chain: false, over: 0, i: 0, t: 0, kal: 0, fr: 0, peak: FREE_GLIMPSE, melted: -1, geo: null };
 const ease5 = x => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (x * 6 - 15) + 10); };
@@ -613,7 +612,7 @@ function freeStart(from) {
 function freeShape() {
   if (free.i >= 2) {   // the fractal, and behind the chain (or, without works for one, by itself) its way back into the prism
     free.kal = 0;
-    free.fr = free.i === 2 ? 1 : 1 - ease5(free.chain ? (free.over - 3) / 14 : free.t / FREE_FLOW[3]);
+    free.fr = free.i === 2 ? 1 : 1 - ease5(free.chain ? free.over / 3 : free.t / FREE_FLOW[3]);
     return;
   }
   const n = FREE_STAGES.length, x = (free.t - FREE_HOLD[free.i]) / FREE_FLOW[free.i];
@@ -640,28 +639,11 @@ function chainStart() {
   nst.first = Math.floor(nst.z) + FREE_DEEP; nst.last = nst.first + FREE_WORKS;
   free.chain = true; free.over = 0;
 }
-// the first works of the chain also hang in space, seen by the mirrors alone, so the prism round you reflects them
-const chainPlanes = [];
-function chainMirror() {
-  const on = mode === 'free' && free.chain && !free.over;
-  if (!on) { for (const p of chainPlanes) p.visible = false; return; }
-  const V = nstView(innerWidth, innerHeight), base = Math.floor(nst.z), half = Math.tan(THREE.MathUtils.degToRad(kalCam.fov) / 2) / (innerHeight / 2);
-  for (let i = 0; i < 3; i++) {
-    let p = chainPlanes[i];
-    if (!p) { p = chainPlanes[i] = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ toneMapped: false })); p.layers.set(1); scene.add(p); }
-    const j = nst.first - base + i, w = nstWork(base + j), e = nst.z - base - j, k = Math.pow(NST_S, e), a = V.turn * e, D = 3 - i * 0.05;
-    const cx = -V.fx * w.h[0] / k, cy = -V.fy * w.h[1] / k;   // the middle of this work, seen from the vanishing point
-    const px = V.vx - innerWidth / 2 + (Math.cos(a) * cx + Math.sin(a) * cy) * V.unit, py = V.vy - innerHeight / 2 + (Math.cos(a) * cy - Math.sin(a) * cx) * V.unit;
-    p.position.set(px * half * D, py * half * D, -D).applyQuaternion(camera.quaternion).add(camera.position);
-    p.quaternion.copy(camera.quaternion); p.rotateZ(-a);
-    p.scale.set(2 * w.h[0] / k * V.unit * half * D, 2 * w.h[1] / k * V.unit * half * D, 1);
-    if (p.material.map !== w.tex) { const fresh = !p.material.map; p.material.map = w.tex; if (fresh) p.material.needsUpdate = true; }
-    p.visible = true;
-  }
-}
+// the light of the space behind the chain: it goes out while the chain is still small, and comes back unseen, once the chain covers everything
+const chainLight = () => !free.chain ? 1 : free.over ? ease5(free.over / 2) : 1 - ease5((free.t - 2) / FREE_OUT);
 function chainTick(dt) {
   // quickly while the chain is still a point, then at the pace of the flight
-  nst.t += dt; nst.z += dt / (1.6 + 1.8 * ease5((5.5 - (nst.first - nst.z)) / 3));
+  nst.t += dt; nst.z += dt / (1.5 + 0.8 * ease5((5.5 - (nst.first - nst.z)) / 3) + 1.1 * ease5(free.over / 5));
   const V = nstView(innerWidth, innerHeight), base = Math.floor(nst.z);
   if (free.over || nstFills(V, nst.first - base)) free.over += dt;
   if (nst.last - base <= 0 && nstFills(V, nst.last - base)) {
@@ -750,13 +732,13 @@ function ensureKal() {
       uniforms: {
         tDiffuse: { value: rt.texture }, res: { value: new THREE.Vector2() }, r: { value: 100 }, rot: { value: 0 }, spin: { value: 0 },
         frac: { value: 0 }, ft: { value: 0 }, fph: { value: 0 },
-        kk: { value: 0 }, fk: { value: 0 }, ring: { value: 1e5 }, md: { value: new THREE.Vector4() }
+        kk: { value: 0 }, fk: { value: 0 }, ring: { value: 1e5 }, md: { value: new THREE.Vector4() }, light: { value: 1 }
       },
       vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         uniform sampler2D tDiffuse; uniform vec2 res; uniform float r; uniform float rot; uniform float spin;
         uniform float frac; uniform float ft; uniform float fph;
-        uniform float kk; uniform float fk; uniform float ring; uniform vec4 md;
+        uniform float kk; uniform float fk; uniform float ring; uniform vec4 md; uniform float light;
         vec2 turn(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
         vec3 tex(vec2 uv) { return texture2D(tDiffuse, clamp(uv, 0.001, 0.999)).rgb; }
         const vec2 N0 = vec2(0.0, -1.0), N1 = vec2(0.8660254, 0.5), N2 = vec2(-0.8660254, 0.5);
@@ -813,7 +795,7 @@ function ensureKal() {
               col += c * e;
             }
             float vig = 1.0 - 0.35 * kk * smoothstep(0.42, 0.95, length(gl_FragCoord.xy - C) / (0.5 * length(res)));
-            gl_FragColor = vec4(col * vig, 1.0);
+            gl_FragColor = vec4(col * vig * light, 1.0);
           } else if (frac > 0.5) {
             float m = min(res.x, res.y);
             vec2 F = vec2(${FR_FX.toFixed(3)}, ${FR_FY.toFixed(3)}) * res;
@@ -869,7 +851,7 @@ function ensureKal() {
   u.fph.value = frPhase;
   if (mode === 'free') {
     const M = freeMirrors(kalSize.x, kalSize.y);
-    u.frac.value = 2; u.kk.value = free.kal; u.fk.value = free.fr;
+    u.light.value = chainLight(); u.frac.value = 2; u.kk.value = free.kal; u.fk.value = free.fr;
     u.r.value = M.tri; u.ring.value = M.ring; u.md.value.fromArray(M.d);
   }
 }
@@ -942,10 +924,9 @@ function present() {
     if (kalCam.aspect !== camera.aspect || kalCam.fov !== fov) { kalCam.aspect = camera.aspect; kalCam.fov = fov; kalCam.updateProjectionMatrix(); }
     renderer.setRenderTarget(kal.rt);
     renderer.render(scene, kalCam);
-    // the chain is part of the picture the fractal is made of: its waves bend it and its rings repeat it
-    if (mode === 'free' && free.chain) nstDraw();
     renderer.setRenderTarget(null);
     renderer.render(kal.scene, kal.cam);
+    if (mode === 'free' && free.chain) nstDraw();
   } else {
     renderer.render(scene, camera);
   }
@@ -1163,8 +1144,8 @@ const ray = new THREE.Raycaster();
 const mouse = { x: 0, y: 0, in: false };
 const ndc = new THREE.Vector2();
 function pick(x, y) {
-  if (kalLike(mode)) [x, y] = kalFold(x, y);
   if (mode === 'free' && free.chain && nstPick(x, y)) return null;   // behind the chain
+  if (kalLike(mode)) [x, y] = kalFold(x, y);
   ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, kalLike(mode) ? kalCam : camera);
   ray.far = 16;
@@ -1188,7 +1169,7 @@ function flyTo(o) {
   hideHint();
 }
 function clickAt(x, y) {
-  if (mode === 'free' && free.chain) { const w = nstPick(...kalFold(x, y)); if (w) { leave(pageUrl(w.it.url)); return; } }
+  if (mode === 'free' && free.chain) { const w = nstPick(x, y); if (w) { leave(pageUrl(w.it.url)); return; } }
   if (isEndless(mode)) { const w = mode === 'infinity2' ? infPick(x, y) : nstPick(x, y); if (w) leave(pageUrl(w.it.url)); return; }
   const o = pick(x, y);
   if (!o) return;
@@ -1686,13 +1667,7 @@ function nstStart() {
 function nstView(w, h) {
   const t = nst.t, cl = v => Math.max(-0.6, Math.min(0.6, v));
   const fx = cl(0.5 * Math.sin(t * 0.13) + 0.3 * nst.mx), fy = cl(0.5 * Math.cos(t * 0.097) + 0.3 * nst.my);
-  let vx = w * (0.5 + 0.24 * fx), vy = h * (0.5 + 0.24 * fy);
-  if (nst.first > -1e8) {
-    // a chain starts a little beside the point the fractal flies towards, where every ring repeats it, and comes to the middle as it grows
-    const m = Math.min(w, h), k = ease5((5.5 - (nst.first - nst.z)) / 5.5), x0 = FR_FX * w + 0.24 * m, y0 = FR_FY * h + 0.1 * m;
-    vx = x0 + (vx - x0) * k; vy = y0 + (vy - y0) * k;
-  }
-  return { fx, fy, vx, vy, unit: 0.5 * Math.min(w, h), turn: 0.1 * Math.sin(t * 0.071) };
+  return { fx, fy, vx: w * (0.5 + 0.24 * fx), vy: h * (0.5 + 0.24 * fy), unit: 0.5 * Math.min(w, h), turn: 0.1 * Math.sin(t * 0.071) };
 }
 const nstWork = level => (nst.near && level < nst.at ? nst.near : nst.deep)[((level % NST_SET) + NST_SET) % NST_SET];
 // a point (from the vanishing point, y up, in units) as the copy at depth j sees it, measured from the middle of that copy
