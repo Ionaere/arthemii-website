@@ -1147,7 +1147,8 @@ function soakRoom(w, h, ring) {
     const V = nstView(w, h), H = nstHalf(nst.first, w, h), e = nst.z - nst.first, px = V.unit / Math.pow(NST_S, e), c = Math.cos(V.turn * e), sn = Math.sin(V.turn * e);
     for (const a of [-1, 1]) for (const b of [-1, 1]) { const x = (a - V.fx) * H[0], y = (b - V.fy) * H[1]; at.push([V.vx + (c * x + sn * y) * px, V.vy + (c * y - sn * x) * px]); }
   }
-  const need = 1.35 * Math.max(...at.map(p => Math.hypot(p[0] - FR_FX * w, p[1] - FR_FY * h)));
+  // still a speck, off to the side: the rings give way only as it grows, so nothing jumps
+  const need = 1.35 * ease5((Math.log2(size) + 6.6) / 3.8) * Math.max(...at.map(p => Math.hypot(p[0] - FR_FX * w, p[1] - FR_FY * h)));
   const wide = Math.pow(Math.pow(ring, 6) + Math.pow(need, 6), 1 / 6);
   return wide * Math.pow(ring / wide, ease5(Math.log2(size / 4)));   // back to its usual size, unseen
 }
@@ -1185,9 +1186,10 @@ function soakTick() {
           }
           vec4 c = texture2D(t, clamp(uv, 0.0, 1.0));
           float a = 1.0 - pow(1.0 - min(c.a, 1.0), 2.2);   // its shadow as dark here as on the screen
-          a *= mix(1.0 - lift, 1.0, smoothstep(0.9, 1.0, a));
+          float stay = mix(1.0 - lift, 1.0, smoothstep(0.9, 1.0, a));
+          a *= stay;
           if (a < 0.004) discard;
-          gl_FragColor = vec4(c.rgb, a);
+          gl_FragColor = vec4(c.rgb * stay, a);
         }`,
       transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false
     }));
@@ -1965,6 +1967,9 @@ addEventListener('pointercancel', endCascDrag);
    away from you, while the next copy keeps arriving from behind you. After a while the next three follow them in.
    Infinity 3 is the same picture flown the other way, forward, into the depth: there the next three grow out of it. */
 const NST_S = 0.56;              // each copy is this much smaller than the one that holds it
+const NST_ASIDE = 0.8;           // how far to the side the depth lies: 0 the middle, 1 the very edge of the works
+const NST_GLOW = 0.55;           // the halo round every work
+const NST_TRAIL = 0.24;          // the faint trail behind the moving edges
 const NST_PACE = 4.5;            // seconds for a copy to shrink into the next one's place
 const NST_SET = 3;               // different works that take turns
 const NST_STAY = 4;              // copies that arrive before the next works may follow
@@ -2023,8 +2028,14 @@ function nstView(w, h) {
   const t = nst.t, cl = v => Math.max(-0.6, Math.min(0.6, v));
   // towards the end of the opening the way straightens: the window lies level, right in the middle of the screen
   const g = nst.win ? Math.min(1, Math.max(0, (nst.last - nst.z - 0.2) / 3)) : 1, near = g * g * (3 - 2 * g);
-  const fx = near * cl(0.5 * Math.sin(t * 0.13) + 0.3 * nst.mx), fy = near * cl(0.5 * Math.cos(t * 0.097) + 0.3 * nst.my);
-  return { fx, fy, vx: w * (0.5 + 0.24 * fx), vy: h * (0.5 + 0.24 * fy), unit: 0.5 * Math.min(w, h), turn: (nst.win ? 0.045 * near : 0.1) * Math.sin(t * 0.071) };
+  let fx = near * cl(0.5 * Math.sin(t * 0.13) + 0.3 * nst.mx), fy = near * cl(0.5 * Math.cos(t * 0.097) + 0.3 * nst.my), sx = 0.24, sy = 0.24;
+  if (!nst.win) {
+    // the depth lies off to one side, never in the middle: it wanders slowly round the screen, mostly far left or far right
+    const a = t * 0.075 + 0.35 * Math.sin(t * 0.15), m = (v, k) => Math.max(-k, Math.min(k, v));
+    fx = m(NST_ASIDE * Math.cos(a) / Math.sqrt(0.85 * Math.cos(a) ** 2 + 0.15) + 0.14 * nst.mx, 0.86); fy = m(0.62 * Math.sin(a) + 0.14 * nst.my, 0.72);
+    sx = 0.42; sy = 0.4;
+  }
+  return { fx, fy, vx: w * (0.5 + sx * fx), vy: h * (0.5 + sy * fy), unit: 0.5 * Math.min(w, h), turn: (nst.win ? 0.045 * near : 0.1) * Math.sin(t * 0.071) };
 }
 function nstWork(level) {
   const L = nst.long;
@@ -2228,7 +2239,7 @@ function nstDraw() {
       uniforms: {
         ...Object.fromEntries(Array.from({ length: NST_VIEW }, (_, i) => ['t' + i, { value: null }])),
         hs: { value: Array.from({ length: NST_VIEW }, () => new THREE.Vector2(1, 1)) }, f: { value: new THREE.Vector2() }, v: { value: new THREE.Vector2() },
-        unit: { value: 1 }, ang: { value: 0 }, ph: { value: 0 }, first: { value: -1e6 }, last: { value: 1e6 }, open: { value: 1 }, win: { value: new THREE.Vector2() }, veil: { value: null }, veiled: { value: 0 }, crop: { value: new THREE.Vector2(1, 1) }, show: { value: 0 }, lift: { value: 1 }, solid: { value: 1 }
+        trail: { value: 0 }, unit: { value: 1 }, ang: { value: 0 }, ph: { value: 0 }, first: { value: -1e6 }, last: { value: 1e6 }, open: { value: 1 }, win: { value: new THREE.Vector2() }, veil: { value: null }, veiled: { value: 0 }, crop: { value: new THREE.Vector2(1, 1) }, show: { value: 0 }, lift: { value: 1 }, solid: { value: 1 }
       },
       vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
@@ -2250,6 +2261,26 @@ function nstDraw() {
         uniform vec2 win;   // half size of the window, if it has its own shape
         vec2 half_(float j) { return win.x > 0.0 && j == last ? win : hs[which(j)]; }
         uniform float lift; uniform float solid;   // strength of its shadow, and of itself
+        uniform float trail;   // how many copies the trail reaches back; its sign: which way they move
+        // the light round a copy: the colours of its own edge, run out over the frame; q: the point, d: how far outside
+        vec3 halo(vec2 q, float j, float d) {
+          if (j == last && open >= 1.0) return win.x > 0.0 ? vec3(0.0) : vec3(0.32, 0.36, 0.5) * exp(-d / vec3(0.085, 0.065, 0.05));
+          vec2 h = half_(j), uv = clamp(local(q, j, h) / h * 0.5 + 0.5, 0.03, 0.97);
+          vec3 c = pic(which(j), uv, vec2(0.035, 0.0), vec2(0.0, 0.035));
+          return (c + 0.05) * exp(-d / vec3(0.105, 0.075, 0.055));   // red reaches a little further than blue, like in a lens
+        }
+        // the bare works at a point, as the trail sees them; a: 0 where there is none
+        vec4 bare(vec2 q) {
+          float j = min(floor(ph - log(4.0 / max(length(q), 1e-4)) / log(S)), min(14.0, last));
+          vec2 h = half_(j), p = local(q, j, h);
+          for (int i = 0; i < 16; i++) {
+            if (j < first || abs(p.x) <= h.x && abs(p.y) <= h.y) break;
+            j -= 1.0; h = half_(j); p = local(q, j, h);
+          }
+          if (j < first || j >= last) return vec4(0.0);
+          float g = 2.5 * pow(S, ph - j) / unit;
+          return vec4(pic(which(j), p / h * 0.5 + 0.5, vec2(g * 0.5 / h.x, 0.0), vec2(0.0, g * 0.5 / h.y)), 1.0);
+        }
         void paint() {
           vec2 q = (gl_FragCoord.xy - v) / unit;
           float len = max(length(q), 1e-4);
@@ -2267,6 +2298,7 @@ function nstDraw() {
             vec2 hf = half_(first), of = abs(local(q, first, hf)) - hf;
             float df = length(max(of, 0.0));
             gl_FragColor = vec4(0.0, 0.0, 0.0, 0.6 * exp(-df / 0.1));
+            if (win.x <= 0.0 && df < 0.8) gl_FragColor.rgb = linearToOutputTexel(vec4(halo(q, first, df) * ${NST_GLOW.toFixed(3)} * show, 1.0)).rgb;
             return;
           }
           if (j >= last && open >= 1.0) {
@@ -2285,6 +2317,15 @@ function nstDraw() {
           vec2 h1 = half_(j + 1.0), o = abs(local(q, j + 1.0, h1)) - h1;
           float d = (length(max(o, 0.0)) + min(max(o.x, o.y), 0.0)) * S;
           col *= 1.0 - 0.6 * exp(-max(d, 0.0) / 0.06);
+          if (d > 0.0 && d < 0.5) col += halo(q, j + 1.0, d / S) * ${NST_GLOW.toFixed(3)};
+          // the trail: where the edges were a moment ago, three faint echoes, each in a slightly different colour
+          if (trail != 0.0 && win.x <= 0.0) {
+            for (int n = 1; n <= 3; n++) {
+              vec4 e = bare(q * pow(S, -trail * float(n)));
+              vec3 tint = n == 1 ? vec3(0.75, 0.95, 1.15) : n == 2 ? vec3(1.0, 0.8, 1.1) : vec3(1.2, 0.8, 0.7);
+              col += max(e.rgb * tint - col, 0.0) * e.a * ${NST_TRAIL.toFixed(3)} / (0.5 + 0.5 * float(n));
+            }
+          }
           const vec3 EDGE = vec3(0.004, 0.003, 0.008);
           col = mix(EDGE, col, smoothstep(0.0, 1.5 * g, d));
           // a thin dark rim, like the edge of a screen
@@ -2312,6 +2353,14 @@ function nstDraw() {
     for (let i = 0; i < NST_VIEW; i++) { const w = nstWork(base + i - NST_OUT); u['t' + i].value = w.tex; u.hs.value[i].fromArray(w.h); }
     u.f.value.set(V.fx, V.fy); u.v.value.set(V.vx, V.vy); u.unit.value = V.unit; u.ang.value = V.turn;
     u.ph.value = nst.z - base;
+    // the faster it flies, the longer the trail
+    const now = performance.now(), past = (now - (nst.seenAt || 0)) / 1000;
+    if (past > 0.004) {
+      const v = past < 0.3 ? Math.max(-3, Math.min(3, (nst.z - nst.seenZ) / past)) : 0;
+      nst.v = (nst.v || 0) + (v - (nst.v || 0)) * (1 - Math.exp(-Math.min(past, 0.1) * 4));
+      nst.seenAt = now; nst.seenZ = nst.z;
+    }
+    u.trail.value = Math.sign(nst.v) * Math.min(0.045, 0.05 * Math.sqrt(Math.abs(nst.v)));
   }
   const base0 = Math.floor(nst.z), chain = nst.first > -1e8;
   u.first.value = chain ? nst.first - base0 : -1e6; u.last.value = chain ? nst.last - base0 : 1e6;
