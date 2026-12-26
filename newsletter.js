@@ -6,7 +6,8 @@
  * Every address goes into a private Google Sheet through a Google Apps Script web app
  * bound to that sheet. ENDPOINT is the web app's address (ends in /exec).
  *
- * The card shows by itself only once: closing it hides it for 60 days, subscribing for good.
+ * Closing the card hides it until the next visit; after the third time it no longer shows
+ * by itself. Subscribing hides it for good.
  */
 (function () {
   'use strict';
@@ -17,7 +18,7 @@
 
   var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxFUYR02HnZDe_4N9f9iT3pA32fqNuQTpd1zT-VfbVqRjQjGPQlYyWu33tNpgeKaIQ-/exec';
   var STAY = 15;                // shows after 15 seconds on the site, counted across pages
-  var PAUSE = 60 * 864e5;       // closed: stay away for 60 days
+  var CLOSES = 3;               // closed this many times: no longer shows by itself
   var KEY = 'ionaere-newsletter';
   var TIME = 'ionaere-newsletter-time';
 
@@ -25,6 +26,8 @@
   var BASE = me.replace(/[?#].*$/, '').replace(/[^\/]*$/, '') || '/';
   function t(s) { return window.I18N ? window.I18N.t(s) : s; }
   function read() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
+  // How often the card has been closed (before, the time of the one closing was kept: counts as one)
+  function closes() { var n = +read() || 0; return n > 1000 ? 1 : n; }
   function save(v) { try { localStorage.setItem(KEY, v); } catch (e) {} }
 
   var css = document.createElement('style');
@@ -54,7 +57,7 @@
     '@media print{.nl{display:none}}';
   document.head.appendChild(css);
 
-  var box = null, form, input, btn, hp, status, back = null, started = 0;
+  var box = null, form, input, btn, hp, status, back = null, started = 0, bySelf = false;
 
   function say(text, isError) {
     status.textContent = t(text);
@@ -89,6 +92,7 @@
 
   function open(byHand) {
     stop();
+    bySelf = !byHand;
     if (!box) build();
     input.setAttribute('aria-label', t('Your email'));
     box.querySelector('.nl__close').setAttribute('aria-label', t('Close'));
@@ -101,7 +105,10 @@
 
   function close() {
     box.classList.remove('is-open');
-    if (read() !== 'done') save(String(Date.now()));
+    // Only a card that came by itself counts
+    if (bySelf && read() !== 'done') save(String(closes() + 1));
+    bySelf = false;
+    try { sessionStorage.setItem(TIME, 'closed'); } catch (e) {}
     if (back) { back.focus({ preventScroll: true }); back = null; }
   }
 
@@ -165,8 +172,9 @@
       link.addEventListener('click', function () { open(true); });
       nav.appendChild(link);
     }
-    var seen = read();
-    if (seen === 'done' || (+seen && Date.now() - seen < PAUSE)) return;
+    var closed = false;           // closed earlier in this visit
+    try { closed = sessionStorage.getItem(TIME) === 'closed'; } catch (e) {}
+    if (closed || read() === 'done' || closes() >= CLOSES) return;
     timer = setInterval(tick, 1000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
