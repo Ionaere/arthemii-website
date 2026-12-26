@@ -1130,7 +1130,7 @@ function present() {
     renderer.render(scene, kalCam);
     renderer.setRenderTarget(null);
     renderer.render(kal.scene, kal.cam);
-    if (mode === 'free' && free.chain && soak.solid > 0) chainDraw();
+    if (mode === 'free' && free.chain && soak.solid > 0) { chainDraw(); stampDraw(); }
   } else {
     if (soak.quad) soak.quad.visible = false;
     renderer.render(scene, camera);
@@ -1967,45 +1967,139 @@ function nstTick(dt) {
     nst.next = null;
   }
 }
-/* The name on the opening of the site: "Ionaere Studio" stands in the window into the prism, right across it, always level.
-   It comes closer with the window; when you fly in, it spans the whole screen and at once leaves over its edges. */
-const stamp = { tex: null, asked: false, done: false };
+/* The name on the opening of the site, like the title on a cover: "Ionaere Studio" sits on the frame of the window into the
+   prism, right on its upper edge, and the frame runs on from it left and right as thin rules, like in the wordmark of the
+   home page. All of it is glass: it bends what lies behind it, its edges catch the light and now and then a gleam runs
+   across. It comes closer with the window, and when you fly in it leaves over the edge of the screen at once. */
+const stamp = { tex: null, asked: false, done: false, gl: null, tall: 1 };
+const stampTwo = () => innerWidth / innerHeight < 0.8;   // phones: two lines
 function stampTick() {
   if (stamp.done) return;
   if (!stamp.asked) {
     stamp.asked = true;
     const ready = document.fonts ? Promise.race([document.fonts.load('400 40px Italiana', 'IONAERE'), new Promise(r => setTimeout(r, 1200))]) : Promise.resolve();
-    ready.catch(() => {}).then(() => { stamp.tex = stampTex(innerWidth / innerHeight < 0.8); });
+    ready.catch(() => {}).then(() => { stamp.tex = stampTex(stampTwo()); });
   }
-  if (nst.last - nst.z < -1.9) { stamp.done = true; if (stamp.tex) stamp.tex.dispose(); stamp.tex = null; }
+  if (nst.last - nst.z < -1.3) {
+    stamp.done = true;
+    if (stamp.tex) stamp.tex.dispose();
+    if (stamp.gl) { stamp.gl.back.dispose(); stamp.gl.mat.dispose(); }
+    stamp.tex = stamp.gl = null;
+  }
 }
-// red: the letters; green: their soft shadow
+// red: the letters; green: their wide soft shadow; blue: the letters rounded off, the thickness of the glass
 function stampTex(two) {
-  const lines = two ? ['IONAERE', 'STUDIO'] : ['IONAERE STUDIO'], size = two ? 330 : 210, c = document.createElement('canvas'), g = c.getContext('2d');
+  const lines = two ? ['IONAERE', 'STUDIO'] : ['IONAERE STUDIO'], size = two ? 330 : 200, c = document.createElement('canvas'), g = c.getContext('2d');
   c.width = 2048; c.height = two ? 1100 : 400;
   g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);   // opaque, or the soft edges of the shadow would turn hard
-  g.textBaseline = 'middle'; g.globalCompositeOperation = 'lighter';
-  const gap = size * (two ? 0.08 : 0.12);
+  g.textBaseline = 'alphabetic'; g.globalCompositeOperation = 'lighter';
+  const gap = size * (two ? 0.1 : 0.2);
   const font = k => { g.font = `400 ${size * k}px Italiana, "Cormorant Garamond", Georgia, serif`; };
   const wide = (text, k) => { let w = -gap * k; for (const ch of text) w += g.measureText(ch).width + gap * k; return w; };
   // whatever the font, the longest line runs from edge to edge
   font(1);
-  const fit = Math.min(1.45, ...lines.map(text => 1920 / wide(text, 1)));
+  const fit = Math.min(1.45, ...lines.map(text => 1900 / wide(text, 1)));
+  font(fit);
+  const cap = g.measureText('E').actualBoundingBoxAscent;
   const write = (dx, color) => lines.forEach((text, n) => {
-    font(fit);
     let x = 1024 - wide(text, fit) / 2;
-    const y = c.height / 2 + (n - (lines.length - 1) / 2) * size * fit * 1.12;
+    const y = c.height / 2 + cap / 2 + (n - (lines.length - 1) / 2) * cap * 1.5;   // the capitals stand exactly round the middle
     g.fillStyle = color;
-    g.strokeStyle = color; g.lineWidth = 3; g.lineJoin = 'round';
+    g.strokeStyle = color; g.lineWidth = two ? 8 : 5; g.lineJoin = 'round';
     for (const ch of text) { g.fillText(ch, x + dx, y); g.strokeText(ch, x + dx, y); x += g.measureText(ch).width + gap * fit; }
   });
   write(0, '#f00');
-  g.shadowColor = '#0f0'; g.shadowBlur = 56; g.shadowOffsetX = 4096;   // only the shadow falls onto the canvas
-  write(-4096, '#0f0'); write(-4096, '#0f0');
+  g.shadowOffsetX = 4096;   // only the shadows fall onto the canvas
+  g.shadowColor = '#0f0'; g.shadowBlur = 56; write(-4096, '#0f0'); write(-4096, '#0f0');
+  g.shadowColor = '#00f'; g.shadowBlur = two ? 16 : 11; write(-4096, '#00f');
   const t = new THREE.CanvasTexture(c);
   t.anisotropy = 4;
   stamp.tall = c.height / c.width;
   return t;
+}
+function stampDraw() {
+  if (!INTRO || !stamp.tex || stamp.done || !nst.win || !nst.deep || nst.last > 1e8 || nst.open <= 0) return;
+  if (!stamp.gl) {
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        tx: { value: stamp.tex }, back: { value: null }, res: { value: new THREE.Vector2() }, v: { value: new THREE.Vector2() }, m: { value: new THREE.Vector2() },
+        f: { value: new THREE.Vector2() }, h: { value: new THREE.Vector2() }, row: { value: new THREE.Vector2() }, px: { value: 1 }, time: { value: 0 }, on: { value: 0 }
+      },
+      vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `
+        uniform sampler2D tx; uniform sampler2D back;   // the name; the picture drawn so far
+        uniform vec2 res; uniform vec2 v; uniform vec2 m; uniform vec2 f; uniform vec2 h; uniform vec2 row; uniform float px; uniform float time; uniform float on;
+        vec3 mark(vec2 uv, vec2 dx, vec2 dy) {
+          return uv.x <= 0.0 || uv.x >= 1.0 || uv.y <= 0.0 || uv.y >= 1.0 ? vec3(0.0) : textureGrad(tx, uv, dx, dy).rgb;
+        }
+        vec3 behind(vec2 at) { return texture2D(back, clamp(at / res, 0.001, 0.999)).rgb; }
+        // what lies behind, bent by the glass, each colour a little differently
+        vec3 bent(vec2 by) { return vec3(behind(gl_FragCoord.xy + by * 0.9).r, behind(gl_FragCoord.xy + by).g, behind(gl_FragCoord.xy + by * 1.12).b); }
+        void main() {
+          // the place in the window, from its middle; one pixel is px
+          vec2 q = gl_FragCoord.xy - v, p = vec2(m.x * q.x - m.y * q.y, m.y * q.x + m.x * q.y) + f * h;
+          vec2 d2 = abs(p) - h;
+          float box = length(max(d2, 0.0)) + min(max(d2.x, d2.y), 0.0);       // distance to the frame
+          vec2 t = vec2(p.x, p.y - h.y), uv = t / row * 0.5 + 0.5;
+          if (abs(box) > 0.05 && (abs(t.x) > row.x || abs(t.y) > row.y)) discard;
+          vec2 dx = vec2(px * 0.5 / row.x, 0.0), dy = vec2(0.0, px * 0.5 / row.y);
+          vec3 k = mark(uv, dx, dy);
+          vec2 e = max(vec2(1.5 / 2048.0, 1.5 / 2048.0 * row.x / row.y), vec2(dx.x, dy.y));
+          vec2 n = vec2(mark(uv + vec2(e.x, 0.0), dx, dy).b - mark(uv - vec2(e.x, 0.0), dx, dy).b, mark(uv + vec2(0.0, e.y), dx, dy).b - mark(uv - vec2(0.0, e.y), dx, dy).b) * 3.0;
+          float far = clamp(1.3 - row.x / px / 380.0, 0.0, 1.0);               // 1: the name is small, its hairlines need help
+          float ink = min(1.0, k.r * (1.0 + 1.1 * far));
+          // the frame: a thin rod of glass, open where the name stands; its upper side makes the two rules
+          float top = smoothstep(-0.02, 0.02, p.y - h.y + 0.03), hole = 1.0 - smoothstep(row.x * 1.0, row.x * 1.0 + 2.0 * px, abs(t.x));
+          float w = max(0.8 * px, 0.0032), rod = (1.0 - smoothstep(w, w + 1.2 * px, abs(box))) * (1.0 - hole * step(0.0, p.y));
+          float across = clamp(box / w, -1.0, 1.0);
+          vec2 side = d2.x > d2.y ? vec2(sign(p.x), 0.0) : vec2(0.0, sign(p.y));
+          n = mix(n, -side * across * 0.8, rod * (1.0 - ink));
+          float body = max(ink, rod);
+          // a gleam that runs along from left to right, leaning a little, and a faint second one behind it
+          float run = p.x / h.x + 0.35 * (p.y - h.y), beat = mod(time * 0.62, 2.1) * 2.0 - 1.6;
+          float gleam = exp(-pow((run - beat) / 0.09, 2.0)) + 0.45 * exp(-pow((run - beat + 0.26) / 0.035, 2.0));
+          vec3 base = behind(gl_FragCoord.xy);
+          // round it: a soft shadow, so that it stands off from every work, and a faint light of its own
+          float glow = 0.5 + 0.14 * sin(time * 1.3);
+          vec3 col = base * (1.0 - 0.72 * k.g * on);
+          float halo = k.b * (1.0 - ink) + 0.35 * exp(-abs(box) / 0.012) * (1.0 - hole * step(0.0, p.y)) * mix(0.35, 1.0, top);
+          col += vec3(0.62, 0.72, 0.95) * halo * (1.15 * glow + 1.1 * gleam) * on;
+          // the glass
+          float steep = clamp(length(n), 0.0, 1.0);
+          vec2 light = normalize(vec2(-0.55 + 0.35 * sin(time * 0.5), 0.85));
+          float lit = dot(n, -light);
+          vec3 glass = bent(-n * 26.0 * (row.x / px) / 420.0) * 0.62 + vec3(0.36, 0.40, 0.46);
+          glass += vec3(1.0) * pow(max(lit, 0.0), 1.4) * 1.1;                 // the edge towards the light
+          glass += vec3(0.45, 0.62, 0.85) * pow(max(-lit, 0.0), 1.6) * 0.55;  // light gathered on the far edge
+          glass += vec3(0.10) * steep;
+          glass = mix(glass, vec3(0.93, 0.96, 1.0), 0.22 + 0.46 * far);        // from afar mostly light, close by clear
+          glass += vec3(1.0, 0.98, 0.94) * gleam * 0.75;
+          float strength = max(ink * 0.98, rod * mix(0.7, 0.95, top));
+          col = mix(col, min(glass, vec3(1.0)), strength * on);
+          gl_FragColor = vec4(col, 1.0);
+        }`,
+      depthTest: false, depthWrite: false
+    });
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat), sc = new THREE.Scene();
+    quad.frustumCulled = false; sc.add(quad);
+    stamp.gl = { mat, scene: sc, cam: new THREE.Camera(), size: new THREE.Vector2(), zero: new THREE.Vector2(), back: new THREE.FramebufferTexture(1, 1) };
+  }
+  const G = stamp.gl, u = G.mat.uniforms;
+  renderer.getDrawingBufferSize(G.size);
+  const W = G.size.x, H = G.size.y;
+  if (G.back.image.width !== W || G.back.image.height !== H) {
+    G.back.dispose();
+    G.back = new THREE.FramebufferTexture(W, H);
+    G.back.minFilter = G.back.magFilter = THREE.LinearFilter;
+  }
+  renderer.copyFramebufferToTexture(G.zero, G.back);
+  const V = nstView(W, H), h = nstHalf(nst.last, W, H), e = nst.z - nst.last, k = Math.pow(NST_S, e) / V.unit, a = V.turn * e, wide = h[0] * (stampTwo() ? 0.76 : 0.82);
+  u.back.value = G.back; u.res.value.copy(G.size); u.v.value.set(V.vx, V.vy); u.m.value.set(Math.cos(a) * k, Math.sin(a) * k);
+  u.f.value.set(V.fx, V.fy); u.h.value.fromArray(h); u.row.value.set(wide, wide * stamp.tall); u.px.value = k;
+  u.time.value = nst.t; u.on.value = ease5(nst.open);
+  renderer.autoClear = false;
+  renderer.render(G.scene, G.cam);
+  renderer.autoClear = true;
 }
 function nstDraw() {
   if (!nst.gl) {
@@ -2013,11 +2107,10 @@ function nstDraw() {
       uniforms: {
         t0: { value: null }, t1: { value: null }, t2: { value: null }, t3: { value: null }, t4: { value: null }, t5: { value: null },
         hs: { value: Array.from({ length: NST_SET * 2 }, () => new THREE.Vector2(1, 1)) }, turn0: { value: 0 }, f: { value: new THREE.Vector2() }, v: { value: new THREE.Vector2() },
-        unit: { value: 1 }, ang: { value: 0 }, ph: { value: 0 }, at: { value: -1e6 }, first: { value: -1e6 }, last: { value: 1e6 }, open: { value: 1 }, tx: { value: null }, win: { value: new THREE.Vector2() }, txAt: { value: new THREE.Vector4() }, txOn: { value: new THREE.Vector4() }, show: { value: 0 }, lift: { value: 1 }, solid: { value: 1 }
+        unit: { value: 1 }, ang: { value: 0 }, ph: { value: 0 }, at: { value: -1e6 }, first: { value: -1e6 }, last: { value: 1e6 }, open: { value: 1 }, win: { value: new THREE.Vector2() }, show: { value: 0 }, lift: { value: 1 }, solid: { value: 1 }
       },
       vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
-        uniform sampler2D tx; uniform vec4 txAt; uniform vec4 txOn;   // the name: middle, cos, sin; half width, half height, strength
         uniform float open; uniform sampler2D t0; uniform sampler2D t1; uniform sampler2D t2; uniform sampler2D t3; uniform sampler2D t4; uniform sampler2D t5;
         uniform vec2 hs[${NST_SET * 2}]; uniform float turn0; uniform vec2 f; uniform vec2 v;
         uniform float unit; uniform float ang; uniform float ph; uniform float at; uniform float first; uniform float last; uniform float show;
@@ -2030,19 +2123,6 @@ function nstDraw() {
         int which(float j) { return int(mod(turn0 + j + 0.5, ${NST_SET.toFixed(1)})) + (j < at ? ${NST_SET} : 0); }
         uniform vec2 win;   // half size of the window, if it has its own shape
         vec2 half_(float j) { return win.x > 0.0 && j == last ? win : hs[which(j)]; }
-        // the name, standing in the window in front of the prism
-        vec4 printed(vec4 c, float strength) {
-          if (txOn.z <= 0.0) return c;
-          vec2 uv = (gl_FragCoord.xy - txAt.xy) / txOn.xy * 0.5 + 0.5, e = 0.5 / txOn.xy;
-          vec2 m = textureGrad(tx, uv, vec2(e.x, 0.0), vec2(0.0, e.y)).rg;
-          if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) m = vec2(0.0);
-          // seen from afar its hairlines would vanish between the works: there they are drawn stronger
-          m.r = min(1.0, m.r * clamp(0.6 + 0.4 * 1024.0 / txOn.x, 1.0, 2.6));
-          m *= txOn.z * strength;
-          float dark = c.a + (1.0 - c.a) * 0.78 * m.g;
-          vec3 under = c.rgb * c.a / max(dark, 1e-4);
-          return vec4(mix(under, vec3(0.96), m.r), max(dark, 0.95 * m.r));
-        }
         uniform float lift; uniform float solid;   // strength of its shadow, and of itself
         void paint() {
           vec2 q = (gl_FragCoord.xy - v) / unit;
@@ -2066,7 +2146,7 @@ function nstDraw() {
           if (j >= last && open >= 1.0) {
             // the last one is a window with a thin dark rim
             vec2 rw = h - abs(p);
-            gl_FragColor = printed(vec4(0.004, 0.003, 0.008, 1.0 - smoothstep(0.012, 0.012 + 1.5 * g, min(rw.x, rw.y))), 1.0);
+            gl_FragColor = vec4(0.004, 0.003, 0.008, 1.0 - smoothstep(0.012, 0.012 + 1.5 * g, min(rw.x, rw.y)));
             return;
           }
           int n = which(j);
@@ -2086,7 +2166,6 @@ function nstDraw() {
           float seen = 1.0;
           if (open < 1.0 && j >= last) seen = 1.0 - open;
           gl_FragColor = vec4(col, seen);
-          if (seen < 1.0) gl_FragColor = printed(gl_FragColor, open);
           #include <colorspace_fragment>
         }
         void main() { paint(); float a = gl_FragColor.a; gl_FragColor.a = a * mix(lift, solid, smoothstep(0.62, 0.95, a)); }`,
@@ -2109,19 +2188,8 @@ function nstDraw() {
   const base0 = Math.floor(nst.z), chain = nst.first > -1e8;
   u.first.value = chain ? nst.first - base0 : -1e6; u.last.value = chain && !opening() ? nst.last - base0 : 1e6;   // until the space behind is drawn, the works simply go on
   u.open.value = nst.open;
-  u.txOn.value.z = 0;
-  if (nst.win && nst.deep) {
-    const h = nstHalf(nst.last, G.size.x, G.size.y);
-    u.win.value.set(nst.last < 1e8 ? Math.sqrt(G.size.x / G.size.y) : 0, Math.sqrt(G.size.y / G.size.x));
-    if (stamp.tex && nst.last < 1e8) {
-      const V = nstView(G.size.x, G.size.y), e = nst.z - nst.last, k = Math.pow(NST_S, e), a = V.turn * e, two = G.size.x / G.size.y < 0.8;
-      // the place of the name in the window: its middle, in the upper half
-      const x = -V.fx * h[0], y = (two ? 0.5 : 0.46) * h[1] - V.fy * h[1], px = V.unit / k;
-      u.tx.value = stamp.tex;
-      u.txAt.value.set(V.vx + (Math.cos(a) * x + Math.sin(a) * y) * px, V.vy + (Math.cos(a) * y - Math.sin(a) * x) * px, 0, 0);
-      u.txOn.value.set(h[0] * 0.985 * px, h[0] * 0.985 * px * stamp.tall, Math.min(1, Math.max(0, (1.8 - e) / 0.7)), 0);
-    }
-  } else u.win.value.set(0, 0);
+  if (nst.win && nst.deep) u.win.value.set(nst.last < 1e8 ? Math.sqrt(G.size.x / G.size.y) : 0, Math.sqrt(G.size.y / G.size.x));
+  else u.win.value.set(0, 0);
   u.show.value = nst.deep ? ease5(nst.show) : 0;
   u.lift.value = chain ? soak.lift : 1; u.solid.value = chain ? soak.solid : 1;
   renderer.autoClear = !chain;   // the chain is drawn over the space
