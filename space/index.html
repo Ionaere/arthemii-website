@@ -662,6 +662,7 @@ function freeEnter(form) {
   free.glide = freeVary(1, 0.65, 1.8);
 }
 function freeStart(from) {
+  past.form = null;
   free.peak = from === 'kaleido' ? 1 : FREE_GLIMPSE;   // coming from the whole kaleidoscope, it opens from there, without a jump
   free.seen = {}; free.n = 0;
   freeEnter(from === 'kaleido' || from === 'fractal' || from === 'crystal' ? from : 'prism');
@@ -705,7 +706,7 @@ function freeWindow(dt) {
 function freeShape() {
   const a = free.form;
   let b = free.next, out, into;
-  if (free.chain) { b = free.to; into = ease5(free.over / (free.chain === 'inf1' ? 0.3 : free.chain === 'inf2' ? 1.8 : 3)); out = 1 - into; }   // changes unseen, behind the chain
+  if (free.chain) { b = free.to; into = ease5(free.over / (free.chain === 'inf1' ? 0.05 : free.chain === 'inf2' ? 1.8 : 3)); out = 1 - into; }   // changes unseen, behind the chain
   else if (isChain(b)) { out = 1; into = 0; }
   else { const x = (free.t - free.hold) / free.flow; out = 1 - ease5(x / 0.8); into = ease5((x - 0.2) / 0.8); }   // the old form is still leaving when the new one arrives
   const part = m => a === m && b === m ? 1 : a === m ? out : b === m ? into : 0;
@@ -732,6 +733,7 @@ function freeTick(dt) {
   freeApply();
 }
 function chainStart(which) {
+  past.form = null;
   free.chain = which; free.over = 0; free.t = 0; free.seen[which] = ++free.n;
   free.to = freeDraw(which);
   free.pace = freeVary(1, 0.6, 1.6);
@@ -754,6 +756,9 @@ function chainStart(which) {
     inf.first = Math.floor(inf.z) + 5; inf.last = inf.first + 4;
   }
 }
+// The space a chain set out from, still alive in its window: filmed by itself, as it was, into a picture of its own
+const past = { form: null, fr: 0, cr: 0, rt: null };
+function pastKeep() { past.form = free.form; past.fr = free.fr; past.cr = free.cr; }
 const chainDraw = () => free.chain === 'inf2' ? infDraw() : nstDraw();
 const chainPick = (x, y) => free.chain === 'inf2' ? infPick(x, y) : nstPick(x, y);
 function chainTick(dt) {
@@ -763,8 +768,10 @@ function chainTick(dt) {
     // softly out of standstill, calmly while the works fill the screen, and quickly once they are drawing together
     const calm = Math.min(1.2, free.pace), gone = nst.first - nst.z, soft = 0.06 + 0.94 * ease5(free.t / 4), left = nst.last - nst.z;
     nst.t += dt; nst.z -= dt * soft / (2.6 * calm + (1.1 - 2.6 * calm) * ease5((gone + 1.8) / 4));
-    nst.open = 1 - ease5((left - 0.4) / 0.9);          // the window turns softly into works; while they cover everything
-    if (nst.open <= 0) free.over += dt;                // the next space gets ready behind them
+    // the works cover everything but the window now: that goes on showing the space it opened from (the past), while
+    // the next space takes its place behind them
+    if (left > 0.3 && !past.form) pastKeep();
+    if (past.form) free.over += dt;
     done = nst.first - nst.z > 8;
   } else if (free.chain === 'inf3') {
     if (!nst.deep) { if (free.t > 5) { free.chain = null; free.over = free.t = 0; nstFree(); } return; }   // nothing came: then the prism after all
@@ -797,6 +804,7 @@ function chainTick(dt) {
     done = i <= INF_OUT && infFills(V, i, i);
   }
   if (!done) return;
+  past.form = null;
   // through the window: this is the next form already. The next time other works come
   const which = free.chain;
   freeEnter(free.to);
@@ -1135,7 +1143,7 @@ const soakSize = () => !free.chain ? 0 : free.chain === 'inf2' ? 0.92 * Math.pow
 // the rings of the fractal make way for it: the clear circle always stays larger than the chain, until that covers everything
 function soakRoom(w, h, ring) {
   const two = free.chain === 'inf2', size = soakSize();
-  if (!size || size > 8 || !(two ? inf.cur : nst.deep)) return ring;
+  if (past.filming || !size || size > 8 || !(two ? inf.cur : nst.deep)) return ring;
   const at = [];
   if (two) {
     const V = infView(w, h), i = inf.first - Math.floor(inf.z) + INF_OUT;
@@ -1213,22 +1221,52 @@ function soakTick() {
   soak.lift = lift; soak.solid = solid;
 }
 const soakClear = new THREE.Color();
+// the scene, seen through the mirrors as they stand now, onto the screen or into a picture
+function film(target) {
+  ensureKal();
+  kalCam.position.copy(camera.position);
+  kalCam.quaternion.copy(camera.quaternion);
+  // the lens opens wider as the mirrors close in
+  const half = a => Math.tan(THREE.MathUtils.degToRad(a) / 2);
+  const fov = THREE.MathUtils.radToDeg(2 * Math.atan(half(camera.fov) + (half(KAL_FOV) - half(camera.fov)) * lens()));
+  if (kalCam.aspect !== camera.aspect || kalCam.fov !== fov) { kalCam.aspect = camera.aspect; kalCam.fov = fov; kalCam.updateProjectionMatrix(); }
+  if (mode === 'free' && !past.filming) soakTick(); else if (soak.quad) soak.quad.visible = false;
+  renderer.setRenderTarget(kal.rt);
+  renderer.render(scene, kalCam);
+  renderer.setRenderTarget(target);
+  renderer.render(kal.scene, kal.cam);
+  renderer.setRenderTarget(null);
+}
+function pastFilm() {
+  renderer.getDrawingBufferSize(kalSize);
+  const w = kalSize.x, h = kalSize.y;
+  if (!past.rt) past.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false });
+  if (past.rt.width !== w || past.rt.height !== h) past.rt.setSize(w, h);
+  ensureKal();
+  // only the part round the window is needed
+  const V = nstView(w, h), H = nstHalf(nst.last, w, h), px = V.unit / Math.pow(NST_S, nst.z - nst.last), reach = Math.hypot(H[0], H[1]) * 1.6 * px + 0.14 * Math.min(w, h);
+  const x0 = Math.max(0, Math.floor(V.vx - reach)), y0 = Math.max(0, Math.floor(V.vy - reach)), x1 = Math.min(w, Math.ceil(V.vx + reach)), y1 = Math.min(h, Math.ceil(V.vy + reach));
+  for (const t of [kal.rt, past.rt]) { t.scissor.set(x0, y0, x1 - x0, y1 - y0); t.scissorTest = true; }
+  const now = [free.kal, free.fr, free.cr, written, room.geometry];
+  free.kal = 0; free.fr = past.fr; free.cr = past.cr;
+  writing(mirrored() > 0.25 ? 0 : 1);
+  room.geometry = past.fr > 0.5 ? room.userData.smooth : room.userData.flat;
+  past.filming = true;
+  film(past.rt);
+  past.filming = false;
+  [free.kal, free.fr, free.cr] = now; writing(now[3]); room.geometry = now[4];
+  for (const t of [kal.rt, past.rt]) { t.scissor.set(0, 0, w, h); t.scissorTest = false; }
+}
 function present() {
   if (isEndless(mode)) { if (mode === 'infinity2') infDraw(); else nstDraw(); return; }
   if (opening()) { soak.lift = soak.solid = 1; renderer.clear(); if (nst.deep) { nstDraw(); stampDraw(); } return; }   // nothing behind them can be seen yet
   if (kalLike(mode)) {
-    ensureKal();
-    kalCam.position.copy(camera.position);
-    kalCam.quaternion.copy(camera.quaternion);
-    // the lens opens wider as the mirrors close in
-    const half = a => Math.tan(THREE.MathUtils.degToRad(a) / 2);
-    const fov = THREE.MathUtils.radToDeg(2 * Math.atan(half(camera.fov) + (half(KAL_FOV) - half(camera.fov)) * lens()));
-    if (kalCam.aspect !== camera.aspect || kalCam.fov !== fov) { kalCam.aspect = camera.aspect; kalCam.fov = fov; kalCam.updateProjectionMatrix(); }
-    if (mode === 'free') soakTick(); else if (soak.quad) soak.quad.visible = false;
-    renderer.setRenderTarget(kal.rt);
-    renderer.render(scene, kalCam);
-    renderer.setRenderTarget(null);
-    renderer.render(kal.scene, kal.cam);
+    if (past.form && !(mode === 'free' && free.chain === 'inf1')) past.form = null;
+    if (past.form) pastFilm();
+    else if (past.rt) { past.rt.dispose(); past.rt = null; }
+    // while the works leave nothing of the next space to be seen, it need not be drawn
+    if (past.form && nstFills(nstView(innerWidth, innerHeight), nst.first - Math.floor(nst.z))) { soak.lift = soak.solid = 1; if (soak.quad) soak.quad.visible = false; renderer.clear(); }
+    else film(null);
     if (mode === 'free' && free.chain && soak.solid > 0) { chainDraw(); stampDraw(); }
   } else {
     if (soak.quad) soak.quad.visible = false;
@@ -2228,7 +2266,7 @@ function nstDraw() {
       uniforms: {
         ...Object.fromEntries(Array.from({ length: NST_VIEW }, (_, i) => ['t' + i, { value: null }])),
         hs: { value: Array.from({ length: NST_VIEW }, () => new THREE.Vector2(1, 1)) }, f: { value: new THREE.Vector2() }, v: { value: new THREE.Vector2() },
-        unit: { value: 1 }, ang: { value: 0 }, ph: { value: 0 }, first: { value: -1e6 }, last: { value: 1e6 }, open: { value: 1 }, win: { value: new THREE.Vector2() }, veil: { value: null }, veiled: { value: 0 }, crop: { value: new THREE.Vector2(1, 1) }, show: { value: 0 }, lift: { value: 1 }, solid: { value: 1 }
+        unit: { value: 1 }, ang: { value: 0 }, ph: { value: 0 }, first: { value: -1e6 }, last: { value: 1e6 }, open: { value: 1 }, win: { value: new THREE.Vector2() }, veil: { value: null }, veiled: { value: 0 }, whole: { value: new THREE.Vector2() }, crop: { value: new THREE.Vector2(1, 1) }, show: { value: 0 }, lift: { value: 1 }, solid: { value: 1 }
       },
       vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
@@ -2246,7 +2284,7 @@ function nstDraw() {
           ${Array.from({ length: NST_VIEW }, (_, i) => `if (n == ${i}) return textureGrad(t${i}, uv, dx, dy).rgb;`).join('\n          ')}
           return vec3(0.0);
         }
-        uniform sampler2D veil; uniform float veiled; uniform vec2 crop;   // the finished picture in the window, how much of it is still seen
+        uniform sampler2D veil; uniform float veiled; uniform vec2 crop; uniform vec2 whole;   // the finished picture in the window, how much of it is still seen
         uniform vec2 win;   // half size of the window, if it has its own shape
         vec2 half_(float j) { return win.x > 0.0 && j == last ? win : hs[which(j)]; }
         uniform float lift; uniform float solid;   // strength of its shadow, and of itself
@@ -2275,7 +2313,7 @@ function nstDraw() {
             float rim = 1.0 - smoothstep(0.012, 0.012 + 1.5 * g, min(rw.x, rw.y)), seenVeil = (1.0 - rim) * veiled;
             gl_FragColor = vec4(0.004, 0.003, 0.008, rim);
             if (veiled > 0.0) {
-              vec3 v3 = linearToOutputTexel(vec4(textureGrad(veil, (uv - 0.5) * crop + 0.5, dx * crop.x, dy * crop.y).rgb * show, 1.0)).rgb;
+              vec3 v3 = linearToOutputTexel(vec4((whole.x > 0.0 ? texture2D(veil, gl_FragCoord.xy / whole).rgb : textureGrad(veil, (uv - 0.5) * crop + 0.5, dx * crop.x, dy * crop.y).rgb) * show, 1.0)).rgb;
               gl_FragColor = vec4((gl_FragColor.rgb * rim + v3 * seenVeil) / max(rim + seenVeil, 1e-4), rim + seenVeil);
             }
             return;
@@ -2317,6 +2355,8 @@ function nstDraw() {
   u.first.value = chain ? nst.first - base0 : -1e6; u.last.value = chain ? nst.last - base0 : 1e6;
   u.open.value = nst.win ? 1 : nst.open;
   u.veiled.value = nst.win && veil.tex ? 1 - nst.open : 0; u.veil.value = veil.tex;
+  u.whole.value.set(0, 0);
+  if (past.form && past.rt) { u.veil.value = past.rt.texture; u.veiled.value = 1; u.whole.value.copy(G.size); }   // it is looked into like a hole, as before
   if (veil.tex && nst.deep) { const a = G.size.x / G.size.y * veil.size[1] / veil.size[0]; u.crop.value.set(Math.min(1, a), Math.min(1, 1 / a)); }   // it fills the window, whatever its shape
   if (nst.win && nst.deep) u.win.value.set(nst.last < 1e8 ? Math.sqrt(G.size.x / G.size.y) : 0, Math.sqrt(G.size.y / G.size.x));
   else u.win.value.set(0, 0);
