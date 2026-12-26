@@ -15,7 +15,7 @@
   // Not on press kits, test pages and in the 3D space
   if (/^\/(space|press|lab|admin)(\/|$)/.test(location.pathname)) return;
 
-  var ENDPOINT = '__ENDPOINT__';
+  var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxFUYR02HnZDe_4N9f9iT3pA32fqNuQTpd1zT-VfbVqRjQjGPQlYyWu33tNpgeKaIQ-/exec';
   var DELAY = 20000;            // shows after 20 seconds on a page …
   var DEPTH = 0.45;             // … or once 45 % of the page has been scrolled
   var PAUSE = 60 * 864e5;       // closed: stay away for 60 days
