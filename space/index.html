@@ -797,7 +797,7 @@ function freeMirrors(w, h) {
   const m = Math.min(w, h), R = Math.hypot(w, h) / 2 * 1.02, RF = Math.hypot(Math.max(FR_FX, 1 - FR_FX) * w, Math.max(FR_FY, 1 - FR_FY) * h) * 1.3;
   // free.kal is eased already; each mirror takes its own part of it
   const d = FREE_N.map((_, i) => { const x = Math.min(1, Math.max(0, (free.kal - i * 0.12) / 0.64)); return R * (1 - x * x * (3 - 2 * x)); });
-  return { d, tri: R * Math.pow(KAL_IN * m / R, free.kal), ring: RF * Math.pow(FR_IN * m / RF, free.fr) };
+  return { d, tri: R * Math.pow(KAL_IN * m / R, free.kal), ring: soakRoom(w, h, RF * Math.pow(FR_IN * m / RF, free.fr)) };
 }
 
 // The kaleidoscope: the scene is drawn into a picture, then every pixel of the screen is first folded into one
@@ -1027,26 +1027,46 @@ function kalFold(x, y) {
   px = c2 * qx - s2 * qy; py = s2 * qx + c2 * qy;
   return [w / 2 + px, h / 2 - py];
 }
-/* A chain on its way in or out belongs to the space as long as it is small: it hangs among the works, far away, so that
-   nearer ones pass in front of it, the walls reflect it, and the fractal bends and repeats it. Half way it straightens
-   and comes out of the effect softly, and from then on it is drawn over the space. Leaving, it goes the same way back. */
-const soak = { lift: 1, rt: null, quad: null };
+/* A chain on its way in or out belongs to the space as long as it is small: the walls reflect it, and the fractal bends
+   and repeats it. It always hangs whole in front of the works, none ever cuts through it. Half way it straightens, and
+   from then on it is drawn over the space. Leaving, it goes the same way back. */
+const soak = { lift: 1, solid: 1, rt: null, quad: null };
+// how large the first work of the chain is, 1: about the whole screen
+const soakSize = () => !free.chain ? 0 : free.chain === 'inf2' ? 0.92 * Math.pow(INF_S, inf.first - inf.z) : Math.pow(NST_S, nst.first - nst.z);
+// the rings of the fractal make way for it: the clear circle always stays larger than the chain, until that covers everything
+function soakRoom(w, h, ring) {
+  const two = free.chain === 'inf2', size = soakSize();
+  if (!size || size > 8 || !(two ? inf.cur : nst.deep)) return ring;
+  const at = [];
+  if (two) {
+    const V = infView(w, h), i = inf.first - Math.floor(inf.z) + INF_OUT;
+    for (const n of [i, i + 1]) {   // the second one can hang over the edge of the first
+      const o = V.L[n], px = V.unit / Math.pow(INF_S, V.ph - (n - INF_OUT));
+      if (o) for (const a of [-1, 1]) for (const b of [-1, 1]) at.push([V.vx + (a * o.h[0] - o.c[0]) * px, V.vy + (b * o.h[1] - o.c[1]) * px]);
+    }
+  } else {
+    const V = nstView(w, h), H = nstHalf(nst.first, w, h), e = nst.z - nst.first, px = V.unit / Math.pow(NST_S, e), c = Math.cos(V.turn * e), sn = Math.sin(V.turn * e);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) { const x = (a - V.fx) * H[0], y = (b - V.fy) * H[1]; at.push([V.vx + (c * x + sn * y) * px, V.vy + (c * y - sn * x) * px]); }
+  }
+  const need = 1.35 * Math.max(...at.map(p => Math.hypot(p[0] - FR_FX * w, p[1] - FR_FY * h)));
+  const wide = Math.pow(Math.pow(ring, 6) + Math.pow(need, 6), 1 / 6);
+  return wide * Math.pow(ring / wide, ease5(Math.log2(size / 4)));   // back to its usual size, unseen
+}
 function soakTick() {
-  const two = free.chain === 'inf2', works = two ? inf : nst;
-  // how large its first work is, 1: about the whole screen
-  const size = !free.chain ? 9 : two ? 0.92 * Math.pow(INF_S, works.first - works.z) : Math.pow(NST_S, works.first - works.z);
-  const out = ease5((size - 0.14) / 0.36), stay = 1 - ease5((size - 0.74) / 0.24);
-  soak.lift = ease5((size - 0.5) / 0.24);
-  const on = !!free.chain && stay > 0 && !!(two ? inf.cur : nst.deep);
+  const two = free.chain === 'inf2', size = free.chain ? soakSize() : 9;
+  const out = ease5((size - 0.12) / 0.34);
+  soak.solid = ease5((size - 0.47) / 0.1);   // the same picture, only sharper
+  soak.lift = ease5((size - 0.5) / 0.3);     // its shadow
+  const on = !!free.chain && size < 6 && !!(two ? inf.cur : nst.deep);
   if (soak.quad) soak.quad.visible = on;
   if (!on) return;
   if (!soak.rt) {
     soak.rt = new THREE.WebGLRenderTarget(kalSize.x, kalSize.y, { type: THREE.HalfFloatType, depthBuffer: false });
     soak.quad = new THREE.Mesh(plane, new THREE.ShaderMaterial({
-      uniforms: { t: { value: soak.rt.texture }, res: { value: new THREE.Vector2() }, ft: { value: 0 }, fk: { value: 0 }, out_: { value: 0 }, stay: { value: 1 }, lift: { value: 0 } },
+      uniforms: { t: { value: soak.rt.texture }, res: { value: new THREE.Vector2() }, ft: { value: 0 }, fk: { value: 0 }, out_: { value: 0 }, lift: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `
-        varying vec2 vUv; uniform sampler2D t; uniform vec2 res; uniform float ft; uniform float fk; uniform float out_; uniform float stay; uniform float lift;
+        varying vec2 vUv; uniform sampler2D t; uniform vec2 res; uniform float ft; uniform float fk; uniform float out_; uniform float lift;
         vec2 wave(vec2 p, float m, vec2 d, float f, float a, float sp) {
           float ph = dot(p, d) / m * f + ft * sp, ph2 = dot(p, vec2(d.y, -d.x)) / m * f * 0.93 - ft * sp * 0.8;
           return vec2(sin(ph), cos(ph2)) * a;
@@ -1068,35 +1088,35 @@ function soakTick() {
           float a = 1.0 - pow(1.0 - min(c.a, 1.0), 2.2);   // its shadow as dark here as on the screen
           a *= mix(1.0 - lift, 1.0, smoothstep(0.9, 1.0, a));
           if (a < 0.004) discard;
-          gl_FragColor = vec4(c.rgb, a) * stay;
+          gl_FragColor = vec4(c.rgb, a);
         }`,
-      transparent: true, premultipliedAlpha: true, depthWrite: false
+      transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false
     }));
-    soak.quad.frustumCulled = false;
+    soak.quad.frustumCulled = false; soak.quad.renderOrder = 9;
     scene.add(soak.quad);
   }
   if (soak.rt.width !== kalSize.x || soak.rt.height !== kalSize.y) soak.rt.setSize(kalSize.x, kalSize.y);
-  const q = soak.quad, u = q.material.uniforms, away = 28 * Math.pow(1.2 / 28, out), tall = 2 * away * Math.tan(THREE.MathUtils.degToRad(kalCam.fov) / 2);
-  u.res.value.copy(kalSize); u.ft.value = frT; u.fk.value = free.fr; u.out_.value = out; u.stay.value = stay; u.lift.value = soak.lift;
+  const q = soak.quad, u = q.material.uniforms, away = 28 * Math.pow(6 / 28, out), tall = 2 * away * Math.tan(THREE.MathUtils.degToRad(kalCam.fov) / 2);
+  u.res.value.copy(kalSize); u.ft.value = frT; u.fk.value = free.fr; u.out_.value = out; u.lift.value = soak.lift;
   q.quaternion.copy(kalCam.quaternion);
   q.position.set(0, 0, -away).applyQuaternion(kalCam.quaternion).add(kalCam.position);
   q.scale.set(tall * kalCam.aspect, tall, 1);
   q.updateMatrixWorld(true);
   // its picture, by itself
-  const lift = soak.lift;
-  soak.lift = 1;
+  const { lift, solid } = soak;
+  soak.lift = soak.solid = 1;
   renderer.setRenderTarget(soak.rt);
   renderer.getClearColor(soakClear); const alpha = renderer.getClearAlpha();
   renderer.setClearColor(0x000000, 0); renderer.clear();
   chainDraw();
   renderer.setClearColor(soakClear, alpha);
   renderer.setRenderTarget(null);
-  soak.lift = lift;
+  soak.lift = lift; soak.solid = solid;
 }
 const soakClear = new THREE.Color();
 function present() {
   if (isEndless(mode)) { if (mode === 'infinity2') infDraw(); else nstDraw(); return; }
-  if (opening()) { soak.lift = 1; renderer.clear(); if (nst.deep) nstDraw(); return; }   // nothing behind them can be seen yet
+  if (opening()) { soak.lift = soak.solid = 1; renderer.clear(); if (nst.deep) nstDraw(); return; }   // nothing behind them can be seen yet
   if (kalLike(mode)) {
     ensureKal();
     kalCam.position.copy(camera.position);
@@ -1110,7 +1130,7 @@ function present() {
     renderer.render(scene, kalCam);
     renderer.setRenderTarget(null);
     renderer.render(kal.scene, kal.cam);
-    if (mode === 'free' && free.chain && soak.lift > 0) chainDraw();
+    if (mode === 'free' && free.chain && soak.solid > 0) chainDraw();
   } else {
     if (soak.quad) soak.quad.visible = false;
     renderer.render(scene, camera);
@@ -1993,7 +2013,7 @@ function nstDraw() {
       uniforms: {
         t0: { value: null }, t1: { value: null }, t2: { value: null }, t3: { value: null }, t4: { value: null }, t5: { value: null },
         hs: { value: Array.from({ length: NST_SET * 2 }, () => new THREE.Vector2(1, 1)) }, turn0: { value: 0 }, f: { value: new THREE.Vector2() }, v: { value: new THREE.Vector2() },
-        unit: { value: 1 }, ang: { value: 0 }, ph: { value: 0 }, at: { value: -1e6 }, first: { value: -1e6 }, last: { value: 1e6 }, open: { value: 1 }, tx: { value: null }, win: { value: new THREE.Vector2() }, txAt: { value: new THREE.Vector4() }, txOn: { value: new THREE.Vector4() }, show: { value: 0 }, lift: { value: 1 }
+        unit: { value: 1 }, ang: { value: 0 }, ph: { value: 0 }, at: { value: -1e6 }, first: { value: -1e6 }, last: { value: 1e6 }, open: { value: 1 }, tx: { value: null }, win: { value: new THREE.Vector2() }, txAt: { value: new THREE.Vector4() }, txOn: { value: new THREE.Vector4() }, show: { value: 0 }, lift: { value: 1 }, solid: { value: 1 }
       },
       vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
@@ -2023,7 +2043,7 @@ function nstDraw() {
           vec3 under = c.rgb * c.a / max(dark, 1e-4);
           return vec4(mix(under, vec3(0.96), m.r), max(dark, 0.95 * m.r));
         }
-        uniform float lift;
+        uniform float lift; uniform float solid;   // strength of its shadow, and of itself
         void paint() {
           vec2 q = (gl_FragCoord.xy - v) / unit;
           float len = max(length(q), 1e-4);
@@ -2069,7 +2089,7 @@ function nstDraw() {
           if (seen < 1.0) gl_FragColor = printed(gl_FragColor, open);
           #include <colorspace_fragment>
         }
-        void main() { paint(); gl_FragColor.a *= lift; }`,
+        void main() { paint(); float a = gl_FragColor.a; gl_FragColor.a = a * mix(lift, solid, smoothstep(0.62, 0.95, a)); }`,
       transparent: true, depthTest: false, depthWrite: false
     });
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat), sc = new THREE.Scene();
@@ -2103,7 +2123,7 @@ function nstDraw() {
     }
   } else u.win.value.set(0, 0);
   u.show.value = nst.deep ? ease5(nst.show) : 0;
-  u.lift.value = chain ? soak.lift : 1;
+  u.lift.value = chain ? soak.lift : 1; u.solid.value = chain ? soak.solid : 1;
   renderer.autoClear = !chain;   // the chain is drawn over the space
   renderer.render(G.scene, G.cam);
   renderer.autoClear = true;
@@ -2219,7 +2239,7 @@ function infDraw() {
   if (!inf.gl) {
     const each = Array.from({ length: INF_SET * 2 }, (_, i) => i), uniforms = {
       lv: { value: Array.from({ length: INF_N }, () => new THREE.Vector4()) }, wn: { value: new Float32Array(INF_N) },
-      v: { value: new THREE.Vector2() }, unit: { value: 1 }, ph: { value: 0 }, first: { value: -1 }, last: { value: 99 }, show: { value: 0 }, lift: { value: 1 }
+      v: { value: new THREE.Vector2() }, unit: { value: 1 }, ph: { value: 0 }, first: { value: -1 }, last: { value: 99 }, show: { value: 0 }, lift: { value: 1 }, solid: { value: 1 }
     };
     each.forEach(i => { uniforms['t' + i] = { value: null }; });
     const mat = new THREE.ShaderMaterial({
@@ -2234,7 +2254,7 @@ function infDraw() {
           ${each.map(i => `if (n == ${i}) return textureGrad(t${i}, uv, dx, dy).rgb;`).join('\n          ')}
           return vec3(0.0);
         }
-        uniform float lift;
+        uniform float lift; uniform float solid;   // strength of its shadow, and of itself
         void paint() {
           vec2 q = (gl_FragCoord.xy - v) / unit;
           // the deepest work that covers this point
@@ -2284,7 +2304,7 @@ function infDraw() {
           gl_FragColor = vec4(col * show, 1.0);
           #include <colorspace_fragment>
         }
-        void main() { paint(); gl_FragColor.a *= lift; }`,
+        void main() { paint(); float a = gl_FragColor.a; gl_FragColor.a = a * mix(lift, solid, smoothstep(0.62, 0.95, a)); }`,
       transparent: true, depthTest: false, depthWrite: false
     });
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat), sc = new THREE.Scene();
@@ -2303,7 +2323,7 @@ function infDraw() {
   const chain = inf.first > -1e8, base0 = Math.floor(inf.z);
   u.first.value = chain ? Math.max(-1, inf.first - base0 + INF_OUT) : -1; u.last.value = chain ? inf.last - base0 + INF_OUT : 99;
   u.show.value = inf.cur ? ease5(inf.show) : 0;
-  u.lift.value = chain ? soak.lift : 1;
+  u.lift.value = chain ? soak.lift : 1; u.solid.value = chain ? soak.solid : 1;
   renderer.autoClear = !chain;   // the chain is drawn over the space
   renderer.render(G.scene, G.cam);
   renderer.autoClear = true;
