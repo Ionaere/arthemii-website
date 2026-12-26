@@ -1,7 +1,7 @@
 /*
  * Arthemii Ionaere — newsletter sign-up window ("News & events").
  * Loaded on every page by i18n.js. A small card slides in at the lower left once the
- * visitor has spent 30 seconds on the site (all pages together); a "Newsletter" link in the footer opens it any time.
+ * visitor has spent 15 seconds on the site (all pages together); a "Newsletter" link in the footer opens it any time.
  *
  * Every address goes into a private Google Sheet through a Google Apps Script web app
  * bound to that sheet. ENDPOINT is the web app's address (ends in /exec).
@@ -16,7 +16,7 @@
   if (/^\/(space|press|lab|admin)(\/|$)/.test(location.pathname)) return;
 
   var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxFUYR02HnZDe_4N9f9iT3pA32fqNuQTpd1zT-VfbVqRjQjGPQlYyWu33tNpgeKaIQ-/exec';
-  var STAY = 30;                // shows after 30 seconds on the site, counted across pages
+  var STAY = 15;                // shows after 15 seconds on the site, counted across pages
   var PAUSE = 60 * 864e5;       // closed: stay away for 60 days
   var KEY = 'ionaere-newsletter';
   var TIME = 'ionaere-newsletter-time';
