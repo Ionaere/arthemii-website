@@ -679,7 +679,7 @@ function freeWindow(dt) {
 function freeShape() {
   const a = free.form;
   let b = free.next, out, into;
-  if (free.chain) { b = free.to; into = ease5(free.over / (free.chain === 'inf2' ? 1.8 : 3)); out = 1 - into; }   // changes unseen, behind the chain
+  if (free.chain) { b = free.to; into = ease5(free.over / (free.chain === 'inf1' ? 0.3 : free.chain === 'inf2' ? 1.8 : 3)); out = 1 - into; }   // changes unseen, behind the chain
   else if (isChain(b)) { out = 1; into = 0; }
   else { const x = (free.t - free.hold) / free.flow; out = 1 - ease5(x / 0.8); into = ease5((x - 0.2) / 0.8); }   // the old form is still leaving when the new one arrives
   const part = m => a === m && b === m ? 1 : a === m ? out : b === m ? into : 0;
@@ -720,7 +720,7 @@ function chainStart(which) {
       const V = nstView(innerWidth, innerHeight), base = Math.floor(nst.z);
       let j = 1;
       while (j > -12 && !nstFills(V, j)) j--;
-      nst.last = base + j; nst.first = nst.last - Math.round(freeVary(8, 8, 11));
+      nst.last = base + j; nst.first = nst.last - 4; nst.open = 1;   // only four works close in round it
     }
   } else {
     if (inf.inner) { infDrop(inf.inner); inf.inner = null; }
@@ -735,9 +735,10 @@ function chainTick(dt) {
   let done = false;
   if (free.chain === 'inf1') {
     // softly out of standstill, calmly while the works fill the screen, and quickly once they are drawing together
-    const gone = nst.first - nst.z, soft = 0.06 + 0.94 * ease5(free.t / 5);
-    nst.t += dt; nst.z -= dt * soft / (3.4 * free.pace + (1.2 - 3.4 * free.pace) * ease5((gone + 1.5) / 4));
-    if (nst.last - nst.z > 4.2) free.over += dt;   // the window is tiny now: behind it the next space gets ready
+    const calm = Math.min(1.2, free.pace), gone = nst.first - nst.z, soft = 0.06 + 0.94 * ease5(free.t / 4), left = nst.last - nst.z;
+    nst.t += dt; nst.z -= dt * soft / (2.6 * calm + (1.1 - 2.6 * calm) * ease5((gone + 1.8) / 4));
+    nst.open = 1 - ease5((left - 0.4) / 0.9);          // the window turns softly into works; while they cover everything
+    if (nst.open <= 0) free.over += dt;                // the next space gets ready behind them
     done = nst.first - nst.z > 8;
   } else if (free.chain === 'inf3') {
     if (!nst.deep) { if (free.t > 5) { free.chain = null; free.over = free.t = 0; nstFree(); } return; }   // nothing came: then the prism after all
