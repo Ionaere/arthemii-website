@@ -660,9 +660,18 @@ function freeStart(from) {
 // from the first moment, while the prism fills up unseen behind it; then the window opens into the finished prism.
 function freeOpen() {
   freeStart('prism');
-  free.chain = 'inf3'; free.seen.inf3 = free.n; free.to = 'prism'; free.pace = 1; free.over = 6;
+  free.chain = 'inf3'; free.seen.inf3 = free.n; free.to = 'prism'; free.pace = 0.65; free.over = 6;   // a little brisker than later on
   nstStart();
-  nst.first = Math.floor(nst.z) - 4; nst.last = Math.floor(nst.z) + 7;
+  nst.first = Math.floor(nst.z) - 4; nst.last = 1e9; nst.open = 0;   // the window is not there yet, see freeWindow
+}
+// The window into the prism opens as soon as enough of the works in it have arrived (or after 7 seconds): it appears
+// softly, already close by, in the place of a work in the depth
+function freeWindow(dt) {
+  if (nst.last > 1e8) {
+    let ready = 0;
+    for (const o of items) if (o.state === 'ready') ready++;
+    if (free.t > 1.5 && (ready >= Math.min(45, items.length) || free.t > 7)) nst.last = Math.floor(nst.z) + 4;
+  } else if (nst.open < 1) { nst.wait = (nst.wait || 0) + dt; if (nst.wait > 0.4) nst.open = Math.min(1, nst.open + dt / 1.2); }
 }
 function freeShape() {
   const a = free.form;
@@ -726,7 +735,9 @@ function chainTick(dt) {
     done = nst.first - nst.z > 8;
   } else if (free.chain === 'inf3') {
     if (!nst.deep) { if (free.t > 5) { free.chain = null; free.over = free.t = 0; nstFree(); } return; }   // nothing came: then the prism after all
+    if (INTRO) stampTick(dt);
     nst.show = Math.min(1, nst.show + dt / 0.4);
+    freeWindow(dt);
     nst.t += dt; nst.z += dt / (0.9 + 0.5 * ease5((5.5 - (nst.first - nst.z)) / 3) + (3.4 * free.pace - 1.4) * ease5(free.over / 5));
     const V = nstView(innerWidth, innerHeight), base = Math.floor(nst.z);
     if (free.over || nstFills(V, nst.first - base)) free.over += dt;
@@ -1170,7 +1181,7 @@ function stopVideo(o) {
 }
 let lastStream = 0;
 // opening: the first works fill the screen and the window at their end is still too small to see through
-const opening = () => mode === 'free' && free.chain === 'inf3' && (!nst.deep || nst.last - nst.z > 6);
+const opening = () => mode === 'free' && free.chain === 'inf3' && (!nst.deep || nst.last - nst.z > 8);
 function stream(now) {
   if (mode === 'free' && free.chain === 'inf3' && !nst.deep) return;
   if (now - lastStream < 250) return;
@@ -1767,7 +1778,7 @@ const NST_STAY = 4;              // copies that arrive before the next works may
 const NST_DEEP = 10;             // how many copies deep nothing can be told apart any more
 // deep: the works in the depth; near: the works that follow them, from the level "at" outwards
 // first, last: in freestyle the works are a chain; outside its first and inside its last one you see the space behind
-const nst = { first: -1e9, last: 1e9, cat: null, list: [], n: 0, deep: null, near: null, next: null, at: -1e9, z: 0, t: Math.random() * 60, stay: 0, show: 0, run: 0, boost: 0, mx: 0, my: 0, gl: null };
+const nst = { open: 1, first: -1e9, last: 1e9, cat: null, list: [], n: 0, deep: null, near: null, next: null, at: -1e9, z: 0, t: Math.random() * 60, stay: 0, show: 0, run: 0, boost: 0, mx: 0, my: 0, gl: null };
 const nstDrop = set => { if (set) new Set(set.map(w => w.tex)).forEach(t => t.dispose()); };
 const nstOne = it => new Promise(done => loader.load(asset(it.hi || it.img), tex => {
   const ratio = tex.image.width / tex.image.height, a = Math.sqrt(ratio);
@@ -1808,7 +1819,7 @@ function nstLocal(V, qx, qy, j, w) {
   const e = nst.z - Math.floor(nst.z) - j, k = Math.pow(NST_S, e), a = V.turn * e, c = Math.cos(a) * k, s = Math.sin(a) * k;
   return [(c * qx - s * qy) + V.fx * w.h[0], (s * qx + c * qy) + V.fy * w.h[1]];
 }
-function nstFree() { nst.first = -1e9; nst.last = 1e9; }
+function nstFree() { nst.first = -1e9; nst.last = 1e9; nst.open = 1; }
 function nstPick(x, y) {
   if (!nst.deep) return null;
   const V = nstView(innerWidth, innerHeight), qx = (x - V.vx) / V.unit, qy = (innerHeight - y - V.vy) / V.unit, base = Math.floor(nst.z);
@@ -1859,17 +1870,60 @@ function nstTick(dt) {
     nst.next = null;
   }
 }
+/* The name on the opening of the site: "Ionaere Studio" in large letters flies in from in front, settles on the works as
+   if printed on them, and from then on belongs to the picture: it grows with it, always level, and leaves over the edges. */
+const STAMP_LAND = 1.7;          // seconds until it has settled
+const stamp = { t: -1, level: 0, tex: null, wide: 1, tall: 1, done: false };
+function stampTick(dt) {
+  if (stamp.done || !nst.deep) return;
+  if (stamp.t < 0) {
+    stamp.t = 0;
+    const ready = document.fonts ? Promise.race([document.fonts.load('400 40px Italiana', 'IONAERE'), new Promise(r => setTimeout(r, 1200))]) : Promise.resolve();
+    ready.catch(() => {}).then(() => { stamp.tex = stampTex(innerWidth / innerHeight < 0.8); });
+  }
+  if (!stamp.tex) return;
+  if (stamp.t === 0) stamp.level = nst.z + 2.1;   // the depth of the picture it is printed on
+  stamp.t += dt;
+  if (stamp.level - nst.z < -2.6) { stamp.done = true; stamp.tex.dispose(); stamp.tex = null; }
+}
+// red: the letters; green: their soft shadow
+function stampTex(two) {
+  const lines = two ? ['IONAERE', 'STUDIO'] : ['IONAERE STUDIO'], size = two ? 330 : 210, c = document.createElement('canvas'), g = c.getContext('2d');
+  c.width = 2048; c.height = two ? 860 : 340;
+  g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);   // opaque, or the soft edges of the shadow would turn hard
+  g.textBaseline = 'middle'; g.globalCompositeOperation = 'lighter';
+  const gap = size * (two ? 0.08 : 0.12);
+  const write = (dx, color) => lines.forEach((text, n) => {
+    g.font = `400 ${size}px Italiana, "Cormorant Garamond", Georgia, serif`;
+    let w = -gap;
+    for (const ch of text) w += g.measureText(ch).width + gap;
+    const fit = Math.min(1, 1900 / w);
+    g.font = `400 ${size * fit}px Italiana, "Cormorant Garamond", Georgia, serif`;
+    let x = 1024 - w * fit / 2;
+    const y = c.height / 2 + (n - (lines.length - 1) / 2) * size * 1.12;
+    g.fillStyle = color;
+    for (const ch of text) { g.fillText(ch, x + dx, y); x += g.measureText(ch).width + gap * fit; }
+  });
+  write(0, '#f00');
+  g.shadowColor = '#0f0'; g.shadowBlur = 42; g.shadowOffsetX = 4096;   // only the shadow falls onto the canvas
+  write(-4096, '#0f0'); write(-4096, '#0f0');
+  const t = new THREE.CanvasTexture(c);
+  t.anisotropy = 4;
+  stamp.tall = c.height / c.width;
+  return t;
+}
 function nstDraw() {
   if (!nst.gl) {
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         t0: { value: null }, t1: { value: null }, t2: { value: null }, t3: { value: null }, t4: { value: null }, t5: { value: null },
         hs: { value: Array.from({ length: NST_SET * 2 }, () => new THREE.Vector2(1, 1)) }, turn0: { value: 0 }, f: { value: new THREE.Vector2() }, v: { value: new THREE.Vector2() },
-        unit: { value: 1 }, ang: { value: 0 }, ph: { value: 0 }, at: { value: -1e6 }, first: { value: -1e6 }, last: { value: 1e6 }, show: { value: 0 }
+        unit: { value: 1 }, ang: { value: 0 }, ph: { value: 0 }, at: { value: -1e6 }, first: { value: -1e6 }, last: { value: 1e6 }, open: { value: 1 }, tx: { value: null }, txAt: { value: new THREE.Vector4() }, txOn: { value: new THREE.Vector4() }, show: { value: 0 }
       },
       vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
-        uniform sampler2D t0; uniform sampler2D t1; uniform sampler2D t2; uniform sampler2D t3; uniform sampler2D t4; uniform sampler2D t5;
+        uniform sampler2D tx; uniform vec4 txAt; uniform vec4 txOn;   // the name: middle, cos, sin; half width, half height, strength
+        uniform float open; uniform sampler2D t0; uniform sampler2D t1; uniform sampler2D t2; uniform sampler2D t3; uniform sampler2D t4; uniform sampler2D t5;
         uniform vec2 hs[${NST_SET * 2}]; uniform float turn0; uniform vec2 f; uniform vec2 v;
         uniform float unit; uniform float ang; uniform float ph; uniform float at; uniform float first; uniform float last; uniform float show;
         const float S = ${NST_S.toFixed(4)};
@@ -1880,11 +1934,23 @@ function nstDraw() {
         // which of the six pictures hangs at depth j: the three in the depth, or the three that follow them
         int which(float j) { return int(mod(turn0 + j + 0.5, ${NST_SET.toFixed(1)})) + (j < at ? ${NST_SET} : 0); }
         vec2 half_(float j) { return hs[which(j)]; }
+        // the name, printed on what is there: the picture still shows through its letters
+        vec4 printed(vec4 c) {
+          if (txOn.z <= 0.0) return c;
+          vec2 q = gl_FragCoord.xy - txAt.xy, uv = vec2(txAt.z * q.x + txAt.w * q.y, txAt.z * q.y - txAt.w * q.x) / txOn.xy * 0.5 + 0.5;
+          vec2 e = 0.5 / txOn.xy;
+          vec2 m = textureGrad(tx, uv, vec2(e.x * txAt.z, -e.y * txAt.w), vec2(e.x * txAt.w, e.y * txAt.z)).rg;
+          if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) m = vec2(0.0);
+          m *= txOn.z;
+          vec4 dark = vec4(c.rgb * (1.0 - 0.62 * m.g), c.a + (1.0 - c.a) * 0.55 * m.g);
+          vec3 light = 1.0 - (1.0 - c.rgb * c.a) * 0.2;   // like light falling through it
+          return vec4(mix(dark.rgb, light, m.r), max(dark.a, m.r));
+        }
         void main() {
           vec2 q = (gl_FragCoord.xy - v) / unit;
           float len = max(length(q), 1e-4);
           // the deepest copy that covers this point
-          float j = min(floor(ph - log(4.0 / len) / log(S)), min(14.0, last));
+          float j = min(floor(ph - log(4.0 / len) / log(S)), open < 1.0 ? 14.0 : min(14.0, last));
           vec2 h = half_(j), p = local(q, j, h);
           for (int i = 0; i < 16; i++) {
             if (j < first || abs(p.x) <= h.x && abs(p.y) <= h.y) break;
@@ -1899,10 +1965,10 @@ function nstDraw() {
             gl_FragColor = vec4(0.0, 0.0, 0.0, 0.6 * exp(-df / 0.1));
             return;
           }
-          if (j >= last) {
+          if (j >= last && open >= 1.0) {
             // the last one is a window with a thin dark rim
             vec2 rw = h - abs(p);
-            gl_FragColor = vec4(0.004, 0.003, 0.008, 1.0 - smoothstep(0.012, 0.012 + 1.5 * g, min(rw.x, rw.y)));
+            gl_FragColor = printed(vec4(0.004, 0.003, 0.008, 1.0 - smoothstep(0.012, 0.012 + 1.5 * g, min(rw.x, rw.y))));
             return;
           }
           int n = which(j);
@@ -1918,7 +1984,10 @@ function nstDraw() {
           vec2 r = h - abs(p);
           col = mix(EDGE, col, smoothstep(0.012, 0.012 + 1.5 * g, min(r.x, r.y)));
           col *= mix(0.7, 1.0, smoothstep(0.0, 0.5, len)) * show;   // a little light is lost in the depth
-          gl_FragColor = vec4(col, 1.0);
+          // a window that is just opening: the works in it turn into the space behind
+          float seen = 1.0;
+          if (open < 1.0 && j >= last) seen = 1.0 - open;
+          gl_FragColor = printed(vec4(col, seen));
           #include <colorspace_fragment>
         }`,
       transparent: true, depthTest: false, depthWrite: false
@@ -1939,6 +2008,17 @@ function nstDraw() {
   }
   const base0 = Math.floor(nst.z), chain = nst.first > -1e8;
   u.first.value = chain ? nst.first - base0 : -1e6; u.last.value = chain && !opening() ? nst.last - base0 : 1e6;   // until the space behind is drawn, the works simply go on
+  u.open.value = nst.open;
+  u.txOn.value.z = 0;
+  if (stamp.tex && stamp.t > 0 && chain) {
+    // it lies in the plane of one depth of the works: same growth, same vanishing point; only it always stays level
+    const V = nstView(G.size.x, G.size.y), deep = stamp.level - nst.z, land = Math.min(1, stamp.t / STAMP_LAND), rest = 1 - land;
+    const grow = Math.pow(NST_S, deep), scale = grow * (1 + 4.5 * rest * rest * rest);
+    const half = G.size.x * (G.size.x / G.size.y < 0.8 ? 0.49 : 0.48);   // as wide as the screen when it is level with you
+    u.tx.value = stamp.tex;
+    u.txAt.value.set(V.vx + (G.size.x / 2 - V.vx) * scale, V.vy + (G.size.y / 2 - V.vy) * scale, 1, 0);
+    u.txOn.value.set(half * scale, half * scale * stamp.tall, ease5(land * 1.25) * Math.min(1, Math.max(0, (deep + 2.5) / 1)), 0);
+  }
   u.show.value = nst.deep ? ease5(nst.show) : 0;
   renderer.autoClear = !chain;   // the chain is drawn over the space
   renderer.render(G.scene, G.cam);
