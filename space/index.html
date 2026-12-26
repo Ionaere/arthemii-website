@@ -1871,10 +1871,10 @@ function nstTick(dt) {
   }
 }
 /* The name on the opening of the site: "Ionaere Studio" in large letters belongs to the picture, as if printed on the works.
-   It comes softly out of the depth in the upper part of the screen, at the very pace of the works, always level, grows
-   until it reaches from edge to edge, and leaves over the top. */
-const STAMP_SOFT = 2.8;          // seconds in which it becomes visible
-const stamp = { t: -1, level: 0, tex: null, wide: 1, tall: 1, done: false };
+   It is there almost at once, nearly as wide as the screen, in its upper part, always level; it keeps growing slowly, stays
+   to be read, and then goes along with the works and leaves over the top. */
+const STAMP_SOFT = 0.9;          // seconds in which it becomes visible
+const stamp = { t: -1, deep: 0, tex: null, wide: 1, tall: 1, done: false };
 function stampTick(dt) {
   if (stamp.done || !nst.deep) return;
   if (stamp.t < 0) {
@@ -1883,9 +1883,10 @@ function stampTick(dt) {
     ready.catch(() => {}).then(() => { stamp.tex = stampTex(innerWidth / innerHeight < 0.8); });
   }
   if (!stamp.tex) return;
-  if (stamp.t === 0) stamp.level = nst.z + 2.9;   // the depth of the picture it is printed on
+  if (stamp.t === 0) stamp.deep = 0.2;   // how deep in the picture it lies: at 0 it is as wide as the screen
   stamp.t += dt;
-  if (stamp.level - nst.z < -1.6) { stamp.done = true; stamp.tex.dispose(); stamp.tex = null; }
+  stamp.deep -= dt * (0.07 + 0.35 * ease5((stamp.t - 1) / 6));   // slowly at first, at the pace of the works in the end
+  if (stamp.deep < -1.6) { stamp.done = true; stamp.tex.dispose(); stamp.tex = null; }
 }
 // red: the letters; green: their soft shadow
 function stampTex(two) {
@@ -2013,8 +2014,8 @@ function nstDraw() {
   u.open.value = nst.open;
   u.txOn.value.z = 0;
   if (stamp.tex && stamp.t > 0 && chain) {
-    // it lies in the plane of one depth of the works: same growth, same vanishing point; only it always stays level
-    const V = nstView(G.size.x, G.size.y), deep = stamp.level - nst.z;
+    // it grows away from the same vanishing point as the works, but always stays level
+    const V = nstView(G.size.x, G.size.y), deep = stamp.deep;
     const scale = Math.pow(NST_S, deep);
     const half = G.size.x * 0.53;   // the letters themselves then reach from edge to edge
     const high = G.size.y * 0.8 - (G.size.x / G.size.y < 0.8 ? half * stamp.tall * 0.35 : 0);
