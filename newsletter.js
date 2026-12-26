@@ -1,7 +1,7 @@
 /*
  * Arthemii Ionaere — newsletter sign-up window ("News & events").
- * Loaded on every page by i18n.js. A small card slides in at the lower left after the
- * visitor has looked around a little; a "Newsletter" link in the footer opens it any time.
+ * Loaded on every page by i18n.js. A small card slides in at the lower left once the
+ * visitor has spent a minute on the site (all pages together); a "Newsletter" link in the footer opens it any time.
  *
  * Every address goes into a private Google Sheet through a Google Apps Script web app
  * bound to that sheet. ENDPOINT is the web app's address (ends in /exec).
@@ -16,10 +16,10 @@
   if (/^\/(space|press|lab|admin)(\/|$)/.test(location.pathname)) return;
 
   var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxFUYR02HnZDe_4N9f9iT3pA32fqNuQTpd1zT-VfbVqRjQjGPQlYyWu33tNpgeKaIQ-/exec';
-  var DELAY = 20000;            // shows after 20 seconds on a page …
-  var DEPTH = 0.45;             // … or once 45 % of the page has been scrolled
+  var STAY = 60;                // shows after 60 seconds on the site, counted across pages
   var PAUSE = 60 * 864e5;       // closed: stay away for 60 days
   var KEY = 'ionaere-newsletter';
+  var TIME = 'ionaere-newsletter-time';
 
   var me = document.currentScript && document.currentScript.src || '';
   var BASE = me.replace(/[?#].*$/, '').replace(/[^\/]*$/, '') || '/';
@@ -143,16 +143,17 @@
     return document.hidden || document.querySelector('.lightbox.is-open, .video-lightbox.is-open, .mobile-nav.is-open, .lang-dd.is-open') ||
       document.fullscreenElement || (a && /^(INPUT|TEXTAREA|SELECT|IFRAME)$/.test(a.tagName));
   }
-  function auto() {
-    clearTimeout(timer);
-    if (busy()) { timer = setTimeout(auto, 5000); return; }
-    open(false);
+  // Seconds spent on the site in this visit; time in a hidden tab does not count
+  var spent = 0;
+  try { spent = +sessionStorage.getItem(TIME) || 0; } catch (e) {}
+  function tick() {
+    if (document.hidden) return;
+    spent++;
+    try { sessionStorage.setItem(TIME, spent); } catch (e) {}
+    // On the contact page people are busy writing: the footer link is enough there
+    if (spent >= STAY && !/\/contact\/?$/.test(location.pathname) && !busy()) open(false);
   }
-  function onScroll() {
-    var max = document.documentElement.scrollHeight - innerHeight;
-    if (max > 600 && scrollY / max > DEPTH) auto();
-  }
-  function stop() { clearTimeout(timer); removeEventListener('scroll', onScroll); }
+  function stop() { clearInterval(timer); }
 
   function init() {
     var nav = document.querySelector('.footer__nav');
@@ -166,10 +167,7 @@
     }
     var seen = read();
     if (seen === 'done' || (+seen && Date.now() - seen < PAUSE)) return;
-    // On the contact page people are busy writing: the footer link is enough there
-    if (/\/contact\/?$/.test(location.pathname)) return;
-    timer = setTimeout(auto, DELAY);
-    addEventListener('scroll', onScroll, { passive: true });
+    timer = setInterval(tick, 1000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

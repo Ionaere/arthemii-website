@@ -1186,7 +1186,7 @@
   }
   // The newsletter sign-up window and its link in the footer (newsletter.js)
   var nl = document.createElement('script');
-  nl.src = BASE + 'newsletter.js?v=20261226nl';
+  nl.src = BASE + 'newsletter.js?v=20261226min';
   nl.defer = true;
   document.head.appendChild(nl);
   // Subsection titles in the Ionaere Studio style, rolling in and out while scrolling (wordmarks.js)
