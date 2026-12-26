@@ -1049,6 +1049,11 @@ videoBox.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;overf
 document.body.appendChild(videoBox);
 const isHeavy = o => o.heavy && !(isTouch && o.m);
 function playV(v) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+// a work appears once its picture or video is there; its label is written only then
+function showWork(o) {
+  if (!o.label.material.map) { o.label.material.map = textTex(o.t || '', { size: 30, w: 512, h: 84, color: '#f4f1ff', subColor: '#a99cff', weight: 400, sub: o.kind === 'video' ? '▶' : '' }); o.label.material.needsUpdate = true; }
+  o.group.visible = true;
+}
 let loadingCount = 0;
 // Arriving pictures are unpacked in the background and handed to the graphics card one by one, between the frames, so loading never makes the picture stutter
 const arrivals = [];
@@ -1073,11 +1078,10 @@ function loadImage(o) {
       if (o.state !== 'loading') { tex.dispose(); return; }
       o.tex = tex;
       if (!o.video) o.pic.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
-      if (!o.label.material.map) o.label.material.map = textTex(o.t || '', { size: 30, w: 512, h: 84, color: '#f4f1ff', subColor: '#a99cff', weight: 400, sub: o.kind === 'video' ? '▶' : '' });
       const im = tex.image;
       setSize(o, im.width || 4, im.height || 3);
       addGlow(o, averageColor(im));
-      o.group.visible = true;
+      showWork(o);
       o.state = 'ready';
     });
   }, undefined, () => { loadingCount--; o.state = 'failed'; });
@@ -1125,7 +1129,7 @@ function startVideo(o) {
     o.vtex = vt;
     o.pic.material = new THREE.MeshBasicMaterial({ map: vt, toneMapped: false });
     if (v.videoWidth) setSize(o, v.videoWidth, v.videoHeight);
-    o.group.visible = true;
+    showWork(o);
   }, { once: true });
   playV(v);
 }
