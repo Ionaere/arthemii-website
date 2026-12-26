@@ -1206,7 +1206,7 @@ function ensureKal() {
           float k = pow(${CR_SHRINK.toFixed(3)}, age), u = (2.0 * inner - f.x) * k, v = f.y * k;
           vec2 q = vec2(u * f.z - v * f.w, u * f.w + v * f.z);
           // glass bends each colour a little differently
-          float g = 0.003 * min(age, 3.0);
+          float g = 0.0005 * min(age, 2.0);
           vec3 c = vec3(wrapped((q * (1.0 - g) + F) / res).r, wrapped((q + F) / res).g, wrapped((q * (1.0 + g) + F) / res).b);
           float grown = min(1.0, age * 3.0), d = max(f.x - inner, 0.0);
           c *= (1.0 + 0.16 * grown * (f.z * -0.42 + f.w * 0.91)) * pow(0.97, age);   // light from above
