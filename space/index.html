@@ -468,7 +468,7 @@ function smoothCopy(geo) {
 let cubeTick = 0;
 const CUBE_EVERY = isTouch ? 2 : 1;
 function updateReflections() {
-  if (!cubeCam || (mode !== 'prism' && mode !== 'fractal') || (cubeTick++ % CUBE_EVERY) !== 0) return;
+  if (!cubeCam || (mode !== 'prism' && mode !== 'fractal' && mode !== 'free') || (cubeTick++ % CUBE_EVERY) !== 0) return;
   // the soft halos behind the works are left out of the reflection, so it stays crisp
   for (const o of items) if (o.glow) o.glow.visible = false;
   // film into one picture while the walls show the other, then swap
@@ -482,17 +482,18 @@ function updateReflections() {
   for (const o of items) if (o.glow) o.glow.visible = true;
 }
 
-/* ---------- three views, switched at the top left ----------
+/* ---------- the views, switched at the top left ----------
    prism   — inside the huge mirror-faceted glass prism (the works and their reflections)
    cosmos  — the open black cosmos with stars and a faint haze, as the space first was
    kaleido — a three-mirror kaleidoscope: the view is folded into a triangle and mirrored in its three sides
-   fractal — the glass prism seen through soft, curved mirrors: works clear ahead, mirrored copies flowing round them */
-const MODES = ['prism', 'cosmos', 'kaleido', 'fractal', 'cascade'];
-const kalLike = m => m === 'kaleido' || m === 'fractal';
+   fractal — the glass prism seen through soft, curved mirrors: works clear ahead, mirrored copies flowing round them
+   free    — freestyle: one endless journey, the prism melting into the kaleidoscope, then the fractal, and back */
+const MODES = ['prism', 'cosmos', 'kaleido', 'fractal', 'cascade', 'free'];
+const kalLike = m => m === 'kaleido' || m === 'fractal' || m === 'free';
 const MODE_NAMES = {
-  en: ['Prism', 'Cosmos', 'Kaleidoscope', 'Fractal', 'Cascade'], de: ['Prisma', 'Kosmos', 'Kaleidoskop', 'Fraktal', 'Kaskade'], es: ['Prisma', 'Cosmos', 'Caleidoscopio', 'Fractal', 'Cascada'],
-  fr: ['Prisme', 'Cosmos', 'Kaléidoscope', 'Fractale', 'Cascade'], it: ['Prisma', 'Cosmo', 'Caleidoscopio', 'Frattale', 'Cascata'], ru: ['Призма', 'Космос', 'Калейдоскоп', 'Фрактал', 'Каскад'],
-  ar: ['منشور', 'الكون', 'مشكال', 'فراكتال', 'شلال'], he: ['מנסרה', 'קוסמוס', 'קליידוסקופ', 'פרקטל', 'מפל']
+  en: ['Prism', 'Cosmos', 'Kaleidoscope', 'Fractal', 'Cascade', 'Freestyle'], de: ['Prisma', 'Kosmos', 'Kaleidoskop', 'Fraktal', 'Kaskade', 'Freestyle'], es: ['Prisma', 'Cosmos', 'Caleidoscopio', 'Fractal', 'Cascada', 'Estilo libre'],
+  fr: ['Prisme', 'Cosmos', 'Kaléidoscope', 'Fractale', 'Cascade', 'Freestyle'], it: ['Prisma', 'Cosmo', 'Caleidoscopio', 'Frattale', 'Cascata', 'Freestyle'], ru: ['Призма', 'Космос', 'Калейдоскоп', 'Фрактал', 'Каскад', 'Фристайл'],
+  ar: ['منشور', 'الكون', 'مشكال', 'فراكتال', 'شلال', 'حر'], he: ['מנסרה', 'קוסמוס', 'קליידוסקופ', 'פרקטל', 'מפל', 'פריסטייל']
 };
 const MODE_L = MODE_NAMES[T[LANG] ? LANG : 'en'] || MODE_NAMES.en;
 const MODE_ICONS = [
@@ -500,7 +501,8 @@ const MODE_ICONS = [
   '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.3 6.3l2.2 2.2M15.5 15.5l2.2 2.2M6.3 17.7l2.2-2.2M15.5 8.5l2.2-2.2"/><circle cx="12" cy="12" r="1.6"/>',
   '<path d="M12 3.5l8.5 15h-17z"/><path d="M12 3.5v15M3.5 18.5l12.8-7.4M20.5 18.5L7.7 11.1"/>',
   '<path d="M12 3.5l8.5 15h-17z"/><path d="M7.75 11l4.25 7.5 4.25-7.5z"/><path d="M9.9 7.25l2.1 3.75 2.1-3.75z"/>',
-  '<rect x="3.5" y="3" width="4.5" height="7" rx="1"/><rect x="3.5" y="13" width="4.5" height="8" rx="1"/><rect x="9.75" y="3" width="4.5" height="10" rx="1"/><rect x="9.75" y="16" width="4.5" height="5" rx="1"/><rect x="16" y="3" width="4.5" height="5" rx="1"/><rect x="16" y="11" width="4.5" height="10" rx="1"/>'
+  '<rect x="3.5" y="3" width="4.5" height="7" rx="1"/><rect x="3.5" y="13" width="4.5" height="8" rx="1"/><rect x="9.75" y="3" width="4.5" height="10" rx="1"/><rect x="9.75" y="16" width="4.5" height="5" rx="1"/><rect x="16" y="3" width="4.5" height="5" rx="1"/><rect x="16" y="11" width="4.5" height="10" rx="1"/>',
+  '<path d="M12 12c-2-3-3.6-4.5-5.6-4.5a4.5 4.5 0 0 0 0 9c2 0 3.6-1.5 5.6-4.5s3.6-4.5 5.6-4.5a4.5 4.5 0 0 1 0 9c-2 0-3.6-1.5-5.6-4.5z"/>'
 ];
 let mode = (() => {
   const q = params.get('view');
@@ -525,11 +527,11 @@ function layoutFor(m) {
   packed = k;
 }
 function applyMode() {
-  const kaleido = kalLike(mode);
+  const kaleido = kalLike(mode) && mode !== 'free';   // freestyle fades the writing out and in by itself
   layoutFor(mode);
   if (room) {
-    room.visible = mode === 'prism' || mode === 'fractal';   // the fractal is seen inside the prism
-    room.geometry = mode === 'fractal' ? room.userData.smooth : room.userData.flat;
+    room.visible = mode === 'prism' || mode === 'fractal' || mode === 'free';   // the fractal is seen inside the prism
+    room.geometry = mode === 'free' ? freeGeometry() : mode === 'fractal' ? room.userData.smooth : room.userData.flat;
   }
   const starry = mode === 'cosmos' || mode === 'kaleido';
   if (starry) stars();
@@ -543,6 +545,7 @@ function applyMode() {
   // mirrored writing looks wrong: in the kaleidoscope only the works themselves are shown
   for (const o of items) if (o.label) o.label.material.visible = !kaleido;
   if (title) title.visible = !kaleido;
+  if (mode === 'free') freeApply(); else writing(1);
   document.querySelectorAll('#modes button').forEach(b => {
     const on = b.dataset.mode === mode;
     b.classList.toggle('is-on', on);
@@ -551,6 +554,7 @@ function applyMode() {
 }
 function setMode(m) {
   if (!MODES.includes(m) || m === mode) return;
+  if (m === 'free') freeStart(mode);   // the journey sets out from the view you are in
   mode = m;
   focus = null; glide = null;
   // the works may have moved closer or apart: the tour plans its curve again from here
@@ -568,6 +572,66 @@ MODES.forEach((m, i) => {
   b.addEventListener('click', () => { setMode(m); el.focus(); });
   $('modes').appendChild(b);
 });
+
+// Freestyle: nothing is cross-faded, the space itself is re-shaped. The kaleidoscope's mirrors slide in from beyond
+// the edge of the screen one after another and close round the middle; then they slide out again while the rings of the
+// fractal close in from the corners and the facets of the prism melt into one curved mirror; then all of it opens up.
+const FREE_STAGES = ['prism', 'kaleido', 'fractal'];
+const FREE_HOLD = [9, 13, 13];   // seconds a form stays whole
+const FREE_FLOW = 16;            // seconds one form takes to flow into the next
+const free = { i: 0, t: 0, kal: 0, fr: 0, melted: -1, geo: null };
+const ease5 = x => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (x * 6 - 15) + 10); };
+const mirrored = () => mode === 'free' ? Math.max(free.kal, free.fr) : kalLike(mode) ? 1 : 0;   // how far the view is in the mirrors
+function freeStart(from) {
+  free.i = Math.max(0, FREE_STAGES.indexOf(from)); free.t = 0;
+  freeShape();
+}
+function freeShape() {
+  const n = FREE_STAGES.length, x = (free.t - FREE_HOLD[free.i]) / FREE_FLOW;
+  const now = FREE_STAGES[free.i], next = FREE_STAGES[(free.i + 1) % n];
+  const out = 1 - ease5(x / 0.8), into = ease5((x - 0.2) / 0.8);   // the old form is still leaving when the new one arrives
+  const part = m => now === m ? out : next === m ? into : 0;
+  free.kal = part('kaleido'); free.fr = part('fractal');
+}
+function freeTick(dt) {
+  if (focus) return;   // looking at one work: the journey waits
+  free.t += dt;
+  if (free.t >= FREE_HOLD[free.i] + FREE_FLOW) { free.t -= FREE_HOLD[free.i] + FREE_FLOW; free.i = (free.i + 1) % FREE_STAGES.length; }
+  freeShape();
+  freeApply();
+}
+// the prism's own copy, whose facets can melt gradually: its normals go from flat to smooth
+function freeGeometry() {
+  if (!free.geo) free.geo = room.userData.flat.clone();
+  return free.geo;
+}
+function freeApply() {
+  writing(1 - ease5(mirrored() * 4));   // mirrored writing looks wrong, so it is gone before the mirrors reach it
+  if (!room || free.melted === free.fr) return;
+  free.melted = free.fr;
+  const a = room.userData.flat.attributes.normal.array, b = room.userData.smooth.attributes.normal.array, n = freeGeometry().attributes.normal, k = free.fr;
+  for (let i = 0; i < a.length; i += 3) {
+    const x = a[i] + (b[i] - a[i]) * k, y = a[i + 1] + (b[i + 1] - a[i + 1]) * k, z = a[i + 2] + (b[i + 2] - a[i + 2]) * k, l = Math.hypot(x, y, z) || 1;
+    n.array[i] = x / l; n.array[i + 1] = y / l; n.array[i + 2] = z / l;
+  }
+  n.needsUpdate = true;
+}
+let written = 1;
+function writing(k) {
+  if (k === written) return;
+  written = k;
+  for (const o of items) if (o.label) { o.label.material.opacity = k; if (mode === 'free') o.label.material.visible = k > 0.01; }
+  if (title) { title.material.opacity = k; if (mode === 'free') title.visible = k > 0.01; }
+}
+// where the mirrors stand right now, for a picture w x h: d — how far each of the four rosette mirrors still is from the
+// middle, tri — the triangle's inradius, ring — the radius of the fractal's clear circle. Fully open, none touches the screen.
+const FREE_N = [[0, 1], [1, 0], [Math.SQRT1_2, -Math.SQRT1_2], [Math.sin(Math.PI / 8), -Math.cos(Math.PI / 8)]];   // together: 16 slices
+function freeMirrors(w, h) {
+  const m = Math.min(w, h), R = Math.hypot(w, h) / 2 * 1.02, RF = Math.hypot(Math.max(FR_FX, 1 - FR_FX) * w, Math.max(FR_FY, 1 - FR_FY) * h) * 1.3;
+  // free.kal is eased already; each mirror takes its own part of it
+  const d = FREE_N.map((_, i) => { const x = Math.min(1, Math.max(0, (free.kal - i * 0.12) / 0.64)); return R * (1 - x * x * (3 - 2 * x)); });
+  return { d, tri: R * Math.pow(KAL_IN * m / R, free.kal), ring: RF * Math.pow(FR_IN * m / RF, free.fr) };
+}
 
 // The kaleidoscope: the scene is drawn into a picture, then every pixel of the screen is first folded into one
 // narrow slice of a rosette (KAL_SEG slices round the middle, every second one mirrored, like two mirrors at an angle),
@@ -614,12 +678,14 @@ function ensureKal() {
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         tDiffuse: { value: rt.texture }, res: { value: new THREE.Vector2() }, r: { value: 100 }, rot: { value: 0 }, spin: { value: 0 },
-        frac: { value: 0 }, ft: { value: 0 }, fph: { value: 0 }
+        frac: { value: 0 }, ft: { value: 0 }, fph: { value: 0 },
+        kk: { value: 0 }, fk: { value: 0 }, ring: { value: 1e5 }, md: { value: new THREE.Vector4() }
       },
       vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         uniform sampler2D tDiffuse; uniform vec2 res; uniform float r; uniform float rot; uniform float spin;
         uniform float frac; uniform float ft; uniform float fph;
+        uniform float kk; uniform float fk; uniform float ring; uniform vec4 md;
         vec2 turn(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
         vec3 tex(vec2 uv) { return texture2D(tDiffuse, clamp(uv, 0.001, 0.999)).rgb; }
         const vec2 N0 = vec2(0.0, -1.0), N1 = vec2(0.8660254, 0.5), N2 = vec2(-0.8660254, 0.5);
@@ -636,8 +702,48 @@ function ensureKal() {
           float ph = dot(p, d) / m * f + ft * sp, ph2 = dot(p, vec2(d.y, -d.x)) / m * f * 0.93 - ft * sp * 0.8;
           return vec2(sin(ph), cos(ph2)) * a;
         }
+        vec2 slide(vec2 p, vec2 n, float d) { return p - 2.0 * min(dot(p, n) + d, 0.0) * n; }
+        // freestyle: the picture seen in the kaleidoscope's mirrors, wherever they have got to (p is measured from the middle)
+        vec3 mirrors(vec2 p) {
+          float n = 0.0;
+          if (kk > 0.0) {
+            p = turn(p, -rot);
+            ${FREE_N.map((v, i) => `p = slide(p, vec2(${v[0].toFixed(7)}, ${v[1].toFixed(7)}), md[${i}]);`).join(' ')}
+            p = turn(p, -spin);
+            for (int i = 0; i < 64; i++) {
+              float d0 = dot(p, N0) - r, d1 = dot(p, N1) - r, d2 = dot(p, N2) - r;
+              float mm = max(d0, max(d1, d2));
+              if (mm <= 0.0) break;
+              if (mm == d0) p -= 2.0 * d0 * N0; else if (mm == d1) p -= 2.0 * d1 * N1; else p -= 2.0 * d2 * N2;
+              n += 1.0;
+            }
+            p = turn(p, rot + spin);
+          }
+          return tex(p / res + 0.5) * pow(0.985, n * kk);
+        }
         void main() {
-          if (frac > 0.5) {
+          if (frac > 1.5) {
+            float m = min(res.x, res.y);
+            vec2 C = 0.5 * res, F = vec2(${FR_FX.toFixed(3)}, ${FR_FY.toFixed(3)}) * res, p = gl_FragCoord.xy - F;
+            if (fk > 0.0) {
+              float d = length(p) / m, k = 0.25 + 0.75 * clamp((d - 0.08) / 0.5, 0.0, 1.0);
+              vec2 w = wave(p, m, ${FR_WAVE_GLSL[0]}) + wave(p, m, ${FR_WAVE_GLSL[1]})
+                     + wave(p, m, ${FR_WAVE_GLSL[2]}) + wave(p, m, ${FR_WAVE_GLSL[3]});
+              p += w * m * k * fk;
+            }
+            float rho = max(length(p), 1e-3), e = smoothstep(ring * 0.9, ring * 1.12, rho);
+            vec3 col = vec3(0.0);
+            if (e < 1.0) col = mirrors(p + F - C) * (1.0 - e);
+            if (e > 0.0) {
+              float t = log2(rho / ring) - fph, lv = ceil(t), f = t - (lv - 1.0), g = smoothstep(0.78, 1.0, f);
+              vec2 q = p / exp2(lv + fph);
+              vec3 c = mirrors(q + F - C);
+              if (g > 0.0) c = mix(c, mirrors(q * 0.5 + F - C), g);
+              col += c * e;
+            }
+            float vig = 1.0 - 0.35 * kk * smoothstep(0.42, 0.95, length(gl_FragCoord.xy - C) / (0.5 * length(res)));
+            gl_FragColor = vec4(col * vig, 1.0);
+          } else if (frac > 0.5) {
             float m = min(res.x, res.y);
             vec2 F = vec2(${FR_FX.toFixed(3)}, ${FR_FY.toFixed(3)}) * res;
             vec2 p = gl_FragCoord.xy - F;
@@ -690,6 +796,11 @@ function ensureKal() {
   u.frac.value = mode === 'fractal' ? 1 : 0;
   u.ft.value = frT;
   u.fph.value = frPhase;
+  if (mode === 'free') {
+    const M = freeMirrors(kalSize.x, kalSize.y);
+    u.frac.value = 2; u.kk.value = free.kal; u.fk.value = free.fr;
+    u.r.value = M.tri; u.ring.value = M.ring; u.md.value.fromArray(M.d);
+  }
 }
 // the same mapping for a point on the screen (CSS pixels), so the works can be clicked in the mirrors too
 function triFold(qx, qy, r) {
@@ -704,6 +815,26 @@ function triFold(qx, qy, r) {
 }
 function kalFold(x, y) {
   const w = innerWidth, h = innerHeight, m = Math.min(w, h);
+  if (mode === 'free') {
+    const M = freeMirrors(w, h), Fx = FR_FX * w, Fy = FR_FY * h, ux = x - Fx, uy = (h - y) - Fy;
+    let px = ux, py = uy;
+    if (free.fr > 0) {
+      const W = frWarp(ux, uy, m, frT);
+      px += (W[0] - ux) * free.fr; py += (W[1] - uy) * free.fr;
+      const rho = Math.max(Math.hypot(px, py), 1e-3);
+      if (rho > M.ring) { const sc = Math.pow(2, Math.ceil(Math.log2(rho / M.ring) - frPhase) + frPhase); px /= sc; py /= sc; }
+    }
+    px += Fx - w / 2; py += Fy - h / 2;
+    if (free.kal > 0) {
+      const spin = (a, b, t) => [Math.cos(t) * a - Math.sin(t) * b, Math.sin(t) * a + Math.cos(t) * b];
+      [px, py] = spin(px, py, -kalRot);
+      FREE_N.forEach((n, i) => { const k = 2 * Math.min(px * n[0] + py * n[1] + M.d[i], 0); px -= k * n[0]; py -= k * n[1]; });
+      [px, py] = spin(px, py, -kalSpin);
+      [px, py] = triFold(px, py, M.tri);
+      [px, py] = spin(px, py, kalRot + kalSpin);
+    }
+    return [w / 2 + px, h / 2 - py];
+  }
   if (mode === 'fractal') {
     const Fx = FR_FX * w, Fy = FR_FY * h;
     let [px, py] = frWarp(x - Fx, (h - y) - Fy, m, frT);
@@ -733,7 +864,10 @@ function present() {
     ensureKal();
     kalCam.position.copy(camera.position);
     kalCam.quaternion.copy(camera.quaternion);
-    if (kalCam.aspect !== camera.aspect) { kalCam.aspect = camera.aspect; kalCam.updateProjectionMatrix(); }
+    // the lens opens wider as the mirrors close in
+    const half = a => Math.tan(THREE.MathUtils.degToRad(a) / 2);
+    const fov = mode === 'free' ? THREE.MathUtils.radToDeg(2 * Math.atan(half(camera.fov) + (half(KAL_FOV) - half(camera.fov)) * mirrored())) : KAL_FOV;
+    if (kalCam.aspect !== camera.aspect || kalCam.fov !== fov) { kalCam.aspect = camera.aspect; kalCam.fov = fov; kalCam.updateProjectionMatrix(); }
     renderer.setRenderTarget(kal.rt);
     renderer.render(scene, kalCam);
     renderer.setRenderTarget(null);
@@ -1215,7 +1349,7 @@ function tourTick(dt) {
   const ahead = tourQ.clone().sub(tourP);
   let bend = 0;
   if (tanNow.lengthSq() > 1e-8 && ahead.lengthSq() > 1e-4) bend = tanNow.angleTo(ahead);
-  const want = (kalLike(mode) ? 0.28 : TOUR_SPEED) * (1 - 0.4 * Math.min(1, bend / 0.9));
+  const want = (mode === 'free' ? 0.4 - 0.12 * mirrored() : kalLike(mode) ? 0.28 : TOUR_SPEED) * (1 - 0.4 * Math.min(1, bend / 0.9));
   T.speed += (want - T.speed) * (1 - Math.exp(-dt / 1.6));
   seg.s += T.speed * dt;
   while (seg.s >= seg.len) {
@@ -1241,7 +1375,7 @@ function tourTick(dt) {
   const errY = wrapA(wantYaw - yaw), errP = wantPitch - pitch;
   T.yawV += (TURN_W * TURN_W * errY - 2 * TURN_W * T.yawV) * dt;
   T.pitchV += (TURN_W * TURN_W * errP - 2 * TURN_W * T.pitchV) * dt;
-  const tm = kalLike(mode) ? TURN_MAX * 0.45 : TURN_MAX;   // in the mirrors every turn is multiplied: turn slower
+  const tm = TURN_MAX * (1 - 0.55 * mirrored());   // in the mirrors every turn is multiplied: turn slower
   T.yawV = Math.max(-tm, Math.min(tm, T.yawV));
   T.pitchV = Math.max(-tm * 0.6, Math.min(tm * 0.6, T.pitchV));
   yaw = wrapA(yaw + T.yawV * dt);
@@ -1488,8 +1622,9 @@ function tick() {
     if (r > maxR + 0.5) cp.multiplyScalar(1 + (maxR / r - 1) * soft);
     else if (r > maxR) cp.multiplyScalar(maxR / r);
   }
-  if (mode === 'kaleido') { kalRot += dt * KAL_TURN; kalSpin += dt * KAL_SPIN; }
-  if (mode === 'fractal') { frT += dt; frPhase = (frPhase + dt / FR_LEVEL) % 1; }
+  if (mode === 'free') freeTick(dt);
+  if (mode === 'kaleido' || mode === 'free') { kalRot += dt * KAL_TURN; kalSpin += dt * KAL_SPIN; }
+  if (mode === 'fractal' || mode === 'free') { frT += dt; frPhase = (frPhase + dt / FR_LEVEL) % 1; }
 
   // works drift a little and always turn their face to you
   const t = now * 0.001;
