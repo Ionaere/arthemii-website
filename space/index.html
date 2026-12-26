@@ -486,7 +486,7 @@ function smoothCopy(geo) {
 const cubeSides = () => mirrorsDone < 2 ? 3 : isTouch || (mode === 'free' && free.chain) ? 1 : 2;   // sides filmed in one frame
 let cubeFace = 0, mirrorsDone = 0;   // how often all six sides have been filmed
 function updateReflections() {
-  if (past.form && past.rt && past.beat === 0) return;   // not in the same frame as the other space
+  if (past.form && past.rt && past.beat === 0 && nst.last - nst.z > 1) return;   // not in the same frame as the other space
   if (!cubeCam || (mode !== 'prism' && mode !== 'fractal' && mode !== 'crystal' && mode !== 'free') || opening() || unseen()) return;
   // film into one picture while the walls show the other, then swap
   const into = cubes[1 - cubeSide], sides = cubeCam.children;
