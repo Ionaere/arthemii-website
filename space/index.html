@@ -1178,7 +1178,7 @@ async function build(data) {
   if (mode === 'free') freeOpen();
   applyMode();
   // Start just outside the cloud of works, looking into it
-  camera.position.set(0, 0, Math.min(RADIUS + 7, ROOM_IN - 1));
+  camera.position.set(0, 0, kalLike(mode) ? RADIUS * KAL_PACK + 5 : Math.min(RADIUS + 7, ROOM_IN - 1));   // right where the view belongs, so nothing has to pull it there
 }
 
 /* ---------- lazy textures and videos ---------- */
@@ -1686,12 +1686,13 @@ function idleCheck(now) {
   if (tour || !lastInput || drag || joy.id !== null || wheelPush) return;
   for (const k in keys) if (keys[k]) return;
   if (focus && !focus.done) return;
+  if (kalLike(mode) && camera.position.length() > RADIUS * KAL_PACK + 6.6) return;   // first back to the works
   if (now - lastInput > (focus ? IDLE_FOCUS : IDLE_START)) startTour();
 }
 // any key, click, touch or wheel hands the controls back at once; moving the mouse only keeps the tour from starting
 const poke = () => { lastInput = performance.now(); if (tour) stopTour(); };
 ['keydown', 'pointerdown', 'wheel', 'touchstart'].forEach(ev => addEventListener(ev, poke, { capture: true, passive: true }));
-addEventListener('pointermove', e => { if (!tour && e.pointerType === 'mouse') lastInput = performance.now(); }, { passive: true });
+addEventListener('pointermove', e => { if (!tour && !INTRO && e.pointerType === 'mouse') lastInput = performance.now(); }, { passive: true });
 addEventListener('touchmove', () => { lastInput = performance.now(); }, { passive: true });
 
 // The theme bar
@@ -2494,11 +2495,13 @@ function tick() {
     const hr = Math.hypot(cp.x, cp.z), y = Math.max(-ROOM_H + 1.8, Math.min(ROOM_H + ROOM_R * 0.25, cp.y));
     const k = hr > ROOM_IN ? ROOM_IN / hr : 1;
     const out = hr > ROOM_IN + 0.5 || Math.abs(y - cp.y) > 0.5;
-    if (out) { cp.x += (cp.x * k - cp.x) * soft; cp.z += (cp.z * k - cp.z) * soft; cp.y += (y - cp.y) * soft; }
+    if (out && tour) { /* its curve leads back in by itself; two hands on the camera would make it shake */ }
+    else if (out) { cp.x += (cp.x * k - cp.x) * soft; cp.z += (cp.z * k - cp.z) * soft; cp.y += (y - cp.y) * soft; }
     else { cp.x *= k; cp.z *= k; cp.y = y; }
   } else {
     const maxR = kalLike(mode) ? RADIUS * KAL_PACK + 6 : RADIUS + 28, r = cp.length();
-    if (r > maxR + 0.5) cp.multiplyScalar(1 + (maxR / r - 1) * soft);
+    if (tour) { /* the same */ }
+    else if (r > maxR + 0.5) cp.multiplyScalar(1 + (maxR / r - 1) * soft);
     else if (r > maxR) cp.multiplyScalar(maxR / r);
   }
   if (mode === 'free') freeTick(dt);
