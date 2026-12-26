@@ -911,7 +911,20 @@ function ensureKal() {
         uniform float frac; uniform float ft; uniform float fph;
         uniform float kk; uniform float fk; uniform float ring; uniform vec4 md;
         vec2 turn(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
-        vec3 tex(vec2 uv) { return texture2D(tDiffuse, clamp(uv, 0.001, 0.999)).rgb; }
+        float big = 1.0;   // how much larger the picture is being shown right now
+        // shown larger, its edges would turn into little stairs: then they are drawn as smooth curves between the pixels (cubic B-spline)
+        vec3 tex(vec2 uv) {
+          uv = clamp(uv, 0.001, 0.999);
+          vec3 plain = texture2D(tDiffuse, uv).rgb;
+          float k = smoothstep(1.05, 1.5, big);
+          if (k <= 0.0) return plain;
+          vec2 p = uv * res - 0.5, f = fract(p), i = p - f, g = 1.0 - f;
+          vec2 w0 = g * g * g / 6.0, w1 = 2.0 / 3.0 - 0.5 * f * f * (2.0 - f), w2 = 2.0 / 3.0 - 0.5 * g * g * (2.0 - g), w3 = f * f * f / 6.0;
+          vec2 a = w0 + w1, b = w2 + w3, pa = (i - 0.5 + w1 / a) / res, pb = (i + 1.5 + w3 / b) / res;
+          vec3 soft = (texture2D(tDiffuse, pa).rgb * a.x + texture2D(tDiffuse, vec2(pb.x, pa.y)).rgb * b.x) * a.y
+                    + (texture2D(tDiffuse, vec2(pa.x, pb.y)).rgb * a.x + texture2D(tDiffuse, pb).rgb * b.x) * b.y;
+          return mix(plain, soft, k);
+        }
         const vec2 N0 = vec2(0.0, -1.0), N1 = vec2(0.8660254, 0.5), N2 = vec2(-0.8660254, 0.5);
         vec2 fold(vec2 p, float rr) {
           for (int i = 0; i < 48; i++) {
@@ -991,6 +1004,7 @@ function ensureKal() {
             if (e > 0.0) {
               float t = log2(rho / ring) - fph, lv = ceil(t), f = t - (lv - 1.0), g = smoothstep(0.78, 1.0, f);
               vec2 q = p / exp2(lv + fph);
+              big = exp2(lv + fph);
               vec3 c = mirrors(q + F - C);
               if (g > 0.0) c = mix(c, mirrors(q * 0.5 + F - C), g);
               col += c * e;
@@ -1009,8 +1023,10 @@ function ensureKal() {
             float t = log2(rho / r) - fph;          // which ring, and how far across it
             float lv = ceil(t), f = t - (lv - 1.0); // f in (0, 1]
             vec2 q = p / exp2(lv + fph);            // back into the clear circle (between half and full radius)
+            vec3 straight = tex((p + F) / res);
+            big = exp2(lv + fph);
             vec3 ring = mix(tex((q + F) / res), tex((q * 0.5 + F) / res), smoothstep(0.78, 1.0, f));
-            gl_FragColor = vec4(mix(tex((p + F) / res), ring, smoothstep(r * 0.9, r * 1.12, rho)), 1.0);
+            gl_FragColor = vec4(mix(straight, ring, smoothstep(r * 0.9, r * 1.12, rho)), 1.0);
           } else {
             vec2 c0 = gl_FragCoord.xy - 0.5 * res;
             vec2 p = turn(c0, -rot);
