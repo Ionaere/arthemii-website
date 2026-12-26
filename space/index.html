@@ -1459,13 +1459,14 @@ function soakTick() {
 const soakClear = new THREE.Color();
 // The rings of the fractal show the clear circle in the middle two, three, four times as large. So that they stay sharp, that
 // circle is filmed once more by itself, close up
-const CLOSE = isTouch ? 1024 : 2048;
 let closeRt = null;
 function filmClose() {
+  const CLOSE = isTouch ? 1024 : cubeEase ? 1280 : 1792;   // a little less where the device cannot keep up
   const u = kal.scene.children[0].material.uniforms, m = Math.min(kalSize.x, kalSize.y), half = u.ring && mode === 'free' ? u.ring.value * 1.02 : u.r.value * 1.02, by = CLOSE / (2 * half);
   u.closeBy.value = 0;
   if (past.filming || !(mode === 'fractal' || mode === 'free' && free.fr > 0.02 && free.cr <= 0) || by < 1.15) return;
-  if (!closeRt) closeRt = new THREE.WebGLRenderTarget(CLOSE, CLOSE, { type: THREE.HalfFloatType, samples: isTouch ? 2 : 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+  if (!closeRt) closeRt = new THREE.WebGLRenderTarget(CLOSE, CLOSE, { type: THREE.HalfFloatType, samples: 2, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+  if (closeRt.width !== CLOSE) closeRt.setSize(CLOSE, CLOSE);
   const x = FR_FX * kalSize.x - half, y = FR_FY * kalSize.y - half;
   kalCam.setViewOffset(kalSize.x, kalSize.y, x, kalSize.y - y - 2 * half, 2 * half, 2 * half);
   renderer.setRenderTarget(closeRt);
@@ -2205,7 +2206,7 @@ function adaptQuality(dt) {
   if (qT < 2) return;
   const each = qT / qN, before = qWas;
   qN = qT = qWas = 0;
-  if (each > 0.023 && cubeEase < 2) { if (++qBad > 1) { cubeEase++; qBad = 0; } return; }
+  if (each > 0.0205 && cubeEase < (glass.on ? 1 : 2)) { if (++qBad > 1) { cubeEase++; qBad = 0; } return; }
   if (before && each > before * 0.9) { qFixed = true; setSharpness(pr + 0.25); return; }
   if (each <= 0.023) qBad = 0;
   if (each > 0.023) {
