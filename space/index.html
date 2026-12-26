@@ -464,24 +464,48 @@ function smoothCopy(geo) {
 let cubeEase = isTouch ? 1 : 0;   // 0: six sides in a frame, 1: three, 2: two
 const cubeSides = () => mirrorsDone < 2 ? 6 : [6, 3, 2][cubeEase];
 let cubeFace = 0, mirrorsDone = 0;   // how often all six sides have been filmed
+// Each side is filmed with smooth edges first and then laid into its place: without that the edges in the reflections are
+// little stairs, which crawl along with every movement and make the whole background tremble
+// The walls reflect each other again and again, and every further reflection moves faster than the one before: taken as they are, they
+// become a nervous flicker in the background. So a wall seen in a wall shows the calm picture: the same one, but flowing softly from frame to frame
+const side = { rt: null, scene: null, cam: null, mat: null, calm: null };
+const CALM = 0.3;    // how much of the newest picture flows into the calm one in every frame
+function filmSide(into, face, cam) {
+  if (!side.rt) {
+    side.rt = new THREE.WebGLRenderTarget(into.width, into.width, { samples: 4, generateMipmaps: false });
+    side.mat = new THREE.ShaderMaterial({
+      uniforms: { t: { value: side.rt.texture }, a: { value: 1 } }, depthTest: false, depthWrite: false, transparent: true,
+      vertexShader: 'varying vec2 at; void main(){ at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: 'varying vec2 at; uniform sampler2D t; uniform float a; void main(){ gl_FragColor = vec4(texture2D(t, at).rgb, a); }'
+    });
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), side.mat);
+    quad.frustumCulled = false;
+    side.scene = new THREE.Scene(); side.scene.add(quad); side.cam = new THREE.Camera();
+  }
+  renderer.setRenderTarget(side.rt);
+  renderer.render(scene, cam);
+  const lay = (cube, a) => { side.mat.uniforms.a.value = a; cube.texture.generateMipmaps = face === 5; renderer.setRenderTarget(cube, face); renderer.render(side.scene, side.cam); cube.texture.generateMipmaps = true; };
+  renderer.autoClear = false;
+  lay(into, 1);
+  lay(side.calm, mirrorsDone < 16 ? 1 : CALM);
+  renderer.autoClear = true;
+}
 function updateReflections() {
   if (!cubeCam || (mode !== 'prism' && mode !== 'fractal' && mode !== 'crystal' && mode !== 'free') || opening() || unseen()) return;
   // film into one picture while the walls show the other, then swap
   const into = cubes[1 - cubeSide], sides = cubeCam.children;
-  room.material.envMap = cubes[cubeSide].texture;
+  if (!side.calm) side.calm = new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+  room.material.envMap = side.calm.texture;
   if (cubeFace === 0) {
     if (cubeCam.coordinateSystem !== renderer.coordinateSystem) { cubeCam.coordinateSystem = renderer.coordinateSystem; cubeCam.updateCoordinateSystem(); }
     cubeCam.position.copy(camera.position);
     cubeCam.updateMatrixWorld();
   }
   for (let k = cubeSides(); k > 0 && cubeFace < 6; k--, cubeFace++) {
-    into.texture.generateMipmaps = cubeFace === 5;   // once, when the last side is in
-    renderer.setRenderTarget(into, cubeFace);
-    renderer.render(scene, sides[cubeFace]);
+    filmSide(into, cubeFace, sides[cubeFace]);
   }
   renderer.setRenderTarget(null);
-  into.texture.generateMipmaps = true;
-  if (cubeFace < 6) return;
+  if (cubeFace < 6) { room.material.envMap = cubes[cubeSide].texture; return; }
   cubeFace = 0; mirrorsDone++;
   room.material.envMap = into.texture;
   cubeSide = 1 - cubeSide;
@@ -2639,7 +2663,7 @@ function endlessStart() {
   if (two) infStart(); else nstStart();
 }
 
-let tickAt = 0, tickStep = 1 / 60;
+let tickAt = 0, tickStep = 1 / 60, floatT = Math.random() * 100;
 function tick(at) {
   // the time of the picture on the screen, not of the moment the code happens to run; small unevenness is smoothed out, so everything glides
   const raw = Math.min(0.05, Math.max(0.001, tickAt ? (at - tickAt) / 1000 : 1 / 60));
@@ -2714,7 +2738,7 @@ function tick(at) {
   if (mode === 'fractal' || mode === 'free') { frT += dt; frPhase = (frPhase + dt / FR_LEVEL) % 1; }
 
   // works drift a little and always turn their face to you
-  const t = now * 0.001;
+  const t = floatT += dt;
   for (const o of floaters) {
     if (focus && focus.o === o) { o.group.lookAt(camera.position); continue; }
     if (o.dist !== undefined && o.dist > 45) continue;
