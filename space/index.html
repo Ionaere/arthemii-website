@@ -512,12 +512,11 @@ function updateReflections() {
    kaleido — a three-mirror kaleidoscope: the view is folded into a triangle and mirrored in its three sides
    fractal — the glass prism seen through soft, curved mirrors: works clear ahead, mirrored copies flowing round them
    crystal — the prism as it is, clear in the middle; round it a spiral of cut glass, triangle in triangle, mirrors it a little
-   free    — freestyle: one endless journey through the prism, the kaleidoscope, the fractal and the three infinities, in random order
+   free    — freestyle: one endless journey through the prism, the kaleidoscope, the fractal and the infinities 1 and 3, in random order
    infinity — screen facing screen: works hold works that hold works, all moving away without end
    infinity2 — you fly forward from work to work, and each one is uncovered in turn
-   infinity3 — like infinity, but flying forward, into the depth
-   infinity4 — the same, but in one long rush through thirty different works */
-const MODES = ['prism', 'cosmos', 'kaleido', 'fractal', 'crystal', 'cascade', 'free', 'infinity', 'infinity2', 'infinity3', 'infinity4'];
+   infinity3 — like infinity, but flying forward, into the depth */
+const MODES = ['prism', 'cosmos', 'kaleido', 'fractal', 'crystal', 'cascade', 'free', 'infinity', 'infinity2', 'infinity3'];
 const isEndless = m => m.startsWith('infinity');
 const kalLike = m => m === 'kaleido' || m === 'fractal' || m === 'crystal' || m === 'free';
 const MODE_NAMES = {
@@ -590,7 +589,6 @@ function applyMode() {
   for (const o of items) if (o.label) o.label.material.visible = !kaleido;
   if (title) title.visible = !kaleido;
   if (mode === 'free') freeApply(); else writing(1);
-  if (mode !== 'infinity4') longDrop();
   document.querySelectorAll('#modes button').forEach(b => {
     const on = b.dataset.mode === mode;
     b.classList.toggle('is-on', on);
@@ -629,7 +627,7 @@ MODES.forEach((m, i) => {
 // window, works close in round it from behind you, and at last they all shrink into a point of the next space. What comes next is drawn by lot every time.
 // Infinity 2 is left out of the journey; it has its own button.
 const FREE_NEXT = {              // what may follow what: the kaleidoscope is only a glimpse between the prism and the fractal
-  prism: ['fractal', 'crystal', 'kaleido', 'inf1', 'inf3', 'inf4'], fractal: ['prism', 'kaleido', 'inf1', 'inf3', 'inf4'], kaleido: ['prism', 'fractal'], crystal: ['prism', 'inf1', 'inf3', 'inf4'], inf1: ['prism', 'fractal', 'crystal'], inf2: ['prism', 'fractal', 'crystal'], inf3: ['prism', 'fractal', 'crystal'], inf4: ['prism', 'fractal', 'crystal']
+  prism: ['fractal', 'crystal', 'kaleido', 'inf1', 'inf3'], fractal: ['prism', 'kaleido', 'inf1', 'inf3'], kaleido: ['prism', 'fractal'], crystal: ['prism', 'inf1', 'inf3'], inf1: ['prism', 'fractal', 'crystal'], inf2: ['prism', 'fractal', 'crystal'], inf3: ['prism', 'fractal', 'crystal']
 };
 const FREE_HOLD = 9;             // seconds the prism and the fractal stay whole (the kaleidoscope does not stay at all)
 const FREE_GLIMPSE = 0.5;        // the kaleidoscope only begins to close: half way, then it turns into the next form
@@ -720,9 +718,8 @@ function freeTick(dt) {
   else if (isChain(b)) {
     const works = b === 'inf2' ? inf : nst;
     if (b === 'inf2') infStart(); else nstStart();   // its works are loaded in good time
-    if (b === 'inf4' && !nst.long) longLoad();
     if (free.t > free.hold) {
-      if (b === 'inf4' ? nst.deep && longReady() : works.cur || works.deep) chainStart(b);
+      if (works.cur || works.deep) chainStart(b);
       else if (free.t > free.hold + 20) { free.next = a === 'prism' ? 'fractal' : 'prism'; free.flow = freeFlow(a, free.next); free.t = free.hold; }   // no works came: on without them
     }
   } else if (free.t >= free.hold + free.flow) {
@@ -742,7 +739,6 @@ function chainStart(which) {
     if (nst.near) { nstDrop(nst.near); nst.near = null; }
     nst.at = -1e9; nst.show = 1; nst.boost = 0;
     nst.first = Math.floor(nst.z) + 8; nst.last = nst.first + Math.round(freeVary(7, 5, 11));   // it starts a few pixels wide; usually seven works, then the window
-    if (which === 'inf4') { nst.long.at = nst.first; nst.last = nst.first + LONG_N; }
     if (which === 'inf1') {
       // it starts with the window: the first size at which it just fills the screen, so nothing is to be seen of it yet
       const V = nstView(innerWidth, innerHeight), base = Math.floor(nst.z);
@@ -786,13 +782,6 @@ function chainTick(dt) {
     const inside = nst.last - base <= 0 && nstFills(V, nst.last - base);
     done = inside && (!INTRO || stamp.done);
     if (inside && !done) nst.z += dt * 0.35;   // through the window: the name flies past at once
-  } else if (free.chain === 'inf4') {
-    // one long rush: it gathers speed softly, races through thirty works and brakes only a little before the window
-    const left = nst.last - nst.z;
-    nst.t += dt; nst.z += dt * longPace(nst.z - nst.first, 0.9) * (1 - 0.4 * ease5((6 - left) / 6));
-    const V = nstView(innerWidth, innerHeight), base = Math.floor(nst.z);
-    if (free.over || nstFills(V, nst.first - base)) free.over += dt;
-    done = nst.last - base <= 0 && nstFills(V, nst.last - base);
   } else {
     // infinity 2 comes softly: its works grow much more from one to the next, so it needs far more time than infinity 3
     // towards the window at its end it does not linger any more: it gathers speed all the way through
@@ -809,7 +798,7 @@ function chainTick(dt) {
   const which = free.chain;
   freeEnter(free.to);
   if (which !== 'inf2') {
-    nstFree(); longDrop();
+    nstFree();
     if (nst.next) { nstDrop(nst.deep); nst.deep = nst.next; nst.next = null; nstLoad(nst.run); }
   } else {
     infFree();
@@ -2011,7 +2000,7 @@ addEventListener('pointercancel', endCascDrag);
    Infinity 3 is the same picture flown the other way, forward, into the depth: there the next three grow out of it. */
 const NST_S = 0.56;              // each copy is this much smaller than the one that holds it
 const NST_ASIDE = 0.8;           // how far to the side the depth lies: 0 the middle, 1 the very edge of the works
-const NST_GLOW = 0.55;           // the halo round every work
+const NST_GLOW = 0.55;           // the halo round the first frame of a chain, the one that arrives; the works inside it have none
 const NST_TRAIL = 0.24;          // the faint trail behind the moving edges
 const NST_PACE = 4.5;            // seconds for a copy to shrink into the next one's place
 const NST_SET = 3;               // different works that take turns
@@ -2019,33 +2008,15 @@ const NST_STAY = 4;              // copies that arrive before the next works may
 const NST_DEEP = 10;             // how many copies deep nothing can be told apart any more
 // deep: the works in the depth; near: the works that follow them, from the level "at" outwards
 // first, last: in freestyle the works are a chain; outside its first and inside its last one you see the space behind
-const nst = { long: null, win: false, open: 1, first: -1e9, last: 1e9, cat: null, list: [], n: 0, deep: null, near: null, next: null, at: -1e9, z: 0, t: Math.random() * 60, stay: 0, show: 0, run: 0, boost: 0, mx: 0, my: 0, gl: null };
+const nst = { win: false, open: 1, first: -1e9, last: 1e9, cat: null, list: [], n: 0, deep: null, near: null, next: null, at: -1e9, z: 0, t: Math.random() * 60, stay: 0, show: 0, run: 0, boost: 0, mx: 0, my: 0, gl: null };
 const nstDrop = set => { if (set) new Set(set.map(w => w.tex)).forEach(t => t.dispose()); };
-const nstOne = (it, small) => new Promise(done => loader.load(asset(!small && it.hi || it.img), tex => {
+const nstOne = it => new Promise(done => loader.load(asset(it.hi || it.img), tex => {
   const ratio = tex.image.width / tex.image.height, a = Math.sqrt(ratio);
   if (ratio > 2.1 || ratio < 0.5) { tex.dispose(); done(null); return; }   // a long strip would not fit into the others
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   settle(tex, () => done({ it, tex, h: [a, 1 / a] }));   // half width and half height: every work gets the same area
 }, undefined, () => done(null)));
-// The long flight of infinity 4: thirty different works in a row, each seen only once. at: the level of the first one
-const LONG_N = 30, LONG_PEAK = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.9 : 1.4;   // works a second at full speed
-function longLoad() {
-  const L = nst.long = { works: [], at: null, busy: 6, since: performance.now() }, list = cascadeWorks();
-  const one = async () => {
-    while (list.length && L.works.length < LONG_N && L.at === null && nst.long === L) {
-      const w = await nstOne(list.pop(), true);
-      if (!w) continue;
-      if (nst.long === L && L.at === null && L.works.length < LONG_N) L.works.push(w); else w.tex.dispose();
-    }
-    L.busy--;
-  };
-  for (let i = 0; i < 6; i++) one();
-}
-function longDrop() { const L = nst.long; nst.long = null; if (L) nstDrop(L.works); }
-const longReady = () => { const L = nst.long; return !!L && L.works.length > 0 && (!L.busy || L.works.length >= LONG_N || L.works.length >= 12 && performance.now() - L.since > 15000); };
-// works a second, s works after the first of them stood in front
-const longPace = (s, calm) => calm + (LONG_PEAK - calm) * ease5((s + 8) / 14);
 async function nstLoad(run) {
   const set = [];
   for (let tries = 0; tries < 12 && set.length < Math.min(NST_SET, nst.list.length); tries++) {
@@ -2060,7 +2031,7 @@ async function nstLoad(run) {
 }
 function nstStart() {
   if (nst.cat === cat) return;   // coming back: it goes on from where it was
-  nst.cat = cat; nst.run++; longDrop();
+  nst.cat = cat; nst.run++;
   nstDrop(nst.deep); nstDrop(nst.near); nstDrop(nst.next);
   nst.deep = nst.near = nst.next = null; nst.at = -1e9; nst.z = 0; nst.stay = 0; nst.show = 0; nst.n = 0;
   nst.list = cascadeWorks();
@@ -2081,8 +2052,6 @@ function nstView(w, h) {
   return { fx, fy, vx: w * (0.5 + sx * fx), vy: h * (0.5 + sy * fy), unit: 0.5 * Math.min(w, h), turn: (nst.win ? 0.045 * near : 0.1) * Math.sin(t * 0.071) };
 }
 function nstWork(level) {
-  const L = nst.long;
-  if (L && L.at !== null && level >= L.at && level < L.at + LONG_N) return L.works[(level - L.at) % L.works.length];
   return (nst.near && level < nst.at ? nst.near : nst.deep)[((level % NST_SET) + NST_SET) % NST_SET];
 }
 // a point (from the vanishing point, y up, in units) as the copy at depth j sees it, measured from the middle of that copy
@@ -2119,29 +2088,13 @@ function nstTick(dt) {
   const near = 1 - Math.exp(-dt * 0.9), on = mouse.in && !isTouch;
   nst.mx += ((on ? mouse.x / innerWidth * 2 - 1 : 0) - nst.mx) * near;
   nst.my += ((on ? 1 - mouse.y / innerHeight * 2 : 0) - nst.my) * near;
-  let step = dt / NST_PACE * (1 + nst.boost);
-  if (mode === 'infinity4') {
-    // calmly through a few works while the next thirty arrive; then the rush, and softly back to calm
-    let L = nst.long;
-    if (L && L.at !== null && nst.z - L.at > LONG_N + 6) { longDrop(); L = null; }
-    if (!L) { longLoad(); L = nst.long; }
-    if (L.at === null && longReady()) L.at = Math.floor(nst.z) + 8;
-    const fast = L.at === null ? 0.5 : 0.5 + (longPace(nst.z - L.at, 0.5) - 0.5) * (1 - ease5((nst.z - L.at - LONG_N + 7) / 10));
-    step = dt * Math.min(Math.max(fast, LONG_PEAK), fast * (1 + nst.boost));
-  }
-  const forward = mode === 'infinity3' || mode === 'infinity4';
+  const step = dt / NST_PACE * (1 + nst.boost);
+  const forward = mode === 'infinity3';
   nst.t += dt; nst.z += forward ? step : -step; nst.stay += step;
   const base = Math.floor(nst.z);
   const V = nstView(innerWidth, innerHeight);
   const fills = j => nstFills(V, j);
-  if (mode === 'infinity4') {
-    // in the middle of the rush nothing else is seen: then the works of the calm stretch are changed
-    const s = nst.long && nst.long.at !== null ? base - nst.long.at : 0;
-    if (s > 9 && s < 18) {
-      if (nst.near) { nstDrop(nst.near); nst.near = null; nst.at = -1e9; }
-      if (nst.next) { nstDrop(nst.deep); nst.deep = nst.next; nst.next = null; nstLoad(nst.run); }
-    }
-  } else if (nst.near) {
+  if (nst.near) {
     // once only one of the two sets can be seen, the other is let go and the works after it are fetched
     const outer = nst.at - base > NST_DEEP, inner = nst.at - base <= 0 && fills(nst.at - base);
     if (outer || inner) {
@@ -2307,10 +2260,11 @@ function nstDraw() {
         uniform float trail;   // how many copies the trail reaches back; its sign: which way they move
         // the light round a copy: the colours of its own edge, run out over the frame; q: the point, d: how far outside
         vec3 halo(vec2 q, float j, float d) {
-          if (j == last && open >= 1.0) return win.x > 0.0 ? vec3(0.0) : vec3(0.32, 0.36, 0.5) * exp(-d / vec3(0.085, 0.065, 0.05));
           vec2 h = half_(j), uv = clamp(local(q, j, h) / h * 0.5 + 0.5, 0.03, 0.97);
           vec3 c = pic(which(j), uv, vec2(0.035, 0.0), vec2(0.0, 0.035));
-          return (c + 0.05) * exp(-d / vec3(0.105, 0.075, 0.055));   // red reaches a little further than blue, like in a lens
+          c = mix(c, vec3(max(c.r, max(c.g, c.b))), 0.25) + 0.02;
+          c *= 0.95 / max(c.r, max(c.g, c.b));   // always light, also round a dark work
+          return c * exp(-d / vec3(0.4, 0.28, 0.2));   // red reaches a little further than blue, like in a lens
         }
         // the bare works at a point, as the trail sees them; a: 0 where there is none
         vec4 bare(vec2 q) {
@@ -2341,7 +2295,7 @@ function nstDraw() {
             vec2 hf = half_(first), of = abs(local(q, first, hf)) - hf;
             float df = length(max(of, 0.0));
             gl_FragColor = vec4(0.0, 0.0, 0.0, 0.6 * exp(-df / 0.1));
-            if (win.x <= 0.0 && df < 0.8) gl_FragColor.rgb = linearToOutputTexel(vec4(halo(q, first, df) * ${NST_GLOW.toFixed(3)} * show, 1.0)).rgb;
+            if (win.x <= 0.0 && df < 0.8) gl_FragColor = vec4(linearToOutputTexel(vec4(halo(q, first, df) * show, 1.0)).rgb, ${NST_GLOW.toFixed(3)} * exp(-df / 0.16) * smoothstep(0.8, 0.5, df));
             return;
           }
           if (j >= last && open >= 1.0) {
@@ -2360,7 +2314,6 @@ function nstDraw() {
           vec2 h1 = half_(j + 1.0), o = abs(local(q, j + 1.0, h1)) - h1;
           float d = (length(max(o, 0.0)) + min(max(o.x, o.y), 0.0)) * S;
           col *= 1.0 - 0.6 * exp(-max(d, 0.0) / 0.06);
-          if (d > 0.0 && d < 0.5) col += halo(q, j + 1.0, d / S) * ${NST_GLOW.toFixed(3)};
           // the trail: where the edges were a moment ago, three faint echoes, each in a slightly different colour
           if (trail != 0.0 && win.x <= 0.0) {
             for (int n = 1; n <= 3; n++) {
