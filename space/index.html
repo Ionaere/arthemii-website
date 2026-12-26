@@ -1590,7 +1590,7 @@ window.__spaceTour = () => tour ? 'on ' + plan.cat + ' ' + plan.i + ' ' + plan.d
 /* ---------- keep it smooth: lower the sharpness a little when the device cannot keep up ---------- */
 // phones have dense screens: never drop below 1.5x there, or everything turns soft
 const PR_MAX = Math.min(devicePixelRatio || 1, 2), PR_MIN = Math.min(1.5, PR_MAX);
-let pr = PR_MAX, prTop = PR_MAX, qN = 0, qT = 0, qWas = 0, qGood = 0, qFixed = false;
+let pr = PR_MAX, prTop = PR_MAX, qN = 0, qT = 0, qWas = 0, qGood = 0, qBad = 0, qFixed = false;
 function setSharpness(v) { pr = v; renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); }
 // Judged over two seconds at a time, and never while pictures are still arriving. A step down that does not make it
 // any faster is taken back for good: then it is not the sharpness that is slow.
@@ -1601,10 +1601,11 @@ function adaptQuality(dt) {
   const each = qT / qN, before = qWas;
   qN = qT = qWas = 0;
   if (before && each > before * 0.9) { qFixed = true; setSharpness(pr + 0.25); return; }
-  if (each > 0.024) {
+  if (each <= 0.03) qBad = 0;
+  if (each > 0.03) {
     qGood = 0;
-    if (!qFixed && pr > PR_MIN) { qWas = each; prTop = pr; setSharpness(Math.max(PR_MIN, pr - 0.25)); }
-  } else if (each < 0.0185 && pr < Math.min(PR_MAX, prTop) && ++qGood > 4) { qGood = 0; prTop = pr + 0.25; setSharpness(prTop); }
+    if (++qBad > 1 && !qFixed && pr > PR_MIN) { qWas = each; prTop = pr; setSharpness(Math.max(PR_MIN, pr - 0.25)); }
+  } else if (each < 0.022 && pr < Math.min(PR_MAX, prTop) && ++qGood > 2) { qGood = 0; prTop = pr + 0.25; setSharpness(prTop); }
 }
 
 /* ---------- loop ---------- */
