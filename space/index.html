@@ -669,7 +669,7 @@ function chainStart(which) {
   } else {
     if (inf.inner) { infDrop(inf.inner); inf.inner = null; }
     inf.at = 1e9; inf.show = 1; inf.boost = 0;
-    inf.first = Math.floor(inf.z) + 5; inf.last = inf.first + Math.round(freeVary(6, 4, 8));
+    inf.first = Math.floor(inf.z) + 5; inf.last = inf.first + Math.round(freeVary(5, 4, 6));
   }
 }
 const chainDraw = () => free.chain === 'inf2' ? infDraw() : nstDraw();
@@ -683,8 +683,9 @@ function chainTick(dt) {
     if (free.over || nstFills(V, nst.first - base)) free.over += dt;
     done = nst.last - base <= 0 && nstFills(V, nst.last - base);
   } else {
-    const calm = ease5(free.over / 4), swing = 1 - 0.6 * Math.cos(2 * Math.PI * (inf.z - 0.08));
-    inf.t += dt; inf.z += dt * ((1 - calm) / (1.2 + 0.8 * ease5(1.5 - (inf.first - inf.z))) + calm * swing / (6.5 * free.pace));
+    // infinity 2 comes softly: its works grow much more from one to the next, so it needs far more time than infinity 3
+    const calm = ease5(free.over / 9), swing = 1 - 0.45 * Math.cos(2 * Math.PI * (inf.z - 0.08));
+    inf.t += dt; inf.z += dt * ((1 - calm) / (2 + 5 * ease5((3.6 - (inf.first - inf.z)) / 2.8)) + calm * swing / (10 * Math.max(0.85, free.pace)));
     const V = infView(innerWidth, innerHeight), base = Math.floor(inf.z);
     if (free.over || (inf.z - inf.first > 1.6 && infFills(V, inf.first - base + INF_OUT, inf.last - base + INF_OUT))) free.over += dt;
     const i = inf.last - base + INF_OUT;
@@ -1007,6 +1008,7 @@ async function build(data) {
   scene.add(title);
   applyCatScene();
   buildRoom();   // prism view: no star dots, only the works and their reflections
+  if (mode === 'free') freeStart('prism');   // opened straight in freestyle: the journey draws its first steps
   applyMode();
   // Start just outside the cloud of works, looking into it
   camera.position.set(0, 0, Math.min(RADIUS + 7, ROOM_IN - 1));
