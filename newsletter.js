@@ -6,8 +6,9 @@
  * Every address goes into a private Google Sheet through a Google Apps Script web app
  * bound to that sheet. ENDPOINT is the web app's address (ends in /exec).
  *
- * Closing the card hides it until the next visit; after the third time it no longer shows
- * by itself. Subscribing hides it for good.
+ * The card shows by itself at most once per visit and four times in all: on the first two
+ * visits, on the 13th visit after that and on the 20th after that. Subscribing hides it for good.
+ * (A visit is one browser tab, until it is closed.)
  */
 (function () {
   'use strict';
@@ -18,7 +19,7 @@
 
   var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxFUYR02HnZDe_4N9f9iT3pA32fqNuQTpd1zT-VfbVqRjQjGPQlYyWu33tNpgeKaIQ-/exec';
   var STAY = 15;                // shows after 15 seconds on the site, counted across pages
-  var CLOSES = 3;               // closed this many times: no longer shows by itself
+  var WAIT = [1, 1, 13, 20];    // each showing by itself: on which visit after the one before
   var KEY = 'ionaere-newsletter';
   var TIME = 'ionaere-newsletter-time';
 
@@ -26,8 +27,11 @@
   var BASE = me.replace(/[?#].*$/, '').replace(/[^\/]*$/, '') || '/';
   function t(s) { return window.I18N ? window.I18N.t(s) : s; }
   function read() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
-  // How often the card has been closed (before, the time of the one closing was kept: counts as one)
-  function closes() { var n = +read() || 0; return n > 1000 ? 1 : n; }
+  // Kept as "showings/visits since the last one"; the first version kept a time or a number of closings
+  function past() {
+    var p = read().split('/'), n = +p[0] || 0;
+    return p.length > 1 ? { shown: n, visits: +p[1] || 0 } : { shown: n > 1000 ? 1 : Math.min(n, 2), visits: 0 };
+  }
   function save(v) { try { localStorage.setItem(KEY, v); } catch (e) {} }
 
   var css = document.createElement('style');
@@ -57,7 +61,7 @@
     '@media print{.nl{display:none}}';
   document.head.appendChild(css);
 
-  var box = null, form, input, btn, hp, status, back = null, started = 0, bySelf = false;
+  var box = null, form, input, btn, hp, status, back = null, started = 0;
 
   function say(text, isError) {
     status.textContent = t(text);
@@ -92,7 +96,9 @@
 
   function open(byHand) {
     stop();
-    bySelf = !byHand;
+    // Not again in this visit; a showing by itself counts
+    try { sessionStorage.setItem(TIME, 'shown'); } catch (e) {}
+    if (!byHand) save(past().shown + 1 + '/0');
     if (!box) build();
     input.setAttribute('aria-label', t('Your email'));
     box.querySelector('.nl__close').setAttribute('aria-label', t('Close'));
@@ -105,10 +111,6 @@
 
   function close() {
     box.classList.remove('is-open');
-    // Only a card that came by itself counts
-    if (bySelf && read() !== 'done') save(String(closes() + 1));
-    bySelf = false;
-    try { sessionStorage.setItem(TIME, 'closed'); } catch (e) {}
     if (back) { back.focus({ preventScroll: true }); back = null; }
   }
 
@@ -172,9 +174,15 @@
       link.addEventListener('click', function () { open(true); });
       nav.appendChild(link);
     }
-    var closed = false;           // closed earlier in this visit
-    try { closed = sessionStorage.getItem(TIME) === 'closed'; } catch (e) {}
-    if (closed || read() === 'done' || closes() >= CLOSES) return;
+    if (read() === 'done') return;
+    var visit = null, p = past();
+    try { visit = sessionStorage.getItem(TIME); } catch (e) {}
+    if (visit === null) {
+      p.visits++;
+      save(p.shown + '/' + p.visits);
+      try { sessionStorage.setItem(TIME, '0'); } catch (e) {}
+    }
+    if (visit === 'shown' || !(p.visits >= WAIT[p.shown])) return;
     timer = setInterval(tick, 1000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
