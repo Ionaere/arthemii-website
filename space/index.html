@@ -333,9 +333,36 @@ function addFrame(it, x, y, z, phase) {
   floaters.push(o);
   return o;
 }
-function setSize(o, w, h) {
-  const s = Math.min(FRAME_MAXW / w, FRAME_MAXH / h);
-  const fw = w * s, fh = h * s;
+const fitted = (w, h) => { const s = Math.min(FRAME_MAXW / w, FRAME_MAXH / h); return [w * s, h * s]; };
+function setSize(o, w, h) { setFrame(o, ...fitted(w, h)); }
+// Another picture for a work (sharper, smaller, or its film): never a cut, the old one melts into the new one, and the frame
+// changes its shape just as softly. gone: called when nothing of the old one is seen any more
+const melts = [];
+function swapPic(o, mat, geo, w, h, gone) {
+  const old = o.pic.material, to = fitted(w, h);
+  const end = () => { if (old !== placeholderMat && !(o.small && old === o.small.mat)) old.dispose(); if (gone) gone(); };
+  if (!o.group.visible || !old.map) { o.pic.material = mat; o.pic.geometry = geo; setFrame(o, ...to); end(); return; }
+  const m = new THREE.Mesh(o.pic.geometry, new THREE.MeshBasicMaterial({ map: old.map, toneMapped: false, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+  m.position.z = 0.003; m.scale.set(o.w, o.h, 1);
+  o.group.add(m);
+  o.pic.material = mat; o.pic.geometry = geo;
+  for (const x of melts) if (x.o === o) x.to = null;   // only the newest one shapes the frame
+  melts.push({ o, m, t: 0, from: [o.w, o.h], to, end });
+}
+function meltTick(dt) {
+  for (let i = melts.length - 1; i >= 0; i--) {
+    const x = melts[i];
+    x.t = Math.min(1, x.t + dt / 0.9);
+    const k = x.t * x.t * (3 - 2 * x.t);
+    x.m.material.opacity = 1 - k;
+    if (x.to) setFrame(x.o, x.from[0] + (x.to[0] - x.from[0]) * k, x.from[1] + (x.to[1] - x.from[1]) * k);
+    x.m.scale.set(x.o.w, x.o.h, 1);
+    if (x.t < 1) continue;
+    x.o.group.remove(x.m); x.m.material.dispose(); x.end();
+    melts.splice(i, 1);
+  }
+}
+function setFrame(o, fw, fh) {
   o.w = fw; o.h = fh;
   o.pic.scale.set(fw, fh, 1);
   o.back.scale.set(fw + 0.08, fh + 0.08, 1);
@@ -707,7 +734,7 @@ const thumbs = {
       if (!at) continue;
       const g = plane.clone(), uv = g.attributes.uv, x = at[0] % cols, y = Math.floor(at[0] / cols), e = 1.5 / cell;   // a hair inside, so no neighbour shines in
       for (let i = 0; i < uv.count; i++) uv.setXY(i, (x + e + uv.getX(i) * (1 - 2 * e)) / cols, 1 - (y + 1 - e - uv.getY(i) * (1 - 2 * e)) / rows);
-      o.small = { g, mat };
+      o.small = { g, mat, r: at[1] };
       if (o.pic.material !== placeholderMat || o.state === 'ready') continue;
       o.pic.geometry = g; o.pic.material = mat;
       setSize(o, at[1], 1);
@@ -1442,10 +1469,8 @@ function loadImage(o) {
     settle(tex, () => {
       if (o.state !== 'loading') { tex.dispose(); return; }
       o.tex = tex;
-      if (!o.video) o.pic.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
-      o.pic.geometry = plane;   // no longer the small picture from the sheet
       const im = tex.image;
-      setSize(o, im.width || 4, im.height || 3);
+      if (!o.vtex) swapPic(o, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }), plane, im.width || 4, im.height || 3);
       showWork(o);
       o.state = 'ready';
     });
@@ -1457,27 +1482,24 @@ function upgradeImage(o) {
   o.hiState = 'loading';
   picture(asset(o.hi), tex => { tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4; settle(tex, () => {
     if (o.state !== 'ready' || o.hiState !== 'loading' || o.video) { tex.dispose(); return; }
-    if (o.tex) o.tex.dispose();
+    const was = o.tex;
     o.tex = tex;
-    const old = o.pic.material;
-    o.pic.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
-    if (old !== placeholderMat) old.dispose();
+    swapPic(o, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }), plane, tex.image.width || 4, tex.image.height || 3, () => { if (was) was.dispose(); });
     o.hiState = 'ready';
   }); }, undefined, () => { o.hiState = 'failed'; });
 }
 // a work without its own picture: the small one from the sheet, or nothing at all
-function restPic(o) {
-  const old = o.pic.material;
-  if (old !== placeholderMat && !(o.small && old === o.small.mat)) old.dispose();
-  o.pic.material = o.small ? o.small.mat : placeholderMat;
-  o.pic.geometry = o.small ? o.small.g : plane;
-  if (!o.small) o.group.visible = false;
+function restPic(o, gone) {
+  if (o.tex) swapPic(o, new THREE.MeshBasicMaterial({ map: o.tex, toneMapped: false }), plane, o.tex.image.width || 4, o.tex.image.height || 3, gone);
+  else if (o.small) swapPic(o, o.small.mat, o.small.g, o.small.r, 1, gone);
+  else { o.group.visible = false; swapPic(o, placeholderMat, plane, o.w, o.h, gone); }
 }
 function unloadImage(o) {
   o.hiState = null;
   if (o.state === 'ready' || o.state === 'loading') {
-    if (o.tex) { o.tex.dispose(); o.tex = null; }
-    if (!o.video) restPic(o);
+    const was = o.tex;
+    o.tex = null;
+    if (was && !o.vtex) restPic(o, () => was.dispose()); else if (was) was.dispose();
     o.state = 'idle';
   }
 }
@@ -1493,13 +1515,19 @@ function startVideo(o) {
   o.video = v;
   v.addEventListener('canplay', () => { if (o.video === v && v.paused) playV(v); });
   v.addEventListener('loadeddata', () => {
-    if (o.video !== v) return;
-    const vt = new THREE.VideoTexture(v);
-    vt.colorSpace = THREE.SRGBColorSpace;
-    o.vtex = vt;
-    o.pic.material = new THREE.MeshBasicMaterial({ map: vt, toneMapped: false }); o.pic.geometry = plane;
-    if (v.videoWidth) setSize(o, v.videoWidth, v.videoHeight);
-    showWork(o);
+    // only when a picture of the film is really there (before that it would be a black hole), it melts out of the photo
+    const hang = () => {
+      if (o.video !== v || o.vtex) return;
+      const vt = new THREE.VideoTexture(v);
+      vt.colorSpace = THREE.SRGBColorSpace;
+      vt.needsUpdate = true;
+      renderer.initTexture(vt);
+      o.vtex = vt;
+      swapPic(o, new THREE.MeshBasicMaterial({ map: vt, toneMapped: false }), plane, v.videoWidth || o.w, v.videoHeight || o.h);
+      showWork(o);
+    };
+    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(hang);
+    else { const see = () => { if (o.video !== v) return; if (v.currentTime > 0.05) hang(); else setTimeout(see, 60); }; see(); }
   }, { once: true });
   playV(v);
 }
@@ -1507,9 +1535,9 @@ function stopVideo(o) {
   if (!o.video) return;
   const v = o.video; o.video = null;
   v.pause(); v.removeAttribute('src'); v.load(); v.remove();
-  if (o.vtex) { o.vtex.dispose(); o.vtex = null; }
-  restPic(o);
-  if (o.tex) { o.pic.material = new THREE.MeshBasicMaterial({ map: o.tex, toneMapped: false }); o.pic.geometry = plane; o.group.visible = true; }
+  const film = o.vtex;
+  o.vtex = null;
+  if (film) restPic(o, () => film.dispose());   // its last picture melts back into the photo
 }
 let lastStream = 0;
 // opening: the first works are about to come, and there is nothing in the prism yet that could be seen in the window
@@ -1528,7 +1556,7 @@ function stream(now) {
     if (dist < near_) want.push(o);
     else if (dist > far_) unloadImage(o);
     if (o.clip) {
-      if (dist < PLAY_R) near.push([dist, o]);
+      if (dist < PLAY_R) near.push([dist - (o.video ? 2.5 : 0), o]);   // what plays goes on playing, so films do not start and stop all the time
       else if (dist > STOP_R && o !== tgt) stopVideo(o);
     }
   }
@@ -2670,6 +2698,7 @@ function tick(at) {
   tickAt = at;
   tickStep = Math.abs(raw - tickStep) < 0.012 ? tickStep + (raw - tickStep) * 0.15 : raw;
   const dt = tickStep;
+  meltTick(dt);
   const now = performance.now();
   arrive();
   if (mode === 'cascade') { cascadeTick(dt); requestAnimationFrame(tick); return; }
