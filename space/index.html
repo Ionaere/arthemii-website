@@ -507,7 +507,7 @@ function updateReflections() {
    cosmos  — the open black cosmos with stars and a faint haze, as the space first was
    kaleido — a three-mirror kaleidoscope: the view is folded into a triangle and mirrored in its three sides
    fractal — the glass prism seen through soft, curved mirrors: works clear ahead, mirrored copies flowing round them
-   free    — freestyle: one endless journey through the prism, the kaleidoscope, the fractal and infinities 2 and 3, in random order
+   free    — freestyle: one endless journey through the prism, the kaleidoscope, the fractal and the three infinities, in random order
    infinity — screen facing screen: works hold works that hold works, all moving away without end
    infinity2 — you fly forward from work to work, and each one is uncovered in turn
    infinity3 — like infinity, but flying forward, into the depth */
@@ -617,12 +617,14 @@ MODES.forEach((m, i) => {
 // the edge of the screen one after another and close round the middle; then they slide out again while the rings of the
 // fractal close in from the corners and the facets of the prism melt into one curved mirror. Out of the depth quickly
 // grows a chain of works holding works (infinity 2 or 3) and covers everything; you fly through it, and at its end a
-// window opens into the prism or the fractal. What comes next is drawn by lot every time.
+// window opens into the prism or the fractal. Infinity 1 is the same thing backwards: the space draws away from you into a
+// window, works close in round it from behind you, and at last they all shrink into a point of the next space. What comes next is drawn by lot every time.
 const FREE_NEXT = {              // what may follow what: the kaleidoscope is only a glimpse between the prism and the fractal
-  prism: ['fractal', 'kaleido', 'inf2', 'inf3'], fractal: ['prism', 'kaleido', 'inf2', 'inf3'], kaleido: ['prism', 'fractal'], inf2: ['prism', 'fractal'], inf3: ['prism', 'fractal']
+  prism: ['fractal', 'kaleido', 'inf1', 'inf2', 'inf3'], fractal: ['prism', 'kaleido', 'inf1', 'inf2', 'inf3'], kaleido: ['prism', 'fractal'], inf1: ['prism', 'fractal'], inf2: ['prism', 'fractal'], inf3: ['prism', 'fractal']
 };
 const FREE_HOLD = 9;             // seconds the prism and the fractal stay whole (the kaleidoscope does not stay at all)
 const FREE_GLIMPSE = 0.5;        // the kaleidoscope only begins to close: half way, then it turns into the next form
+const isChain = m => m.startsWith('inf');
 const freeFlow = (a, b) => b === 'kaleido' ? (free.n < FREE_USUAL ? 6 : 16) : a === 'kaleido' ? 8 : 14;   // seconds one form takes to flow into the other
 // The first two passes keep the usual times; from the third on every pass draws its own: how long a form stays, how
 // slowly it flows into the next, how fast you glide among the works, how long and how fast a chain is.
@@ -666,7 +668,7 @@ function freeShape() {
   const a = free.form;
   let b = free.next, out, into;
   if (free.chain) { b = free.to; into = ease5(free.over / 3); out = 1 - into; }   // changes unseen, behind the chain
-  else if (b === 'inf2' || b === 'inf3') { out = 1; into = 0; }
+  else if (isChain(b)) { out = 1; into = 0; }
   else { const x = (free.t - free.hold) / free.flow; out = 1 - ease5(x / 0.8); into = ease5((x - 0.2) / 0.8); }   // the old form is still leaving when the new one arrives
   const part = m => a === m && b === m ? 1 : a === m ? out : b === m ? into : 0;
   free.kal = part('kaleido') * free.peak; free.fr = part('fractal');
@@ -676,7 +678,7 @@ function freeTick(dt) {
   free.t += dt;
   const a = free.form, b = free.next;
   if (free.chain) chainTick(dt);
-  else if (b === 'inf2' || b === 'inf3') {
+  else if (isChain(b)) {
     const works = b === 'inf2' ? inf : nst;
     if (b === 'inf2') infStart(); else nstStart();   // its works are loaded in good time
     if (free.t > free.hold) {
@@ -691,13 +693,20 @@ function freeTick(dt) {
   freeApply();
 }
 function chainStart(which) {
-  free.chain = which; free.over = 0; free.seen[which] = ++free.n;
+  free.chain = which; free.over = 0; free.t = 0; free.seen[which] = ++free.n;
   free.to = freeDraw(which);
   free.pace = freeVary(1, 0.6, 1.6);
-  if (which === 'inf3') {
+  if (which !== 'inf2') {
     if (nst.near) { nstDrop(nst.near); nst.near = null; }
     nst.at = -1e9; nst.show = 1; nst.boost = 0;
     nst.first = Math.floor(nst.z) + 8; nst.last = nst.first + Math.round(freeVary(7, 5, 11));   // it starts a few pixels wide; usually seven works, then the window
+    if (which === 'inf1') {
+      // it starts with the window: the first size at which it just fills the screen, so nothing is to be seen of it yet
+      const V = nstView(innerWidth, innerHeight), base = Math.floor(nst.z);
+      let j = 1;
+      while (j > -12 && !nstFills(V, j)) j--;
+      nst.last = base + j; nst.first = nst.last - Math.round(freeVary(8, 8, 11));
+    }
   } else {
     if (inf.inner) { infDrop(inf.inner); inf.inner = null; }
     inf.at = 1e9; inf.show = 1; inf.boost = 0;
@@ -709,7 +718,13 @@ const chainPick = (x, y) => free.chain === 'inf2' ? infPick(x, y) : nstPick(x, y
 function chainTick(dt) {
   // quickly until the chain covers what is behind it, then at the calm pace of the flight
   let done = false;
-  if (free.chain === 'inf3') {
+  if (free.chain === 'inf1') {
+    // softly out of standstill, calmly while the works fill the screen, and quickly once they are drawing together
+    const gone = nst.first - nst.z, soft = 0.06 + 0.94 * ease5(free.t / 5);
+    nst.t += dt; nst.z -= dt * soft / (3.4 * free.pace + (1.2 - 3.4 * free.pace) * ease5((gone + 1.5) / 4));
+    if (nst.last - nst.z > 4.2) free.over += dt;   // the window is tiny now: behind it the next space gets ready
+    done = nst.first - nst.z > 8;
+  } else if (free.chain === 'inf3') {
     if (!nst.deep) { if (free.t > 5) { free.chain = null; free.over = free.t = 0; nstFree(); } return; }   // nothing came: then the prism after all
     nst.show = Math.min(1, nst.show + dt / 0.4);
     nst.t += dt; nst.z += dt / (0.9 + 0.5 * ease5((5.5 - (nst.first - nst.z)) / 3) + (3.4 * free.pace - 1.4) * ease5(free.over / 5));
@@ -729,7 +744,7 @@ function chainTick(dt) {
   // through the window: this is the next form already. The next time other works come
   const which = free.chain;
   freeEnter(free.to);
-  if (which === 'inf3') {
+  if (which !== 'inf2') {
     nstFree();
     if (nst.next) { nstDrop(nst.deep); nst.deep = nst.next; nst.next = null; nstLoad(nst.run); }
   } else {
@@ -1983,8 +1998,8 @@ function infView(w, h) {
     const work = (late ? inf.inner : inf.cur)[slot], spot = INF_SPOTS[((level % 4) + 4) % 4];
     const o = work.h.map((half, k) => spot[k] * Math.max(0, half - INF_S * small[k] - 0.03)), side = Math.sign(spot[0]);
     o[0] += (side * (work.h[0] + INF_S * small[0] + 0.05) - o[0]) * infAside(ph - (i - INF_OUT));
-    // the window at the end of a chain opens round its middle, and before the chain begins nothing pulls the view aside
-    c = level >= inf.last ? [0, 0] : level < inf.first ? c.map(x => INF_S * x) : o.map((x, k) => x + INF_S * c[k]);
+    // the window at the end of a chain stands still in the middle of the last work and simply grows towards you; before the chain begins nothing pulls the view aside
+    c = level >= inf.last - 1 ? [0, 0] : level < inf.first ? c.map(x => INF_S * x) : o.map((x, k) => x + INF_S * c[k]);
     small = work.h;
     L[i] = { work, c, h: work.h, n: slot + (late ? INF_SET : 0) };
   }
