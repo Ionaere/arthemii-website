@@ -789,11 +789,11 @@ function chainTick(dt) {
     if (past.form) free.over += dt;
     done = nst.first - nst.z > 8;
   } else if (free.chain === 'inf3') {
-    if (!nst.deep) { if (free.t > 5) { free.chain = null; free.over = free.t = 0; nstFree(); } return; }   // nothing came: then the prism after all
+    if (!nst.deep) { if (free.t > (nst.win ? 15 : 5)) { free.chain = null; free.over = free.t = 0; nstFree(); } return; }   // nothing came: then the prism after all
     if (INTRO) stampTick();
     // everything comes at once: the works, the window and the name
     if (nst.win && !nst.show && performance.now() - thumbs.since < 4000 && (!thumbs.over && !(thumbs.on && mirrorsDone > 1) || INTRO && !stamp.tex && !stamp.done)) { free.t = 0; return; }
-    nst.show = Math.min(1, nst.show + dt / 0.4);
+    nst.show = nst.win ? 1 : Math.min(1, nst.show + dt / 0.4);   // in the opening the works stand there with the window, not after it
     if (nst.win) freeWindow(dt);
     nst.t += dt; nst.z += dt * (nst.win ? nst.go : 1) / (0.9 + 0.5 * ease5((5.5 - (nst.first - nst.z)) / 3) + (3.4 * free.pace - 1.4) * ease5(free.over / 5));
     const V = nstView(innerWidth, innerHeight), base = Math.floor(nst.z);
@@ -1290,6 +1290,8 @@ function pane() {
 }
 function present() {
   if (isEndless(mode)) { if (mode === 'infinity2') infDraw(); else nstDraw(); return; }
+  // the opening begins with the works: until they are there, the prism is not shown by itself, either
+  if (mode === 'free' && free.chain === 'inf3' && nst.win && !(nst.deep && nst.show > 0)) { renderer.setRenderTarget(null); renderer.clear(); return; }
   if (opening()) { soak.lift = soak.solid = 1; renderer.clear(); if (nst.deep) { nstDraw(); stampDraw(); } return; }   // nothing behind them can be seen yet
   if (kalLike(mode)) {
     if (past.form && !(mode === 'free' && free.chain === 'inf1')) past.form = null;
@@ -2093,13 +2095,29 @@ const NST_DEEP = 10;             // how many copies deep nothing can be told apa
 // first, last: in freestyle the works are a chain; outside its first and inside its last one you see the space behind
 const nst = { win: false, open: 1, first: -1e9, last: 1e9, cat: null, list: [], n: 0, deep: null, near: null, next: null, at: -1e9, z: 0, t: Math.random() * 60, stay: 0, show: 0, run: 0, boost: 0, mx: 0, my: 0, gl: null };
 const nstDrop = set => { if (set) new Set(set.map(w => w.tex)).forEach(t => t.dispose()); };
-const nstOne = it => new Promise(done => picture(asset(it.hi || it.img), tex => {
+const nstGet = url => new Promise(done => picture(asset(url), tex => {
   const ratio = tex.image.width / tex.image.height, a = Math.sqrt(ratio);
   if (ratio > 2.1 || ratio < 0.5) { tex.dispose(); done(null); return; }   // a long strip would not fit into the others
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
-  settle(tex, () => done({ it, tex, h: [a, 1 / a] }));   // half width and half height: every work gets the same area
+  settle(tex, () => done({ tex, h: [a, 1 / a] }));   // half width and half height: every work gets the same area
 }, undefined, () => done(null)));
+// the large picture; if it takes longer than 1.5 seconds, the smaller one comes along as well, and the first to arrive is taken
+const nstOne = it => new Promise(done => {
+  let over = false, waiting = 0, small = !it.hi;
+  const get = url => {
+    waiting++;
+    nstGet(url).then(w => {
+      waiting--;
+      if (over) { if (w) w.tex.dispose(); return; }
+      if (!w && !small) { spare(); return; }   // the large one is missing
+      if (w || !waiting) { over = true; clearTimeout(late); done(w && { ...w, it }); }
+    });
+  };
+  const spare = () => { if (!small && !over) { small = true; get(it.img); } };
+  const late = setTimeout(spare, 1500);
+  get(it.hi || it.img);
+});
 async function nstLoad(run) {
   const set = [];
   for (let tries = 0; tries < 12 && set.length < Math.min(NST_SET, nst.list.length); tries++) {
