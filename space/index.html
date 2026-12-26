@@ -591,16 +591,26 @@ const glass = {
       const vec3 LEAD = vec3(0.006, 0.005, 0.010);
       // exactly up to the edge of the mirror; along it a touch darker, so the cut is smooth on both sides
       float seam() {
-        if (min(cut.x, min(cut.y, cut.z)) < 0.0) discard;
         vec3 px = cut / max(fwidth(cut), vec3(1e-6));
-        return smoothstep(0.0, 1.2, min(px.x, min(px.y, px.z)));
+        float in_ = min(px.x, min(px.y, px.z));
+        if (in_ < -0.6) discard;   // two mirrors overlap by half a pixel, so nothing ever shines through between them
+        return smoothstep(0.0, 1.2, in_);
+      }
+      const float FINE = ${(FINE * 2).toFixed(3)};
+      vec3 average(vec2 c) {
+        vec2 a = vec2(c.x + 0.5, grid.y - c.y - 0.5);
+        return 0.25 * (textureLod(sheet, (a + vec2(0.22, 0.22)) / grid.xy, 5.0).rgb + textureLod(sheet, (a + vec2(-0.22, 0.22)) / grid.xy, 5.0).rgb + textureLod(sheet, (a + vec2(0.22, -0.22)) / grid.xy, 5.0).rgb + textureLod(sheet, (a - vec2(0.22, 0.22)) / grid.xy, 5.0).rgb);
       }
       // a piece of a work from the sheet; at: 0 to 1 across it, dx and dy: how far that goes from pixel to pixel
       vec3 piece(float n, vec2 at, vec2 dx, vec2 dy) {
         vec2 c = vec2(mod(n, grid.x), floor(n / grid.x));
-        float e = 1.0 / grid.z, most = 0.1 / max(0.1, max(length(dx), length(dy)));
+        dx *= FINE; dy *= FINE;
+        float e = 1.0 / grid.z, wide = max(length(dx), length(dy)), most = 0.1 / max(0.1, wide);
         vec2 uv = vec2(c.x + mix(e, 1.0 - e, at.x), grid.y - c.y - 1.0 + mix(e, 1.0 - e, at.y)) / grid.xy;
-        return textureGrad(sheet, uv, dx * most / grid.xy, dy * most / grid.xy).rgb;
+        vec3 seen = textureGrad(sheet, uv, dx * most / grid.xy, dy * most / grid.xy).rgb;
+        // seen so flat or so small that whole works fall into one pixel: its average colour instead of sparks
+        float k = smoothstep(0.08, 0.35, wide);
+        return k > 0.0 ? mix(seen, average(c), k) : seen;
       }`;
     const make = (verts, vertexShader, fragmentShader) => {
       const g = new THREE.InstancedBufferGeometry();
@@ -632,7 +642,7 @@ const glass = {
         // every facet is cut into triangles, some finer, some coarser; each shows a piece of a work, turned its own way
         float n = 1.0 + floor(hash(float(other)) * 2.99);
         vec3 g = share * n, k = floor(g), f = g - k, w = max(fwidth(g), vec3(1e-6)), px = min(f, 1.0 - f) / w;
-        edge = min(edge, smoothstep(0.0, 1.2, min(px.x, min(px.y, px.z))));
+        edge = min(edge, max(smoothstep(0.0, 1.2, min(px.x, min(px.y, px.z))), smoothstep(0.08, 0.3, max(w.x, max(w.y, w.z)))));   // panes of a few pixels have no seams
         float id = float(other) * 61.0 + k.x * 7.0 + k.y * 53.0 + k.z * 19.0;
         int pick = int(hash(id) * picks);
         vec4 work = texelFetch(works, ivec2(pick, 2), 0);   // cell, ratio
@@ -1115,7 +1125,7 @@ const FR_WAVE_GLSL = FR_WAVES.map(w => `vec2(${w[0].toFixed(3)}, ${w[1].toFixed(
 function ensureKal() {
   renderer.getDrawingBufferSize(kalSize);
   if (!kal) {
-    const rt = new THREE.WebGLRenderTarget(kalSize.x, kalSize.y, { type: THREE.HalfFloatType, samples: isTouch ? 2 : 4 });
+    const rt = new THREE.WebGLRenderTarget(kalSize.x, kalSize.y, { type: THREE.HalfFloatType, samples: 4 });
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         tDiffuse: { value: rt.texture }, close: { value: null }, closeAt: { value: new THREE.Vector4() }, closeBy: { value: 0 }, res: { value: new THREE.Vector2() }, r: { value: 100 }, rot: { value: 0 }, spin: { value: 0 },
@@ -2196,7 +2206,8 @@ window.__spaceTour = () => tour ? 'on ' + plan.cat + ' ' + plan.i + ' ' + plan.d
 // phones have dense screens: never drop below 1.5x there, or everything turns soft
 let PR_MAX = prMost();
 const PR_MIN = Math.min(1, PR_MAX);
-let pr = PR_MAX, prTop = PR_MAX, qN = 0, qT = 0, qWas = 0, qBad = 0, qFixed = false;
+let wideWas = innerWidth, highWas = innerHeight;
+let pr = PR_MAX, prTop = PR_MAX, qN = 0, qT = 0, qWas = 0, qBad = 0, qFixed = false, qThirty = 0;
 function setSharpness(v) { pr = v; renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); }
 // Judged over two seconds at a time, and never while pictures are still arriving. A step down that does not make it
 // any faster is taken back for good: then it is not the sharpness that is slow.
@@ -2206,8 +2217,9 @@ function adaptQuality(dt) {
   if (qT < 2) return;
   const each = qT / qN, before = qWas;
   qN = qT = qWas = 0;
+  if (Math.abs(each - 1 / 30) < 0.0015 && ++qThirty > 1) { qFixed = true; return; }   // exactly 30 a second: that is the phone saving power, not too much to draw
   if (each > 0.0205 && cubeEase < (glass.on ? 1 : 2)) { if (++qBad > 1) { cubeEase++; qBad = 0; } return; }
-  if (before && each > before * 0.9) { qFixed = true; setSharpness(pr + 0.25); return; }
+  if (before && each > before * 0.9) { qFixed = true; return; }   // that did not help: then it stays as it is, every change can be seen
   if (each <= 0.023) qBad = 0;
   if (each > 0.023) {
     if (++qBad > 1 && !qFixed && pr > PR_MIN) { qWas = each; prTop = pr; setSharpness(Math.max(PR_MIN, pr - 0.25)); }
@@ -2330,6 +2342,9 @@ addEventListener('pointercancel', endCascDrag);
    the next, and so on without end. Three works take turns, repeating themselves into the depth, and all of them move
    away from you, while the next copy keeps arriving from behind you. After a while the next three follow them in.
    Infinity 3 is the same picture flown the other way, forward, into the depth: there the next three grow out of it. */
+// 0.5: every detail exactly as fine as the pixels. Fine lines in stained glass sparkle then while they move, most of all on the small dense
+// screens of phones; a little more takes them together softly
+const FINE = isTouch ? 0.95 : 0.6;
 const NST_S = 0.56;              // each copy is this much smaller than the one that holds it
 const NST_ASIDE = 0.8;           // how far to the side the depth lies: 0 the middle, 1 the very edge of the works
 const NST_PACE = 4.5;            // seconds for a copy to shrink into the next one's place
@@ -2589,6 +2604,7 @@ function nstDraw() {
         uniform vec2 hs[${NST_VIEW}]; uniform vec2 f; uniform vec2 v;
         uniform float unit; uniform float ang; uniform float ph; uniform float first; uniform float last; uniform float show;
         const float S = ${NST_S.toFixed(4)};
+        const float CALM = ${FINE.toFixed(3)};
         vec2 local(vec2 q, float j, vec2 h) {
           float e = ph - j, k = pow(S, e), a = ang * e, c = cos(a) * k, s = sin(a) * k;
           return vec2(c * q.x - s * q.y, s * q.x + c * q.y) + f * h;
@@ -2614,7 +2630,7 @@ function nstDraw() {
             j -= 1.0; h = half_(j); p = local(q, j, h);
           }
           float g = pow(S, ph - j) / unit;       // size of one pixel in this copy
-          vec2 uv = p / h * 0.5 + 0.5, dx = vec2(g * 0.5 / h.x, 0.0), dy = vec2(0.0, g * 0.5 / h.y);
+          vec2 uv = p / h * 0.5 + 0.5, dx = vec2(g * CALM / h.x, 0.0), dy = vec2(0.0, g * CALM / h.y);
           if (j < first) {
             // before the chain begins: the space behind, right up to the clean edge of the first work
             vec2 hf = half_(first), of = abs(local(q, first, hf)) - hf;
@@ -2835,7 +2851,7 @@ function infDraw() {
             gl_FragColor = vec4(EDGE, 1.0 - smoothstep(0.01, 0.01 + 1.5 * g, min(rw.x, rw.y)));
             return;
           }
-          vec3 col = pic(int(wn[i] + 0.5), p / h * 0.5 + 0.5, vec2(g * 0.5 / h.x, 0.0), vec2(0.0, g * 0.5 / h.y));
+          vec3 col = pic(int(wn[i] + 0.5), p / h * 0.5 + 0.5, vec2(g * ${FINE.toFixed(3)} / h.x, 0.0), vec2(0.0, g * ${FINE.toFixed(3)} / h.y));
           if (i < ${INF_N - 1}) {
             // the clean edges of the works in front of it; no shadow, no halo
             vec2 o = abs(q * k / S + lv[i + 1].xy) - lv[i + 1].zw;
@@ -2986,6 +3002,8 @@ function tick(at) {
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  if (innerWidth === wideWas && Math.abs(innerHeight - highWas) < 1) return;
+  wideWas = innerWidth; highWas = innerHeight;
   PR_MAX = prTop = prMost(); pr = Math.min(pr, PR_MAX); qFixed = false; qN = qT = qWas = 0;
   setSharpness(pr);
   if (mode === 'cascade') { if (cascadeCount() !== cascade.cols.length) buildCascade(); else for (const c of cascade.cols) c.H = 0; }
