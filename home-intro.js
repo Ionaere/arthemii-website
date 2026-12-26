@@ -29,9 +29,9 @@
   if (!wanted()) return;
 
   var TEXT = {
-    en: 'Enter the website', de: 'Website betreten', es: 'Entrar en la web', fr: 'Entrer sur le site', it: 'Entra nel sito', ru: 'Войти на сайт',
-    pt: 'Entrar no site', nl: 'Naar de website', da: 'Gå ind på siden', sv: 'Gå in på sidan', fi: 'Siirry sivustolle', pl: 'Wejdź na stronę',
-    ro: 'Intră pe site', tr: 'Siteye gir', ar: 'ادخل إلى الموقع', he: 'כניסה לאתר', zh: '进入网站', ja: 'サイトに入る', ko: '웹사이트 입장'
+    en: 'Enter the Studio', de: 'Studio betreten', es: 'Entrar en el estudio', fr: 'Entrer dans le studio', it: 'Entra nello studio', ru: 'Войти в студию',
+    pt: 'Entrar no estúdio', nl: 'Betreed de studio', da: 'Gå ind i studiet', sv: 'Gå in i studion', fi: 'Astu studioon', pl: 'Wejdź do studia',
+    ro: 'Intră în studio', tr: 'Stüdyoya gir', ar: 'ادخل إلى الاستوديو', he: 'כניסה לסטודיו', zh: '进入工作室', ja: 'スタジオに入る', ko: '스튜디오 입장'
   };
   function lang() {
     if (page) return page;
