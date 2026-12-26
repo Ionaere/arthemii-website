@@ -1155,7 +1155,7 @@ function stopVideo(o) {
 }
 let lastStream = 0;
 // opening: the first works fill the screen and the window at their end is still too small to see through
-const opening = () => mode === 'free' && free.chain === 'inf3' && (!nst.deep || nst.last - nst.z > 5.2);
+const opening = () => mode === 'free' && free.chain === 'inf3' && (!nst.deep || nst.last - nst.z > 6);
 function stream(now) {
   if (mode === 'free' && free.chain === 'inf3' && !nst.deep) return;
   if (now - lastStream < 250) return;
@@ -1923,7 +1923,7 @@ function nstDraw() {
     u.ph.value = nst.z - base; u.at.value = nst.near ? nst.at - base : -1e6;
   }
   const base0 = Math.floor(nst.z), chain = nst.first > -1e8;
-  u.first.value = chain ? nst.first - base0 : -1e6; u.last.value = chain ? nst.last - base0 : 1e6;
+  u.first.value = chain ? nst.first - base0 : -1e6; u.last.value = chain && !opening() ? nst.last - base0 : 1e6;   // until the space behind is drawn, the works simply go on
   u.show.value = nst.deep ? ease5(nst.show) : 0;
   renderer.autoClear = !chain;   // the chain is drawn over the space
   renderer.render(G.scene, G.cam);
