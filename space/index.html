@@ -493,7 +493,7 @@ function updateReflections() {
    kaleido — a three-mirror kaleidoscope: the view is folded into a triangle and mirrored in its three sides
    fractal — the glass prism seen through soft, curved mirrors: works clear ahead, mirrored copies flowing round them
    free    — freestyle: one endless journey, the prism melting into the kaleidoscope, then the fractal, and back
-   infinity — screen facing screen: works hold works that hold works, all moving away without end */
+   infinity — screen facing screen: a work inside a work inside a work; you fly forward, into them, without end */
 const MODES = ['prism', 'cosmos', 'kaleido', 'fractal', 'cascade', 'free', 'infinity'];
 const kalLike = m => m === 'kaleido' || m === 'fractal' || m === 'free';
 const MODE_NAMES = {
@@ -1579,139 +1579,147 @@ addEventListener('pointerup', endCascDrag);
 addEventListener('pointercancel', endCascDrag);
 
 /* ---------- the infinity: screen facing screen ----------
-   Like two mirrors (or a camera and its own monitor) looking at each other: a work holds a smaller one, that one holds
-   the next, and so on without end. Three works take turns, repeating themselves into the depth, and all of them move
-   away from you, while the next copy keeps arriving from behind you. After a while the next three follow them in. */
-const INF_S = 0.56;              // each copy is this much smaller than the one that holds it
-const INF_PACE = 4.5;            // seconds for a copy to shrink into the next one's place
-const INF_SET = 3;               // different works that take turns
-const INF_STAY = 4;              // copies that arrive before the next works may follow
-const INF_DEEP = 10;             // how many copies deep nothing can be told apart any more
-// deep: the works in the depth; near: the works that follow them, from the level "at" outwards
-const inf = { cat: null, list: [], n: 0, deep: null, near: null, next: null, at: -1e9, z: 0, t: Math.random() * 60, stay: 0, show: 0, run: 0, boost: 0, mx: 0, my: 0, gl: null };
+   Every work holds the next one, smaller, that one holds the one after it, and so on without end, like a fractal.
+   The smaller one never sits in the middle: it hangs lower right, then upper left, upper right, lower left. When a work
+   comes to the front, the smaller one draws aside, right or left, and uncovers it; then the flight bends into that one.
+   Four works take turns and repeat into the depth; the works after them appear far inside, as a point, and grow. */
+const INF_S = 0.36;              // each work is this much smaller than the one that holds it
+const INF_PACE = 12;             // seconds to fly from one work into the next
+const INF_SET = 4;               // different works that take turns
+const INF_DEEP = 7;              // how many works deep the next ones start (there they are smaller than a pixel)
+const INF_SPOTS = [[0.68, -0.6], [-0.64, 0.62], [0.6, 0.66], [-0.7, -0.58]];   // where the smaller one hangs: 0 the middle, 1 right in the corner
+const INF_OUT = 5, INF_N = 16;   // works reckoned with round you: 5 outwards, 10 inwards
+// cur: the works around you; inner: the works that come after them, from the depth "at" inwards
+const inf = { cat: null, list: [], n: 0, cur: null, inner: null, next: null, at: 1e9, z: 0, t: Math.random() * 60, show: 0, run: 0, boost: 0, mx: 0, my: 0, gl: null };
 const infDrop = set => { if (set) new Set(set.map(w => w.tex)).forEach(t => t.dispose()); };
-function infLoad(run, set = [], tries = 0) {
-  if (!inf.list.length) return;
-  if (set.length === INF_SET || (tries > 12 && set.length)) {
-    for (let i = 0; set.length < INF_SET; i++) set.push(set[i]);
-    if (!inf.deep) { inf.deep = set; infLoad(run); } else inf.next = set;
-    return;
+const infOne = it => new Promise(done => loader.load(asset(it.hi || it.img), tex => {
+  const ratio = tex.image.width / tex.image.height, a = Math.sqrt(ratio);
+  if (ratio > 2.1 || ratio < 0.5) { tex.dispose(); done(null); return; }   // a long strip would not fit into the others
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  done({ it, tex, h: [a, 1 / a] });   // half width and half height: every work gets the same area
+}, undefined, () => done(null)));
+async function infLoad(run) {
+  const set = [];
+  for (let tries = 0; tries < 16 && set.length < Math.min(INF_SET, inf.list.length); tries++) {
+    const some = [];
+    for (let k = Math.min(INF_SET, inf.list.length) - set.length; k > 0; k--) some.push(inf.list[inf.n++ % inf.list.length]);
+    set.push(...(await Promise.all(some.map(infOne))).filter(Boolean));
+    if (run !== inf.run) { infDrop(set); return; }
   }
-  if (tries > 12) return;
-  const it = inf.list[inf.n++ % inf.list.length];
-  loader.load(asset(it.hi || it.img), tex => {
-    if (run !== inf.run) { tex.dispose(); infDrop(set); return; }
-    const ratio = tex.image.width / tex.image.height;
-    if (ratio > 2.1 || ratio < 0.5) { tex.dispose(); infLoad(run, set, tries + 1); return; }   // a long strip would not fit into the others
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
-    const a = Math.sqrt(ratio);
-    set.push({ it, tex, h: [a, 1 / a] });   // half width and half height: every work gets the same area
-    infLoad(run, set, tries);
-  }, undefined, () => { if (run === inf.run) infLoad(run, set, tries + 1); else infDrop(set); });
+  if (!set.length) return;
+  for (let i = 0; set.length < INF_SET; i++) set.push(set[i]);
+  if (!inf.cur) { inf.cur = set; infLoad(run); } else inf.next = set;
 }
 function infStart() {
   if (inf.cat === cat) return;   // coming back: it goes on from where it was
   inf.cat = cat; inf.run++;
-  infDrop(inf.deep); infDrop(inf.near); infDrop(inf.next);
-  inf.deep = inf.near = inf.next = null; inf.at = -1e9; inf.z = 0; inf.stay = 0; inf.show = 0; inf.n = 0;
+  infDrop(inf.cur); infDrop(inf.inner); infDrop(inf.next);
+  inf.cur = inf.inner = inf.next = null; inf.at = 1e9; inf.z = 0; inf.show = 0; inf.n = 0;
   inf.list = cascadeWorks();
   infLoad(inf.run);
 }
-// where everything stands now, for a picture w x h: the point fallen towards (f, as a share of the work's half size) and its place on the screen
+// Everything as it stands now, for a screen w x h. All the works close in on one point, the bottom of the depth;
+// c is where that point lies in each work, so flying is nothing but growing round it.
 function infView(w, h) {
-  const t = inf.t, cl = v => Math.max(-0.6, Math.min(0.6, v));
-  const fx = cl(0.5 * Math.sin(t * 0.13) + 0.3 * inf.mx), fy = cl(0.5 * Math.cos(t * 0.097) + 0.3 * inf.my);
-  return { fx, fy, vx: w * (0.5 + 0.24 * fx), vy: h * (0.5 + 0.24 * fy), unit: 0.5 * Math.min(w, h), turn: 0.1 * Math.sin(t * 0.071) };
+  const base = Math.floor(inf.z), ph = inf.z - base, L = [];
+  let c = [0, 0], small = [0, 0];
+  for (let i = INF_N - 1; i >= 0; i--) {
+    const level = base + i - INF_OUT, late = inf.inner && level >= inf.at, slot = ((level % INF_SET) + INF_SET) % INF_SET;
+    const work = (late ? inf.inner : inf.cur)[slot], spot = INF_SPOTS[((level % 4) + 4) % 4];
+    const o = work.h.map((half, k) => spot[k] * Math.max(0, half - INF_S * small[k] - 0.03)), side = Math.sign(spot[0]);
+    o[0] += (side * (work.h[0] + INF_S * small[0] + 0.05) - o[0]) * infAside(ph - (i - INF_OUT));
+    c = o.map((x, k) => x + INF_S * c[k]);
+    small = work.h;
+    L[i] = { work, c, h: work.h, n: slot + (late ? INF_SET : 0) };
+  }
+  // the work you are flying through stays about the middle of the screen; the view bends softly over to the next one
+  const a = L[INF_OUT].c, b = L[INF_OUT + 1].c, k = ease5(ph), unit = 0.46 * Math.min(w, h), m = Math.min(w, h);
+  const at = i => 0.95 * unit * (a[i] + (b[i] - a[i]) * k);
+  return { L, ph, unit, vx: w / 2 + at(0) + m * (0.03 * Math.sin(inf.t * 0.13) + 0.06 * inf.mx), vy: h / 2 + at(1) + m * (0.03 * Math.cos(inf.t * 0.097) + 0.06 * inf.my) };
 }
-const infWork = level => (inf.near && level < inf.at ? inf.near : inf.deep)[((level % INF_SET) + INF_SET) % INF_SET];
-// a point (from the vanishing point, y up, in units) as the copy at depth j sees it, measured from the middle of that copy
-function infLocal(V, qx, qy, j, w) {
-  const e = inf.z - Math.floor(inf.z) - j, k = Math.pow(INF_S, e), a = V.turn * e, c = Math.cos(a) * k, s = Math.sin(a) * k;
-  return [(c * qx - s * qy) + V.fx * w.h[0], (s * qx + c * qy) + V.fy * w.h[1]];
+// how far the smaller work has drawn aside: age 0 is when the work that holds it is seen whole, 1 is one work later
+const infAside = age => ease5((age + 0.75) / 0.6) * (1 - ease5((age - 0.3) / 0.7));
+// does the work number i cover this point of the screen (y up)?
+function infCovers(V, i, x, y) {
+  const k = Math.pow(INF_S, V.ph - (i - INF_OUT)) / V.unit, o = V.L[i];
+  return Math.abs((x - V.vx) * k + o.c[0]) <= o.h[0] && Math.abs((y - V.vy) * k + o.c[1]) <= o.h[1];
 }
 function infPick(x, y) {
-  if (!inf.deep) return null;
-  const V = infView(innerWidth, innerHeight), qx = (x - V.vx) / V.unit, qy = (innerHeight - y - V.vy) / V.unit, base = Math.floor(inf.z);
-  for (let j = 14; j > -12; j--) {
-    const w = infWork(base + j), p = infLocal(V, qx, qy, j, w);
-    if (Math.abs(p[0]) <= w.h[0] && Math.abs(p[1]) <= w.h[1]) return w;
-  }
+  if (!inf.cur) return null;
+  const V = infView(innerWidth, innerHeight);
+  for (let i = INF_N - 1; i >= 0; i--) if (infCovers(V, i, x, innerHeight - y)) return V.L[i].work;
   return null;
 }
 function infTick(dt) {
-  if (!inf.deep) return;
+  if (!inf.cur) return;
   inf.show = Math.min(1, inf.show + dt / 1.6);
-  // the wheel speeds them up for a moment; the mouse draws the depth a little towards itself
+  // the wheel speeds the flight up for a moment; the mouse draws the depth a little towards itself
   if (wheelPush) { inf.boost = Math.min(5, inf.boost + Math.abs(wheelPush)); wheelPush = 0; }
   inf.boost *= Math.exp(-dt * 1.4);
   const near = 1 - Math.exp(-dt * 0.9), on = mouse.in && !isTouch;
   inf.mx += ((on ? mouse.x / innerWidth * 2 - 1 : 0) - inf.mx) * near;
   inf.my += ((on ? 1 - mouse.y / innerHeight * 2 : 0) - inf.my) * near;
-  const step = dt / INF_PACE * (1 + inf.boost);
-  inf.t += dt; inf.z -= step; inf.stay += step;
+  inf.t += dt; inf.z += dt / INF_PACE * (1 + inf.boost) * (1 - 0.6 * Math.cos(2 * Math.PI * (inf.z - 0.08)));   // slower while a work is seen whole, faster in between
   const base = Math.floor(inf.z);
-  // the followers have filled the whole depth: they are the only works now, and the ones after them are fetched
-  if (inf.near && inf.at - base > INF_DEEP) { infDrop(inf.deep); inf.deep = inf.near; inf.near = null; inf.at = -1e9; inf.stay = 0; infLoad(inf.run); }
-  if (!inf.near && inf.next && inf.stay > INF_STAY) {
-    // the first copy that fills the whole screen hides everything behind it: the new works start right there
-    const V = infView(innerWidth, innerHeight);
-    let j = 1;
-    const fills = () => { const w = infWork(base + j); return [[0, 0], [innerWidth, 0], [0, innerHeight], [innerWidth, innerHeight]].every(([x, y]) => {
-      const p = infLocal(V, (x - V.vx) / V.unit, (y - V.vy) / V.unit, j, w);
-      return Math.abs(p[0]) < w.h[0] && Math.abs(p[1]) < w.h[1];
-    }); };
-    while (j > -12 && !fills()) j--;
-    inf.near = inf.next; inf.next = null; inf.at = base + j;
+  if (!inf.inner && inf.next) { inf.inner = inf.next; inf.next = null; inf.at = base + INF_DEEP; }
+  // once the new works cover the whole screen, the old ones are let go and the ones after them are fetched
+  if (inf.inner && inf.at - base <= 0) {
+    const V = infView(innerWidth, innerHeight), i = inf.at - base + INF_OUT;
+    if (i < 0 || [[0, 0], [innerWidth, 0], [0, innerHeight], [innerWidth, innerHeight]].every(([x, y]) => infCovers(V, i, x, y))) {
+      infDrop(inf.cur); inf.cur = inf.inner; inf.inner = null; inf.at = 1e9; infLoad(inf.run);
+    }
   }
 }
 function infDraw() {
   if (!inf.gl) {
+    const each = Array.from({ length: INF_SET * 2 }, (_, i) => i), uniforms = {
+      lv: { value: Array.from({ length: INF_N }, () => new THREE.Vector4()) }, wn: { value: new Float32Array(INF_N) },
+      v: { value: new THREE.Vector2() }, unit: { value: 1 }, ph: { value: 0 }, show: { value: 0 }
+    };
+    each.forEach(i => { uniforms['t' + i] = { value: null }; });
     const mat = new THREE.ShaderMaterial({
-      uniforms: {
-        t0: { value: null }, t1: { value: null }, t2: { value: null }, t3: { value: null }, t4: { value: null }, t5: { value: null },
-        hs: { value: Array.from({ length: INF_SET * 2 }, () => new THREE.Vector2(1, 1)) }, turn0: { value: 0 }, f: { value: new THREE.Vector2() }, v: { value: new THREE.Vector2() },
-        unit: { value: 1 }, ang: { value: 0 }, ph: { value: 0 }, at: { value: -1e6 }, show: { value: 0 }
-      },
+      uniforms,
       vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
-        uniform sampler2D t0; uniform sampler2D t1; uniform sampler2D t2; uniform sampler2D t3; uniform sampler2D t4; uniform sampler2D t5;
-        uniform vec2 hs[${INF_SET * 2}]; uniform float turn0; uniform vec2 f; uniform vec2 v;
-        uniform float unit; uniform float ang; uniform float ph; uniform float at; uniform float show;
+        ${each.map(i => `uniform sampler2D t${i};`).join(' ')}
+        uniform vec4 lv[${INF_N}]; uniform float wn[${INF_N}]; uniform vec2 v; uniform float unit; uniform float ph; uniform float show;
         const float S = ${INF_S.toFixed(4)};
-        vec2 local(vec2 q, float j, vec2 h) {
-          float e = ph - j, k = pow(S, e), a = ang * e, c = cos(a) * k, s = sin(a) * k;
-          return vec2(c * q.x - s * q.y, s * q.x + c * q.y) + f * h;
+        const vec3 EDGE = vec3(0.004, 0.003, 0.008);
+        vec3 pic(int n, vec2 uv, vec2 dx, vec2 dy) {
+          ${each.map(i => `if (n == ${i}) return textureGrad(t${i}, uv, dx, dy).rgb;`).join('\n          ')}
+          return vec3(0.0);
         }
-        // which of the six pictures hangs at depth j: the three in the depth, or the three that follow them
-        int which(float j) { return int(mod(turn0 + j + 0.5, ${INF_SET.toFixed(1)})) + (j < at ? ${INF_SET} : 0); }
-        vec2 half_(float j) { return hs[which(j)]; }
         void main() {
           vec2 q = (gl_FragCoord.xy - v) / unit;
-          float len = max(length(q), 1e-4);
-          // the deepest copy that covers this point
-          float j = min(floor(ph - log(4.0 / len) / log(S)), 14.0);
-          vec2 h = half_(j), p = local(q, j, h);
-          for (int i = 0; i < 16; i++) {
-            if (abs(p.x) <= h.x && abs(p.y) <= h.y) break;
-            j -= 1.0; h = half_(j); p = local(q, j, h);
+          // the deepest work that covers this point
+          int i = ${INF_N - 1};
+          float k = pow(S, ph - ${(INF_N - 1 - INF_OUT).toFixed(1)});
+          vec2 p = q * k + lv[i].xy;
+          for (int a = 0; a < ${INF_N - 1}; a++) {
+            if (abs(p.x) <= lv[i].z && abs(p.y) <= lv[i].w) break;
+            i--; k *= S; p = q * k + lv[i].xy;
           }
-          float g = pow(S, ph - j) / unit;       // size of one pixel in this copy
-          vec2 uv = p / h * 0.5 + 0.5, dx = vec2(g * 0.5 / h.x, 0.0), dy = vec2(0.0, g * 0.5 / h.y);
-          int n = which(j);
-          vec3 col = n == 0 ? textureGrad(t0, uv, dx, dy).rgb : n == 1 ? textureGrad(t1, uv, dx, dy).rgb : n == 2 ? textureGrad(t2, uv, dx, dy).rgb
-                   : n == 3 ? textureGrad(t3, uv, dx, dy).rgb : n == 4 ? textureGrad(t4, uv, dx, dy).rgb : textureGrad(t5, uv, dx, dy).rgb;
-          // the copy inside casts a soft shadow on the one that holds it
-          vec2 h1 = half_(j + 1.0), o = abs(local(q, j + 1.0, h1)) - h1;
-          float d = (length(max(o, 0.0)) + min(max(o.x, o.y), 0.0)) * S;
-          col *= 1.0 - 0.6 * exp(-max(d, 0.0) / 0.06);
-          const vec3 EDGE = vec3(0.004, 0.003, 0.008);
-          col = mix(EDGE, col, smoothstep(0.0, 1.5 * g, d));
+          vec2 h = lv[i].zw;
+          float g = k / unit;                    // size of one pixel in this work
+          vec3 col = pic(int(wn[i] + 0.5), p / h * 0.5 + 0.5, vec2(g * 0.5 / h.x, 0.0), vec2(0.0, g * 0.5 / h.y));
+          if (i < ${INF_N - 1}) {
+            // the works in front of it cast a soft shadow
+            vec2 o = abs(q * k / S + lv[i + 1].xy) - lv[i + 1].zw;
+            float d = (length(max(o, 0.0)) + min(max(o.x, o.y), 0.0)) * S;
+            col *= 1.0 - 0.6 * exp(-max(d, 0.0) / 0.045);
+            if (i < ${INF_N - 2}) {   // the one after it can hang over the edge, too
+              vec2 o2 = abs(q * k / (S * S) + lv[i + 2].xy) - lv[i + 2].zw;
+              float d2 = (length(max(o2, 0.0)) + min(max(o2.x, o2.y), 0.0)) * S * S;
+              col *= 1.0 - 0.6 * exp(-max(d2, 0.0) / 0.016);
+              d = min(d, d2);
+            }
+            col = mix(EDGE, col, smoothstep(0.0, 1.5 * g, d));
+          }
           // a thin dark rim, like the edge of a screen
           vec2 r = h - abs(p);
-          col = mix(EDGE, col, smoothstep(0.012, 0.012 + 1.5 * g, min(r.x, r.y)));
-          col *= mix(0.7, 1.0, smoothstep(0.0, 0.5, len)) * show;   // a little light is lost in the depth
-          gl_FragColor = vec4(col, 1.0);
+          col = mix(EDGE, col, smoothstep(0.01, 0.01 + 1.5 * g, min(r.x, r.y)));
+          gl_FragColor = vec4(col * show, 1.0);
           #include <colorspace_fragment>
         }`,
       depthTest: false, depthWrite: false
@@ -1722,15 +1730,14 @@ function infDraw() {
     inf.gl = { mat, scene: sc, cam: new THREE.Camera(), size: new THREE.Vector2() };
   }
   const G = inf.gl, u = G.mat.uniforms;
-  if (inf.deep) {
+  if (inf.cur) {
     renderer.getDrawingBufferSize(G.size);
-    const V = infView(G.size.x, G.size.y), all = inf.deep.concat(inf.near || inf.deep), base = Math.floor(inf.z);
-    all.forEach((w, i) => { u['t' + i].value = w.tex; u.hs.value[i].fromArray(w.h); });
-    u.turn0.value = ((base % INF_SET) + INF_SET) % INF_SET;
-    u.f.value.set(V.fx, V.fy); u.v.value.set(V.vx, V.vy); u.unit.value = V.unit; u.ang.value = V.turn;
-    u.ph.value = inf.z - base; u.at.value = inf.near ? inf.at - base : -1e6;
+    const V = infView(G.size.x, G.size.y);
+    inf.cur.concat(inf.inner || inf.cur).forEach((w, i) => { u['t' + i].value = w.tex; });
+    V.L.forEach((o, i) => { u.lv.value[i].set(o.c[0], o.c[1], o.h[0], o.h[1]); u.wn.value[i] = o.n; });
+    u.v.value.set(V.vx, V.vy); u.unit.value = V.unit; u.ph.value = V.ph;
   }
-  u.show.value = inf.deep ? ease5(inf.show) : 0;
+  u.show.value = inf.cur ? ease5(inf.show) : 0;
   renderer.render(G.scene, G.cam);
 }
 
@@ -1746,7 +1753,7 @@ function dawnTick(dt) {
   if (dawn >= 1) return;
   let ready = 0;
   for (const o of items) if (o.state === 'ready') ready++;
-  const waiting = mode === 'infinity' ? !inf.deep : mode !== 'cascade' && ready < Math.min(DAWN_WORKS, items.length);
+  const waiting = mode === 'infinity' ? !inf.cur : mode !== 'cascade' && ready < Math.min(DAWN_WORKS, items.length);
   const slow = waiting && dawnWait < 8;
   if (slow) dawnWait += dt;
   dawn = Math.min(1, dawn + dt / DAWN_T * (dawnRush ? 12 : slow ? 0.33 : 1));
