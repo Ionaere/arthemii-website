@@ -234,14 +234,16 @@ window.addEventListener('pageshow', () => $('fade').classList.remove('is-on'));
 /* ---------- renderer ---------- */
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ antialias: (devicePixelRatio || 1) < 1.5, powerPreference: 'high-performance' });
 } catch (e) {
   if (window.parent !== window) parent.postMessage('intro:enter', location.origin);   // no 3D here: straight on to the website
   $('errTxt').innerHTML = L.err + '<br><br><a href="' + PREFIX + '/">' + L.site + '</a>';
   $('err').style.display = 'flex';
   throw e;
 }
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));   // full sharpness on retina screens
+// as sharp as the screen, but never more pixels than can be drawn smoothly: on a large window a little less sharp, always fluid
+const PIXELS = 2.5e6, prMost = () => Math.min(devicePixelRatio || 1, 2, Math.max(1, Math.sqrt(PIXELS / (innerWidth * innerHeight))));
+renderer.setPixelRatio(prMost());
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
@@ -437,7 +439,7 @@ function buildRoom() {
   // two reflection pictures used in turn: the walls show one while the other is filmed — with the walls in it,
   // so the facets reflect each other too, like mirrors facing mirrors, and there is no empty black anywhere
   const mkCube = () => {
-    const c = new THREE.WebGLCubeRenderTarget(1024, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+    const c = new THREE.WebGLCubeRenderTarget(768, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
     c.texture.anisotropy = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 1;   // crisp on facets seen at a slant
     return c;
   };
@@ -481,10 +483,11 @@ function smoothCopy(geo) {
 // The reflection is filmed from where you are, a few of its six sides in each frame, and shown only when all six are done:
 // they always match, so nothing jumps, and the work is spread evenly. The mirrors see the pictures themselves, without
 // their labels, backs and halos (these are on layer 2). Mipmaps keep the small facets from flickering.
-const CUBE_SIDES = isTouch ? 2 : 3;   // sides filmed in one frame
+const cubeSides = () => mirrorsDone < 2 ? 3 : isTouch || (mode === 'free' && free.chain) ? 1 : 2;   // sides filmed in one frame
 let cubeFace = 0, mirrorsDone = 0;   // how often all six sides have been filmed
 function updateReflections() {
-  if (!cubeCam || (mode !== 'prism' && mode !== 'fractal' && mode !== 'crystal' && mode !== 'free') || opening()) return;
+  if (past.form && past.rt && past.beat === 0 && nst.last - nst.z > 1) return;   // not in the same frame as the other space
+  if (!cubeCam || (mode !== 'prism' && mode !== 'fractal' && mode !== 'crystal' && mode !== 'free') || opening() || unseen()) return;
   // film into one picture while the walls show the other, then swap
   const into = cubes[1 - cubeSide], sides = cubeCam.children;
   room.material.envMap = cubes[cubeSide].texture;
@@ -493,7 +496,7 @@ function updateReflections() {
     cubeCam.position.copy(camera.position);
     cubeCam.updateMatrixWorld();
   }
-  for (let k = 0; k < CUBE_SIDES; k++, cubeFace++) {
+  for (let k = cubeSides(); k > 0 && cubeFace < 6; k--, cubeFace++) {
     into.texture.generateMipmaps = cubeFace === 5;   // once, when the last side is in
     renderer.setRenderTarget(into, cubeFace);
     renderer.render(scene, sides[cubeFace]);
@@ -695,9 +698,11 @@ const thumbs = {
     const { cols, rows, cell, works } = this.data, mat = new THREE.MeshBasicMaterial({ map: this.tex, toneMapped: false });
     for (const o of items) {
       const at = o.img && works[o.img.split('?')[0].replace(/^\//, '')];
-      if (!at || o.pic.material !== placeholderMat || o.state === 'ready') continue;
+      if (!at) continue;
       const g = plane.clone(), uv = g.attributes.uv, x = at[0] % cols, y = Math.floor(at[0] / cols), e = 1.5 / cell;   // a hair inside, so no neighbour shines in
       for (let i = 0; i < uv.count; i++) uv.setXY(i, (x + e + uv.getX(i) * (1 - 2 * e)) / cols, 1 - (y + 1 - e - uv.getY(i) * (1 - 2 * e)) / rows);
+      o.small = { g, mat };
+      if (o.pic.material !== placeholderMat || o.state === 'ready') continue;
       o.pic.geometry = g; o.pic.material = mat;
       setSize(o, at[1], 1);
       o.group.visible = true;
@@ -708,9 +713,9 @@ const thumbs = {
 // The flight waits a little in front of the window until enough of the works in the prism are there in full (or for 7 seconds)
 function freeWindow(dt) {
   if (!nst.live) {
-    let ready = 0;
-    for (const o of items) if (o.state === 'ready') ready++;
-    nst.live = ready >= Math.min(45, items.length) || free.t > 7;
+    let ready = 0, open = 0;
+    for (const o of items) if (o.state === 'ready') ready++; else if (o.dist < loadR() && o.state !== 'failed') open++;
+    nst.live = ready >= 45 || ready > 5 && open < 4 || free.t > 7;
   }
   const go = nst.live ? 1 : Math.min(1, Math.max(0.04, (nst.last - nst.z - 0.9) / 0.7));
   nst.go += (go - nst.go) * (1 - Math.exp(-dt * 2));
@@ -767,7 +772,7 @@ function chainStart(which) {
   }
 }
 // The space a chain set out from, still alive in its window: filmed by itself, as it was, into a picture of its own
-const past = { form: null, fr: 0, cr: 0, rt: null };
+const past = { beat: 0, form: null, fr: 0, cr: 0, rt: null };
 function pastKeep() { past.form = free.form; past.fr = free.fr; past.cr = free.cr; }
 const chainDraw = () => free.chain === 'inf2' ? infDraw() : nstDraw();
 const chainPick = (x, y) => free.chain === 'inf2' ? infPick(x, y) : nstPick(x, y);
@@ -910,7 +915,7 @@ const FR_WAVE_GLSL = FR_WAVES.map(w => `vec2(${w[0].toFixed(3)}, ${w[1].toFixed(
 function ensureKal() {
   renderer.getDrawingBufferSize(kalSize);
   if (!kal) {
-    const rt = new THREE.WebGLRenderTarget(kalSize.x, kalSize.y, { type: THREE.HalfFloatType, samples: isTouch ? 2 : 4 });
+    const rt = new THREE.WebGLRenderTarget(kalSize.x, kalSize.y, { type: THREE.HalfFloatType, samples: 2 });
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         tDiffuse: { value: rt.texture }, res: { value: new THREE.Vector2() }, r: { value: 100 }, rot: { value: 0 }, spin: { value: 0 },
@@ -1267,16 +1272,45 @@ function pastFilm() {
   [free.kal, free.fr, free.cr] = now; writing(now[3]); room.geometry = now[4];
   for (const t of [kal.rt, past.rt]) { t.scissor.set(0, 0, w, h); t.scissorTest = false; }
 }
+// Do the works of a chain cover the whole screen, and is the window in them still too small to see through? Then the space behind rests
+function unseen() {
+  if (mode !== 'free' || !free.chain || free.chain === 'inf2' || !nst.deep || nst.win) return false;
+  if (!nstFills(nstView(innerWidth, innerHeight), nst.first - Math.floor(nst.z))) return false;
+  return (free.chain !== 'inf1' || !!past.form) && windowSize() < 5;
+}
+const windowSize = () => 0.5 * Math.min(innerWidth, innerHeight) * Math.pow(NST_S, nst.last - nst.z);   // in pixels of the page, half its size
+// While the works cover everything but the window, only the piece of the picture in the window is drawn: x, y, width, height, or null
+function pane() {
+  if (mode !== 'free' || free.chain !== 'inf3' || !nst.deep) return null;
+  const V = nstView(innerWidth, innerHeight), w = innerWidth, h = innerHeight;
+  if (!nst.win && !nstFills(V, nst.first - Math.floor(nst.z))) return null;
+  const H = nstHalf(nst.last), px = V.unit * Math.pow(NST_S, nst.last - nst.z), reach = Math.hypot((1 + Math.abs(V.fx)) * H[0], (1 + Math.abs(V.fy)) * H[1]) * px + 4;
+  const x0 = Math.max(0, V.vx - reach), y0 = Math.max(0, V.vy - reach);
+  return [x0, y0, Math.min(w, V.vx + reach) - x0, Math.min(h, V.vy + reach) - y0];
+}
 function present() {
   if (isEndless(mode)) { if (mode === 'infinity2') infDraw(); else nstDraw(); return; }
   if (opening()) { soak.lift = soak.solid = 1; renderer.clear(); if (nst.deep) { nstDraw(); stampDraw(); } return; }   // nothing behind them can be seen yet
   if (kalLike(mode)) {
     if (past.form && !(mode === 'free' && free.chain === 'inf1')) past.form = null;
-    if (past.form) pastFilm();
+    // the smaller the window, the less often what is in it is filmed anew; as a speck it keeps its last picture
+    if (past.form) {
+      const left = nst.last - nst.z;
+      if (!past.rt || windowSize() > 1 && ++past.beat >= (left > 2.4 ? 4 : left > 1 ? 2 : 1)) { past.beat = 0; pastFilm(); }
+    }
     else if (past.rt) { past.rt.dispose(); past.rt = null; }
     // while the works leave nothing of the next space to be seen, it need not be drawn
     if (past.form && nstFills(nstView(innerWidth, innerHeight), nst.first - Math.floor(nst.z))) { soak.lift = soak.solid = 1; if (soak.quad) soak.quad.visible = false; renderer.clear(); }
-    else film(null);
+    else if (unseen()) { soak.lift = soak.solid = 1; if (soak.quad) soak.quad.visible = false; renderer.clear(); }
+    else {
+      const P = pane();
+      if (P) {
+        renderer.setScissor(...P); renderer.setScissorTest(true);
+        if (kal && !mirrored() && !free.cr) { const k = pr; kal.rt.scissor.set(Math.floor(P[0] * k), Math.floor(P[1] * k), Math.ceil(P[2] * k) + 1, Math.ceil(P[3] * k) + 1); kal.rt.scissorTest = true; }
+      }
+      film(null);
+      if (P) { renderer.setScissorTest(false); if (kal) { kal.rt.scissorTest = false; kal.rt.scissor.set(0, 0, kal.rt.width, kal.rt.height); } }
+    }
     if (mode === 'free' && free.chain && soak.solid > 0) { chainDraw(); stampDraw(); }
   } else {
     if (soak.quad) soak.quad.visible = false;
@@ -1319,14 +1353,16 @@ async function build(data) {
 }
 
 /* ---------- lazy textures and videos ---------- */
-const LOAD_R = 30, UNLOAD_R = 48, PLAY_R = 9, STOP_R = 13, HEAVY_R = 5.5;
+// With the small pictures there, only the works near you need their own: far away nobody can tell, and the memory stays free
+const loadR = () => !thumbs.on ? 30 : packed < 1 ? 8.5 : 15, unloadR = () => !thumbs.on ? 48 : loadR() * 1.5;
+const PLAY_R = 9, STOP_R = 13, HEAVY_R = 5.5;
 // phones decode only a few videos at once
-const MAX_PLAYING = isTouch ? 2 : 4;
+const MAX_PLAYING = 2;
 // the videos live in the page (hidden) so that every phone browser keeps them playing and updating
 const videoBox = document.createElement('div');
 videoBox.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;overflow:hidden;opacity:0.01;pointer-events:none;z-index:-1';
 document.body.appendChild(videoBox);
-const isHeavy = o => o.heavy && !(isTouch && o.m);
+const isHeavy = o => o.heavy && !o.m;
 function playV(v) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
 // a work appears once its picture or video is there; its label is written only then
 function showWork(o) {
@@ -1336,19 +1372,39 @@ function showWork(o) {
 let loadingCount = 0;
 // Arriving pictures are unpacked in the background and handed to the graphics card one by one, between the frames, so loading never makes the picture stutter
 const arrivals = [];
+// Unpacked entirely away from the main thread where the browser can do that properly; otherwise the usual way
+const flips = (async () => {
+  try {
+    const c = document.createElement('canvas'); c.width = 1; c.height = 2;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1, 1); g.fillStyle = '#000'; g.fillRect(0, 1, 1, 1);
+    const b = await createImageBitmap(await new Promise(r => c.toBlob(r)), { imageOrientation: 'flipY', premultiplyAlpha: 'none' });
+    g.drawImage(b, 0, 0);
+    return g.getImageData(0, 0, 1, 1).data[0] < 128;
+  } catch (e) { return false; }
+})();
+function picture(url, ok, _, fail) {
+  flips.then(can => {
+    if (!can) { loader.load(url, ok, undefined, fail); return; }
+    fetch(url).then(r => { if (!r.ok) throw r.status; return r.blob(); }).then(b => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none' })).then(b => {
+      const t = new THREE.Texture(b); t.flipY = false; t.needsUpdate = true;
+      return t;
+    }).then(ok, () => fail && fail());
+  });
+}
 function settle(tex, done) {
   const go = () => arrivals.push(() => { renderer.initTexture(tex); done(); });
   if (tex.image && tex.image.decode) tex.image.decode().then(go, go); else go();
 }
 function arrive() {
   const t = performance.now();
-  while (arrivals.length && performance.now() - t < 3) arrivals.shift()();
+  // one in a frame; only at the very start, while everything is still arriving, several
+  do { if (arrivals.length) arrivals.shift()(); } while (arrivals.length && t < 6000 && performance.now() - t < 3);
 }
 function loadImage(o) {
-  if (!o.img || o.state !== 'idle' || loadingCount > 11) return;
+  if (!o.img || o.state !== 'idle' || loadingCount > (thumbs.on && nst.live !== false ? 3 : 11)) return;
   o.state = 'loading';
   loadingCount++;
-  loader.load(asset(o.img), tex => {
+  picture(asset(o.img), tex => {
     loadingCount--;
     if (o.state !== 'loading') { tex.dispose(); return; }
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -1370,24 +1426,29 @@ function loadImage(o) {
 function upgradeImage(o) {
   if (!o.hi || o.hiState || o.state !== 'ready' || o.video) return;
   o.hiState = 'loading';
-  loader.load(asset(o.hi), tex => {
+  picture(asset(o.hi), tex => { tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4; settle(tex, () => {
     if (o.state !== 'ready' || o.hiState !== 'loading' || o.video) { tex.dispose(); return; }
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = renderer.capabilities.getMaxAnisotropy ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
     if (o.tex) o.tex.dispose();
     o.tex = tex;
     const old = o.pic.material;
     o.pic.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
     if (old !== placeholderMat) old.dispose();
     o.hiState = 'ready';
-  }, undefined, () => { o.hiState = 'failed'; });
+  }); }, undefined, () => { o.hiState = 'failed'; });
+}
+// a work without its own picture: the small one from the sheet, or nothing at all
+function restPic(o) {
+  const old = o.pic.material;
+  if (old !== placeholderMat && !(o.small && old === o.small.mat)) old.dispose();
+  o.pic.material = o.small ? o.small.mat : placeholderMat;
+  o.pic.geometry = o.small ? o.small.g : plane;
+  if (!o.small) o.group.visible = false;
 }
 function unloadImage(o) {
   o.hiState = null;
   if (o.state === 'ready' || o.state === 'loading') {
     if (o.tex) { o.tex.dispose(); o.tex = null; }
-    if (o.pic.material !== placeholderMat && !o.video) { o.pic.material.dispose(); o.pic.material = placeholderMat; }
-    if (!o.video) o.group.visible = false;
+    if (!o.video) restPic(o);
     o.state = 'idle';
   }
 }
@@ -1397,8 +1458,8 @@ function startVideo(o) {
   v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true; v.autoplay = true; v.preload = 'auto';
   v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
   v.width = 2; v.height = 2;
-  // phones get a light 960 px version (a few seconds, small file) that starts at once
-  v.src = asset(isTouch && o.m ? o.m : o.clip);
+  // where there is one, the light 960 px version is taken (a few seconds, small file) that starts at once
+  v.src = asset(o.m || o.clip);
   videoBox.appendChild(v);
   o.video = v;
   v.addEventListener('canplay', () => { if (o.video === v && v.paused) playV(v); });
@@ -1418,9 +1479,8 @@ function stopVideo(o) {
   const v = o.video; o.video = null;
   v.pause(); v.removeAttribute('src'); v.load(); v.remove();
   if (o.vtex) { o.vtex.dispose(); o.vtex = null; }
-  if (o.pic.material !== placeholderMat) { o.pic.material.dispose(); }
-  o.pic.material = o.tex ? new THREE.MeshBasicMaterial({ map: o.tex, toneMapped: false }) : placeholderMat;
-  if (!o.tex) o.group.visible = false;
+  restPic(o);
+  if (o.tex) { o.pic.material = new THREE.MeshBasicMaterial({ map: o.tex, toneMapped: false }); o.pic.geometry = plane; o.group.visible = true; }
 }
 let lastStream = 0;
 // opening: the first works are about to come, and there is nothing in the prism yet that could be seen in the window
@@ -1429,27 +1489,33 @@ function stream(now) {
   if (mode === 'free' && free.chain === 'inf3' && !nst.deep) return;
   if (now - lastStream < 250) return;
   lastStream = now;
-  const near = [];
+  const near = [], want = [], near_ = loadR(), far_ = unloadR(), blind = unseen();
   // the work the tour is flying to comes first, so its video is already running on arrival
   const tgt = tour && tour.leg && tour.leg.o.clip ? tour.leg.o : null;
   for (const o of items) {
     if (o.out) { o.dist = Infinity; continue; }
     const dist = o.group.position.distanceTo(camera.position);
     o.dist = dist;
-    if (dist < LOAD_R) loadImage(o);
-    else if (dist > UNLOAD_R) unloadImage(o);
+    if (dist < near_) want.push(o);
+    else if (dist > far_) unloadImage(o);
+    // far away the writing cannot be read and the glow not be seen: they need not be drawn
+    o.label.layers.set(dist < (packed < 1 ? 7.5 : 14) ? 2 : 3);
+    if (o.glow) o.glow.layers.set(dist < (packed < 1 ? 9 : 17) ? 2 : 3);
     if (o.clip) {
       if (dist < PLAY_R) near.push([dist, o]);
       else if (dist > STOP_R && o !== tgt) stopVideo(o);
     }
   }
+  want.sort((a, b) => a.dist - b.dist);
+  for (const o of want) loadImage(o);   // the nearest first
+  if (blind) { for (const o of items) if (o.video && !o.video.paused) o.video.pause(); return; }   // behind the works nothing needs to play
   if (tgt) { for (let i = near.length - 1; i >= 0; i--) if (near[i][1] === tgt) near.splice(i, 1); near.push([-1, tgt]); }
   near.sort((a, b) => a[0] - b[0]);
   // Short clips play in a wider circle; full-length films only right in front of you, one at a time
   let n = 0, heavy = 0;
   near.forEach(([dist, o]) => {
     const ok = isHeavy(o) ? ((dist < HEAVY_R || dist < 0) && heavy < 1) : n < MAX_PLAYING;
-    if (ok) { startVideo(o); if (isHeavy(o)) heavy++; else n++; }
+    if (ok) { if (o.video && o.video.paused) playV(o.video); startVideo(o); if (isHeavy(o)) heavy++; else n++; }
     else stopVideo(o);
   });
 }
@@ -1879,23 +1945,24 @@ window.__spaceTour = () => tour ? 'on ' + plan.cat + ' ' + plan.i + ' ' + plan.d
 
 /* ---------- keep it smooth: lower the sharpness a little when the device cannot keep up ---------- */
 // phones have dense screens: never drop below 1.5x there, or everything turns soft
-const PR_MAX = Math.min(devicePixelRatio || 1, 2), PR_MIN = Math.min(1.5, PR_MAX);
+let PR_MAX = prMost();
+const PR_MIN = Math.min(1, PR_MAX);
 let pr = PR_MAX, prTop = PR_MAX, qN = 0, qT = 0, qWas = 0, qGood = 0, qBad = 0, qFixed = false;
 function setSharpness(v) { pr = v; renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); }
 // Judged over two seconds at a time, and never while pictures are still arriving. A step down that does not make it
 // any faster is taken back for good: then it is not the sharpness that is slow.
 function adaptQuality(dt) {
-  if (loadingCount || arrivals.length || document.hidden) { qN = qT = 0; return; }
+  if (performance.now() < 6000 || arrivals.length > 2 || document.hidden) { qN = qT = 0; return; }
   qN++; qT += dt;
   if (qT < 2) return;
   const each = qT / qN, before = qWas;
   qN = qT = qWas = 0;
   if (before && each > before * 0.9) { qFixed = true; setSharpness(pr + 0.25); return; }
-  if (each <= 0.03) qBad = 0;
-  if (each > 0.03) {
+  if (each <= 0.023) qBad = 0;
+  if (each > 0.023) {
     qGood = 0;
     if (++qBad > 1 && !qFixed && pr > PR_MIN) { qWas = each; prTop = pr; setSharpness(Math.max(PR_MIN, pr - 0.25)); }
-  } else if (each < 0.022 && pr < Math.min(PR_MAX, prTop) && ++qGood > 2) { qGood = 0; prTop = pr + 0.25; setSharpness(prTop); }
+  } else if (each < 0.0175 && pr < Math.min(PR_MAX, prTop) && ++qGood > 2) { qGood = 0; prTop = pr + 0.25; setSharpness(prTop); }
 }
 
 /* ---------- loop ---------- */
@@ -2026,7 +2093,7 @@ const NST_DEEP = 10;             // how many copies deep nothing can be told apa
 // first, last: in freestyle the works are a chain; outside its first and inside its last one you see the space behind
 const nst = { win: false, open: 1, first: -1e9, last: 1e9, cat: null, list: [], n: 0, deep: null, near: null, next: null, at: -1e9, z: 0, t: Math.random() * 60, stay: 0, show: 0, run: 0, boost: 0, mx: 0, my: 0, gl: null };
 const nstDrop = set => { if (set) new Set(set.map(w => w.tex)).forEach(t => t.dispose()); };
-const nstOne = it => new Promise(done => loader.load(asset(it.hi || it.img), tex => {
+const nstOne = it => new Promise(done => picture(asset(it.hi || it.img), tex => {
   const ratio = tex.image.width / tex.image.height, a = Math.sqrt(ratio);
   if (ratio > 2.1 || ratio < 0.5) { tex.dispose(); done(null); return; }   // a long strip would not fit into the others
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -2275,10 +2342,11 @@ function nstDraw() {
         uniform float lift; uniform float solid;   // strength of its soft edge, and of itself
         uniform float trail;   // how many copies the trail reaches back; its sign: which way they move
         // the bare works at a point, as the trail sees them; a: 0 where there is none
-        vec4 bare(vec2 q) {
-          float j = min(floor(ph - log(4.0 / max(length(q), 1e-4)) / log(S)), min(14.0, last));
+        // it can only be the same copy as here (j0) or one of its neighbours
+        vec4 bare(vec2 q, float j0) {
+          float j = min(j0 + 1.0, min(14.0, last));
           vec2 h = half_(j), p = local(q, j, h);
-          for (int i = 0; i < 16; i++) {
+          for (int i = 0; i < 3; i++) {
             if (j < first || abs(p.x) <= h.x && abs(p.y) <= h.y) break;
             j -= 1.0; h = half_(j); p = local(q, j, h);
           }
@@ -2320,11 +2388,11 @@ function nstDraw() {
           // the clean edge of the copy inside; no shadow, no halo
           vec2 h1 = half_(j + 1.0), o = abs(local(q, j + 1.0, h1)) - h1;
           float d = (length(max(o, 0.0)) + min(max(o.x, o.y), 0.0)) * S;
-          // the trail: where the edges were a moment ago, three faint echoes, each in a slightly different colour
+          // the trail: where the edges were a moment ago, two faint echoes, each in a slightly different colour
           if (trail != 0.0 && win.x <= 0.0) {
-            for (int n = 1; n <= 3; n++) {
-              vec4 e = bare(q * pow(S, -trail * float(n)));
-              vec3 tint = n == 1 ? vec3(0.75, 0.95, 1.15) : n == 2 ? vec3(1.0, 0.8, 1.1) : vec3(1.2, 0.8, 0.7);
+            for (int n = 1; n <= 2; n++) {
+              vec4 e = bare(q * pow(S, -trail * 1.4 * float(n)), j);
+              vec3 tint = n == 1 ? vec3(0.8, 0.95, 1.15) : vec3(1.2, 0.8, 0.85);
               col += max(e.rgb * tint - col, 0.0) * e.a * ${NST_TRAIL.toFixed(3)} / (0.5 + 0.5 * float(n));
             }
           }
@@ -2394,7 +2462,7 @@ const INF_OUT = 5, INF_N = 16;   // works reckoned with round you: 5 outwards, 1
 // first, last: in freestyle the works are a chain; outside its first and inside its last one you see the space behind
 const inf = { first: -1e9, last: 1e9, cat: null, list: [], n: 0, cur: null, inner: null, next: null, at: 1e9, z: 0, t: Math.random() * 60, show: 0, run: 0, boost: 0, mx: 0, my: 0, gl: null };
 const infDrop = set => { if (set) new Set(set.map(w => w.tex)).forEach(t => t.dispose()); };
-const infOne = it => new Promise(done => loader.load(asset(it.hi || it.img), tex => {
+const infOne = it => new Promise(done => picture(asset(it.hi || it.img), tex => {
   const ratio = tex.image.width / tex.image.height, a = Math.sqrt(ratio);
   if (ratio > 2.1 || ratio < 0.5) { tex.dispose(); done(null); return; }   // a long strip would not fit into the others
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -2679,7 +2747,8 @@ function tick() {
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
+  PR_MAX = prTop = prMost(); pr = Math.min(pr, PR_MAX); qFixed = false; qN = qT = qWas = 0;
+  setSharpness(pr);
   if (mode === 'cascade') { if (cascadeCount() !== cascade.cols.length) buildCascade(); else for (const c of cascade.cols) c.H = 0; }
 });
 document.addEventListener('visibilitychange', () => {
