@@ -89,6 +89,7 @@
   .cascade { position: fixed; inset: 0; z-index: 5; display: none; gap: 5px; overflow: hidden; background: #07070f; touch-action: none; cursor: grab; }
   .cascade.is-drag { cursor: grabbing; }
   .is-cascade .cascade { display: grid; }
+  .is-infinity .stick, .is-infinity #hint, .is-infinity #tip { visibility: hidden; }
   .is-cascade canvas, .is-cascade .stick, .is-cascade #hint, .is-cascade #tip { visibility: hidden; }
   .cascade::before, .cascade::after { content: ''; position: fixed; left: 0; right: 0; height: 90px; z-index: 1; pointer-events: none; }
   .cascade::before { top: 0; background: linear-gradient(#07070f, rgba(7,7,15,0)); }
@@ -114,10 +115,11 @@
     .back { padding: 10px; }
     .modes button { padding: 7px 9px 7px 8px; font-size: 11px; gap: 5px; }
   }
-  @media (max-width: 640px) {
+  @media (max-width: 960px) {
     .modes button span { display: none; }
     .modes button.is-on span { display: inline; }
   }
+  @media (max-width: 440px) { .modes { gap: 0; } .modes button { padding: 7px 6px; } }
 </style>
 </head>
 <body><div class="sr-only"><h1>3D Space — Arthemii Ionaere</h1><p>Walk through a virtual 3D gallery of all work by Arthemii Ionaere: stained glass sculpture and installations, Kinetic Prizm, drawings, videos, architecture and exhibitions.</p><a href="/gallery/">Gallery</a> <a href="/projects/">Projects</a> <a href="/drawings/">Drawings</a> <a href="/videos/">Videos</a> <a href="/architecture/">Architecture</a> <a href="/exhibitions/">Exhibitions</a> <a href="/">Arthemii Ionaere — home</a></div>
@@ -487,13 +489,14 @@ function updateReflections() {
    cosmos  — the open black cosmos with stars and a faint haze, as the space first was
    kaleido — a three-mirror kaleidoscope: the view is folded into a triangle and mirrored in its three sides
    fractal — the glass prism seen through soft, curved mirrors: works clear ahead, mirrored copies flowing round them
-   free    — freestyle: one endless journey, the prism melting into the kaleidoscope, then the fractal, and back */
-const MODES = ['prism', 'cosmos', 'kaleido', 'fractal', 'cascade', 'free'];
+   free    — freestyle: one endless journey, the prism melting into the kaleidoscope, then the fractal, and back
+   infinity — screen facing screen: works hold works that hold works, all moving away without end */
+const MODES = ['prism', 'cosmos', 'kaleido', 'fractal', 'cascade', 'free', 'infinity'];
 const kalLike = m => m === 'kaleido' || m === 'fractal' || m === 'free';
 const MODE_NAMES = {
-  en: ['Prism', 'Cosmos', 'Kaleidoscope', 'Fractal', 'Cascade', 'Freestyle'], de: ['Prisma', 'Kosmos', 'Kaleidoskop', 'Fraktal', 'Kaskade', 'Freestyle'], es: ['Prisma', 'Cosmos', 'Caleidoscopio', 'Fractal', 'Cascada', 'Estilo libre'],
-  fr: ['Prisme', 'Cosmos', 'Kaléidoscope', 'Fractale', 'Cascade', 'Freestyle'], it: ['Prisma', 'Cosmo', 'Caleidoscopio', 'Frattale', 'Cascata', 'Freestyle'], ru: ['Призма', 'Космос', 'Калейдоскоп', 'Фрактал', 'Каскад', 'Фристайл'],
-  ar: ['منشور', 'الكون', 'مشكال', 'فراكتال', 'شلال', 'حر'], he: ['מנסרה', 'קוסמוס', 'קליידוסקופ', 'פרקטל', 'מפל', 'פריסטייל']
+  en: ['Prism', 'Cosmos', 'Kaleidoscope', 'Fractal', 'Cascade', 'Freestyle', 'Infinity'], de: ['Prisma', 'Kosmos', 'Kaleidoskop', 'Fraktal', 'Kaskade', 'Freestyle', 'Unendlich'], es: ['Prisma', 'Cosmos', 'Caleidoscopio', 'Fractal', 'Cascada', 'Estilo libre', 'Infinito'],
+  fr: ['Prisme', 'Cosmos', 'Kaléidoscope', 'Fractale', 'Cascade', 'Freestyle', 'Infini'], it: ['Prisma', 'Cosmo', 'Caleidoscopio', 'Frattale', 'Cascata', 'Freestyle', 'Infinito'], ru: ['Призма', 'Космос', 'Калейдоскоп', 'Фрактал', 'Каскад', 'Фристайл', 'Бесконечность'],
+  ar: ['منشور', 'الكون', 'مشكال', 'فراكتال', 'شلال', 'حر', 'لانهاية'], he: ['מנסרה', 'קוסמוס', 'קליידוסקופ', 'פרקטל', 'מפל', 'פריסטייל', 'אינסוף']
 };
 const MODE_L = MODE_NAMES[T[LANG] ? LANG : 'en'] || MODE_NAMES.en;
 const MODE_ICONS = [
@@ -502,7 +505,8 @@ const MODE_ICONS = [
   '<path d="M12 3.5l8.5 15h-17z"/><path d="M12 3.5v15M3.5 18.5l12.8-7.4M20.5 18.5L7.7 11.1"/>',
   '<path d="M12 3.5l8.5 15h-17z"/><path d="M7.75 11l4.25 7.5 4.25-7.5z"/><path d="M9.9 7.25l2.1 3.75 2.1-3.75z"/>',
   '<rect x="3.5" y="3" width="4.5" height="7" rx="1"/><rect x="3.5" y="13" width="4.5" height="8" rx="1"/><rect x="9.75" y="3" width="4.5" height="10" rx="1"/><rect x="9.75" y="16" width="4.5" height="5" rx="1"/><rect x="16" y="3" width="4.5" height="5" rx="1"/><rect x="16" y="11" width="4.5" height="10" rx="1"/>',
-  '<path d="M12 12c-2-3-3.6-4.5-5.6-4.5a4.5 4.5 0 0 0 0 9c2 0 3.6-1.5 5.6-4.5s3.6-4.5 5.6-4.5a4.5 4.5 0 0 1 0 9c-2 0-3.6-1.5-5.6-4.5z"/>'
+  '<path d="M12 12c-2-3-3.6-4.5-5.6-4.5a4.5 4.5 0 0 0 0 9c2 0 3.6-1.5 5.6-4.5s3.6-4.5 5.6-4.5a4.5 4.5 0 0 1 0 9c-2 0-3.6-1.5-5.6-4.5z"/>',
+  '<rect x="3" y="4" width="18" height="16" rx="1.2"/><rect x="7" y="7.6" width="10.4" height="9.2" rx="1"/><rect x="10" y="10.2" width="4.8" height="4.2" rx=".7"/>'
 ];
 let mode = (() => {
   const q = params.get('view');
@@ -540,6 +544,10 @@ function applyMode() {
   // the cascade is a flat wall over the space: the 3D picture rests (and its videos stop) while it is shown
   const casc = mode === 'cascade';
   document.body.classList.toggle('is-cascade', casc);
+  // so does it in the infinity, which draws its works by itself
+  const endless = mode === 'infinity';
+  document.body.classList.toggle('is-infinity', endless);
+  if (endless) { for (const o of items) if (o.clip) stopVideo(o); infStart(); el.style.cursor = 'pointer'; }
   if (casc) { for (const o of items) if (o.clip) stopVideo(o); if (!cascade.cols.length) buildCascade(); }
   else lastInput = performance.now();
   // mirrored writing looks wrong: in the kaleidoscope only the works themselves are shown
@@ -862,6 +870,7 @@ function kalFold(x, y) {
   return [w / 2 + px, h / 2 - py];
 }
 function present() {
+  if (mode === 'infinity') { infDraw(); return; }
   if (kalLike(mode)) {
     ensureKal();
     kalCam.position.copy(camera.position);
@@ -1115,6 +1124,7 @@ function flyTo(o) {
   hideHint();
 }
 function clickAt(x, y) {
+  if (mode === 'infinity') { const w = infPick(x, y); if (w) leave(pageUrl(w.it.url)); return; }
   const o = pick(x, y);
   if (!o) return;
   if (focus && focus.o === o && focus.done) { leave(pageUrl(o.url)); return; }
@@ -1422,6 +1432,7 @@ function setCat(c) {
   if (tour) endTour();
   plan = null;
   if (mode === 'cascade') { buildCascade(); return; }
+  if (mode === 'infinity') { inf.cat = null; infStart(); return; }
   startTour(carry);
   el.focus();
 }
@@ -1564,10 +1575,167 @@ const endCascDrag = e => {
 addEventListener('pointerup', endCascDrag);
 addEventListener('pointercancel', endCascDrag);
 
+/* ---------- the infinity: screen facing screen ----------
+   Like two mirrors (or a camera and its own monitor) looking at each other: a work holds a smaller one, that one holds
+   the next, and so on without end. Three works take turns, repeating themselves into the depth, and all of them move
+   away from you, while the next copy keeps arriving from behind you. After a while the next three follow them in. */
+const INF_S = 0.56;              // each copy is this much smaller than the one that holds it
+const INF_PACE = 4.5;            // seconds for a copy to shrink into the next one's place
+const INF_SET = 3;               // different works that take turns
+const INF_STAY = 4;              // copies that arrive before the next works may follow
+const INF_DEEP = 10;             // how many copies deep nothing can be told apart any more
+// deep: the works in the depth; near: the works that follow them, from the level "at" outwards
+const inf = { cat: null, list: [], n: 0, deep: null, near: null, next: null, at: -1e9, z: 0, t: Math.random() * 60, stay: 0, show: 0, run: 0, boost: 0, mx: 0, my: 0, gl: null };
+const infDrop = set => { if (set) new Set(set.map(w => w.tex)).forEach(t => t.dispose()); };
+function infLoad(run, set = [], tries = 0) {
+  if (!inf.list.length) return;
+  if (set.length === INF_SET || (tries > 12 && set.length)) {
+    for (let i = 0; set.length < INF_SET; i++) set.push(set[i]);
+    if (!inf.deep) { inf.deep = set; infLoad(run); } else inf.next = set;
+    return;
+  }
+  if (tries > 12) return;
+  const it = inf.list[inf.n++ % inf.list.length];
+  loader.load(asset(it.hi || it.img), tex => {
+    if (run !== inf.run) { tex.dispose(); infDrop(set); return; }
+    const ratio = tex.image.width / tex.image.height;
+    if (ratio > 2.1 || ratio < 0.5) { tex.dispose(); infLoad(run, set, tries + 1); return; }   // a long strip would not fit into the others
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    const a = Math.sqrt(ratio);
+    set.push({ it, tex, h: [a, 1 / a] });   // half width and half height: every work gets the same area
+    infLoad(run, set, tries);
+  }, undefined, () => { if (run === inf.run) infLoad(run, set, tries + 1); else infDrop(set); });
+}
+function infStart() {
+  if (inf.cat === cat) return;   // coming back: it goes on from where it was
+  inf.cat = cat; inf.run++;
+  infDrop(inf.deep); infDrop(inf.near); infDrop(inf.next);
+  inf.deep = inf.near = inf.next = null; inf.at = -1e9; inf.z = 0; inf.stay = 0; inf.show = 0; inf.n = 0;
+  inf.list = cascadeWorks();
+  infLoad(inf.run);
+}
+// where everything stands now, for a picture w x h: the point fallen towards (f, as a share of the work's half size) and its place on the screen
+function infView(w, h) {
+  const t = inf.t, cl = v => Math.max(-0.6, Math.min(0.6, v));
+  const fx = cl(0.5 * Math.sin(t * 0.13) + 0.3 * inf.mx), fy = cl(0.5 * Math.cos(t * 0.097) + 0.3 * inf.my);
+  return { fx, fy, vx: w * (0.5 + 0.24 * fx), vy: h * (0.5 + 0.24 * fy), unit: 0.5 * Math.min(w, h), turn: 0.1 * Math.sin(t * 0.071) };
+}
+const infWork = level => (inf.near && level < inf.at ? inf.near : inf.deep)[((level % INF_SET) + INF_SET) % INF_SET];
+// a point (from the vanishing point, y up, in units) as the copy at depth j sees it, measured from the middle of that copy
+function infLocal(V, qx, qy, j, w) {
+  const e = inf.z - Math.floor(inf.z) - j, k = Math.pow(INF_S, e), a = V.turn * e, c = Math.cos(a) * k, s = Math.sin(a) * k;
+  return [(c * qx - s * qy) + V.fx * w.h[0], (s * qx + c * qy) + V.fy * w.h[1]];
+}
+function infPick(x, y) {
+  if (!inf.deep) return null;
+  const V = infView(innerWidth, innerHeight), qx = (x - V.vx) / V.unit, qy = (innerHeight - y - V.vy) / V.unit, base = Math.floor(inf.z);
+  for (let j = 14; j > -12; j--) {
+    const w = infWork(base + j), p = infLocal(V, qx, qy, j, w);
+    if (Math.abs(p[0]) <= w.h[0] && Math.abs(p[1]) <= w.h[1]) return w;
+  }
+  return null;
+}
+function infTick(dt) {
+  if (!inf.deep) return;
+  inf.show = Math.min(1, inf.show + dt / 1.6);
+  // the wheel speeds them up for a moment; the mouse draws the depth a little towards itself
+  if (wheelPush) { inf.boost = Math.min(5, inf.boost + Math.abs(wheelPush)); wheelPush = 0; }
+  inf.boost *= Math.exp(-dt * 1.4);
+  const near = 1 - Math.exp(-dt * 0.9), on = mouse.in && !isTouch;
+  inf.mx += ((on ? mouse.x / innerWidth * 2 - 1 : 0) - inf.mx) * near;
+  inf.my += ((on ? 1 - mouse.y / innerHeight * 2 : 0) - inf.my) * near;
+  const step = dt / INF_PACE * (1 + inf.boost);
+  inf.t += dt; inf.z -= step; inf.stay += step;
+  const base = Math.floor(inf.z);
+  // the followers have filled the whole depth: they are the only works now, and the ones after them are fetched
+  if (inf.near && inf.at - base > INF_DEEP) { infDrop(inf.deep); inf.deep = inf.near; inf.near = null; inf.at = -1e9; inf.stay = 0; infLoad(inf.run); }
+  if (!inf.near && inf.next && inf.stay > INF_STAY) {
+    // the first copy that fills the whole screen hides everything behind it: the new works start right there
+    const V = infView(innerWidth, innerHeight);
+    let j = 1;
+    const fills = () => { const w = infWork(base + j); return [[0, 0], [innerWidth, 0], [0, innerHeight], [innerWidth, innerHeight]].every(([x, y]) => {
+      const p = infLocal(V, (x - V.vx) / V.unit, (y - V.vy) / V.unit, j, w);
+      return Math.abs(p[0]) < w.h[0] && Math.abs(p[1]) < w.h[1];
+    }); };
+    while (j > -12 && !fills()) j--;
+    inf.near = inf.next; inf.next = null; inf.at = base + j;
+  }
+}
+function infDraw() {
+  if (!inf.gl) {
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        t0: { value: null }, t1: { value: null }, t2: { value: null }, t3: { value: null }, t4: { value: null }, t5: { value: null },
+        hs: { value: Array.from({ length: INF_SET * 2 }, () => new THREE.Vector2(1, 1)) }, turn0: { value: 0 }, f: { value: new THREE.Vector2() }, v: { value: new THREE.Vector2() },
+        unit: { value: 1 }, ang: { value: 0 }, ph: { value: 0 }, at: { value: -1e6 }, show: { value: 0 }
+      },
+      vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `
+        uniform sampler2D t0; uniform sampler2D t1; uniform sampler2D t2; uniform sampler2D t3; uniform sampler2D t4; uniform sampler2D t5;
+        uniform vec2 hs[${INF_SET * 2}]; uniform float turn0; uniform vec2 f; uniform vec2 v;
+        uniform float unit; uniform float ang; uniform float ph; uniform float at; uniform float show;
+        const float S = ${INF_S.toFixed(4)};
+        vec2 local(vec2 q, float j, vec2 h) {
+          float e = ph - j, k = pow(S, e), a = ang * e, c = cos(a) * k, s = sin(a) * k;
+          return vec2(c * q.x - s * q.y, s * q.x + c * q.y) + f * h;
+        }
+        // which of the six pictures hangs at depth j: the three in the depth, or the three that follow them
+        int which(float j) { return int(mod(turn0 + j + 0.5, ${INF_SET.toFixed(1)})) + (j < at ? ${INF_SET} : 0); }
+        vec2 half_(float j) { return hs[which(j)]; }
+        void main() {
+          vec2 q = (gl_FragCoord.xy - v) / unit;
+          float len = max(length(q), 1e-4);
+          // the deepest copy that covers this point
+          float j = min(floor(ph - log(4.0 / len) / log(S)), 14.0);
+          vec2 h = half_(j), p = local(q, j, h);
+          for (int i = 0; i < 16; i++) {
+            if (abs(p.x) <= h.x && abs(p.y) <= h.y) break;
+            j -= 1.0; h = half_(j); p = local(q, j, h);
+          }
+          float g = pow(S, ph - j) / unit;       // size of one pixel in this copy
+          vec2 uv = p / h * 0.5 + 0.5, dx = vec2(g * 0.5 / h.x, 0.0), dy = vec2(0.0, g * 0.5 / h.y);
+          int n = which(j);
+          vec3 col = n == 0 ? textureGrad(t0, uv, dx, dy).rgb : n == 1 ? textureGrad(t1, uv, dx, dy).rgb : n == 2 ? textureGrad(t2, uv, dx, dy).rgb
+                   : n == 3 ? textureGrad(t3, uv, dx, dy).rgb : n == 4 ? textureGrad(t4, uv, dx, dy).rgb : textureGrad(t5, uv, dx, dy).rgb;
+          // the copy inside casts a soft shadow on the one that holds it
+          vec2 h1 = half_(j + 1.0), o = abs(local(q, j + 1.0, h1)) - h1;
+          float d = (length(max(o, 0.0)) + min(max(o.x, o.y), 0.0)) * S;
+          col *= 1.0 - 0.6 * exp(-max(d, 0.0) / 0.06);
+          const vec3 EDGE = vec3(0.004, 0.003, 0.008);
+          col = mix(EDGE, col, smoothstep(0.0, 1.5 * g, d));
+          // a thin dark rim, like the edge of a screen
+          vec2 r = h - abs(p);
+          col = mix(EDGE, col, smoothstep(0.012, 0.012 + 1.5 * g, min(r.x, r.y)));
+          col *= mix(0.7, 1.0, smoothstep(0.0, 0.5, len)) * show;   // a little light is lost in the depth
+          gl_FragColor = vec4(col, 1.0);
+          #include <colorspace_fragment>
+        }`,
+      depthTest: false, depthWrite: false
+    });
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat), sc = new THREE.Scene();
+    quad.frustumCulled = false;
+    sc.add(quad);
+    inf.gl = { mat, scene: sc, cam: new THREE.Camera(), size: new THREE.Vector2() };
+  }
+  const G = inf.gl, u = G.mat.uniforms;
+  if (inf.deep) {
+    renderer.getDrawingBufferSize(G.size);
+    const V = infView(G.size.x, G.size.y), all = inf.deep.concat(inf.near || inf.deep), base = Math.floor(inf.z);
+    all.forEach((w, i) => { u['t' + i].value = w.tex; u.hs.value[i].fromArray(w.h); });
+    u.turn0.value = ((base % INF_SET) + INF_SET) % INF_SET;
+    u.f.value.set(V.fx, V.fy); u.v.value.set(V.vx, V.vy); u.unit.value = V.unit; u.ang.value = V.turn;
+    u.ph.value = inf.z - base; u.at.value = inf.near ? inf.at - base : -1e6;
+  }
+  u.show.value = inf.deep ? ease5(inf.show) : 0;
+  renderer.render(G.scene, G.cam);
+}
+
 function tick() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const now = performance.now();
   if (mode === 'cascade') { cascadeTick(dt); requestAnimationFrame(tick); return; }
+  if (mode === 'infinity') { infTick(dt); adaptQuality(dt); present(); requestAnimationFrame(tick); return; }
   // turning with the left / right arrows
   const turn = (keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0);
   yaw += turn * 1.9 * dt;
