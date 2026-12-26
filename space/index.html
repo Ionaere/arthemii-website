@@ -483,10 +483,11 @@ function smoothCopy(geo) {
 // The reflection is filmed from where you are, a few of its six sides in each frame, and shown only when all six are done:
 // they always match, so nothing jumps, and the work is spread evenly. The mirrors see the pictures themselves, without
 // their labels, backs and halos (these are on layer 2). Mipmaps keep the small facets from flickering.
-const cubeSides = () => mirrorsDone < 2 ? 3 : isTouch || (mode === 'free' && free.chain) ? 1 : 2;   // sides filmed in one frame
+// all six sides in every frame: the reflections move exactly as smoothly as you do. Only if the device cannot keep up, fewer
+let cubeEase = isTouch ? 1 : 0;   // 0: six sides in a frame, 1: three, 2: two
+const cubeSides = () => mirrorsDone < 2 ? 6 : [6, 3, 2][cubeEase];
 let cubeFace = 0, mirrorsDone = 0;   // how often all six sides have been filmed
 function updateReflections() {
-  if (past.form && past.rt && past.beat === 0 && nst.last - nst.z > 1) return;   // not in the same frame as the other space
   if (!cubeCam || (mode !== 'prism' && mode !== 'fractal' && mode !== 'crystal' && mode !== 'free') || opening() || unseen()) return;
   // film into one picture while the walls show the other, then swap
   const into = cubes[1 - cubeSide], sides = cubeCam.children;
@@ -1510,9 +1511,6 @@ function stream(now) {
     o.dist = dist;
     if (dist < near_) want.push(o);
     else if (dist > far_) unloadImage(o);
-    // far away the writing cannot be read and the glow not be seen: they need not be drawn
-    o.label.layers.set(dist < (packed < 1 ? 7.5 : 14) ? 2 : 3);
-    if (o.glow) o.glow.layers.set(dist < (packed < 1 ? 9 : 17) ? 2 : 3);
     if (o.clip) {
       if (dist < PLAY_R) near.push([dist, o]);
       else if (dist > STOP_R && o !== tgt) stopVideo(o);
@@ -1969,12 +1967,13 @@ function adaptQuality(dt) {
   if (qT < 2) return;
   const each = qT / qN, before = qWas;
   qN = qT = qWas = 0;
+  if (each > 0.023 && cubeEase < 2 && ++qBad > 1) { cubeEase++; qBad = 0; return; }
   if (before && each > before * 0.9) { qFixed = true; setSharpness(pr + 0.25); return; }
   if (each <= 0.023) qBad = 0;
   if (each > 0.023) {
     qGood = 0;
     if (++qBad > 1 && !qFixed && pr > PR_MIN) { qWas = each; prTop = pr; setSharpness(Math.max(PR_MIN, pr - 0.25)); }
-  } else if (each < 0.0175 && pr < Math.min(PR_MAX, prTop) && ++qGood > 2) { qGood = 0; prTop = pr + 0.25; setSharpness(prTop); }
+  }
 }
 
 /* ---------- loop ---------- */
@@ -2096,7 +2095,6 @@ addEventListener('pointercancel', endCascDrag);
    Infinity 3 is the same picture flown the other way, forward, into the depth: there the next three grow out of it. */
 const NST_S = 0.56;              // each copy is this much smaller than the one that holds it
 const NST_ASIDE = 0.8;           // how far to the side the depth lies: 0 the middle, 1 the very edge of the works
-const NST_TRAIL = 0.24;          // the faint trail behind the moving edges
 const NST_PACE = 4.5;            // seconds for a copy to shrink into the next one's place
 const NST_SET = 3;               // different works that take turns
 const NST_STAY = 4;              // copies that arrive before the next works may follow
@@ -2346,7 +2344,7 @@ function nstDraw() {
       uniforms: {
         ...Object.fromEntries(Array.from({ length: NST_VIEW }, (_, i) => ['t' + i, { value: null }])),
         hs: { value: Array.from({ length: NST_VIEW }, () => new THREE.Vector2(1, 1)) }, f: { value: new THREE.Vector2() }, v: { value: new THREE.Vector2() },
-        trail: { value: 0 }, unit: { value: 1 }, ang: { value: 0 }, ph: { value: 0 }, first: { value: -1e6 }, last: { value: 1e6 }, open: { value: 1 }, win: { value: new THREE.Vector2() }, veil: { value: null }, veiled: { value: 0 }, whole: { value: new THREE.Vector2() }, show: { value: 0 }, lift: { value: 1 }, solid: { value: 1 }
+        unit: { value: 1 }, ang: { value: 0 }, ph: { value: 0 }, first: { value: -1e6 }, last: { value: 1e6 }, open: { value: 1 }, win: { value: new THREE.Vector2() }, veil: { value: null }, veiled: { value: 0 }, whole: { value: new THREE.Vector2() }, show: { value: 0 }, lift: { value: 1 }, solid: { value: 1 }
       },
       vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
@@ -2368,20 +2366,6 @@ function nstDraw() {
         uniform vec2 win;   // half size of the window, if it has its own shape
         vec2 half_(float j) { return win.x > 0.0 && j == last ? win : hs[which(j)]; }
         uniform float lift; uniform float solid;   // strength of its soft edge, and of itself
-        uniform float trail;   // how many copies the trail reaches back; its sign: which way they move
-        // the bare works at a point, as the trail sees them; a: 0 where there is none
-        // it can only be the same copy as here (j0) or one of its neighbours
-        vec4 bare(vec2 q, float j0) {
-          float j = min(j0 + 1.0, min(14.0, last));
-          vec2 h = half_(j), p = local(q, j, h);
-          for (int i = 0; i < 3; i++) {
-            if (j < first || abs(p.x) <= h.x && abs(p.y) <= h.y) break;
-            j -= 1.0; h = half_(j); p = local(q, j, h);
-          }
-          if (j < first || j >= last) return vec4(0.0);
-          float g = 2.5 * pow(S, ph - j) / unit;
-          return vec4(pic(which(j), p / h * 0.5 + 0.5, vec2(g * 0.5 / h.x, 0.0), vec2(0.0, g * 0.5 / h.y)), 1.0);
-        }
         void paint() {
           vec2 q = (gl_FragCoord.xy - v) / unit;
           float len = max(length(q), 1e-4);
@@ -2416,14 +2400,6 @@ function nstDraw() {
           // the clean edge of the copy inside; no shadow, no halo
           vec2 h1 = half_(j + 1.0), o = abs(local(q, j + 1.0, h1)) - h1;
           float d = (length(max(o, 0.0)) + min(max(o.x, o.y), 0.0)) * S;
-          // the trail: where the edges were a moment ago, two faint echoes, each in a slightly different colour
-          if (trail != 0.0 && win.x <= 0.0) {
-            for (int n = 1; n <= 2; n++) {
-              vec4 e = bare(q * pow(S, -trail * 1.4 * float(n)), j);
-              vec3 tint = n == 1 ? vec3(0.8, 0.95, 1.15) : vec3(1.2, 0.8, 0.85);
-              col += max(e.rgb * tint - col, 0.0) * e.a * ${NST_TRAIL.toFixed(3)} / (0.5 + 0.5 * float(n));
-            }
-          }
           const vec3 EDGE = vec3(0.004, 0.003, 0.008);
           col = mix(EDGE, col, smoothstep(0.0, 1.5 * g, d));
           // a thin dark rim, like the edge of a screen
@@ -2451,14 +2427,6 @@ function nstDraw() {
     for (let i = 0; i < NST_VIEW; i++) { const w = nstWork(base + i - NST_OUT); u['t' + i].value = w.tex; u.hs.value[i].fromArray(w.h); }
     u.f.value.set(V.fx, V.fy); u.v.value.set(V.vx, V.vy); u.unit.value = V.unit; u.ang.value = V.turn;
     u.ph.value = nst.z - base;
-    // the faster it flies, the longer the trail
-    const now = performance.now(), past = (now - (nst.seenAt || 0)) / 1000;
-    if (past > 0.004) {
-      const v = past < 0.3 ? Math.max(-3, Math.min(3, (nst.z - nst.seenZ) / past)) : 0;
-      nst.v = (nst.v || 0) + (v - (nst.v || 0)) * (1 - Math.exp(-Math.min(past, 0.1) * 4));
-      nst.seenAt = now; nst.seenZ = nst.z;
-    }
-    u.trail.value = Math.sign(nst.v) * Math.min(0.045, 0.05 * Math.sqrt(Math.abs(nst.v)));
   }
   const base0 = Math.floor(nst.z), chain = nst.first > -1e8;
   u.first.value = chain ? nst.first - base0 : -1e6; u.last.value = chain ? nst.last - base0 : 1e6;
@@ -2681,8 +2649,13 @@ function endlessStart() {
   if (two) infStart(); else nstStart();
 }
 
-function tick() {
-  const dt = Math.min(clock.getDelta(), 0.05);
+let tickAt = 0, tickStep = 1 / 60;
+function tick(at) {
+  // the time of the picture on the screen, not of the moment the code happens to run; small unevenness is smoothed out, so everything glides
+  const raw = Math.min(0.05, Math.max(0.001, tickAt ? (at - tickAt) / 1000 : 1 / 60));
+  tickAt = at;
+  tickStep = Math.abs(raw - tickStep) < 0.012 ? tickStep + (raw - tickStep) * 0.15 : raw;
+  const dt = tickStep;
   const now = performance.now();
   arrive();
   if (mode === 'cascade') { cascadeTick(dt); requestAnimationFrame(tick); return; }
