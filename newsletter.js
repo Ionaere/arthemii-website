@@ -156,7 +156,8 @@
   var spent = 0;
   try { spent = +sessionStorage.getItem(TIME) || 0; } catch (e) {}
   function tick() {
-    if (document.hidden) return;
+    // nor does the opening of the site (home-intro.js): the window never comes up there
+    if (document.hidden || document.documentElement.classList.contains('has-intro')) return;
     spent++;
     try { sessionStorage.setItem(TIME, spent); } catch (e) {}
     // On the contact page people are busy writing: the footer link is enough there
