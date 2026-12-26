@@ -219,7 +219,7 @@
                     </article>
                     <article class="video-card vg-more">
                         <div class="video-card__embed">
-                            <video poster="../../video-posters/kinetic3.jpg" src="../../video-files/kinetic3.mp4" muted loop playsinline preload="metadata"></video>
+                            <video poster="../../video-posters/kinetic3.jpg" src="../../video-files/bounce/kinetic3.mp4" muted loop playsinline preload="metadata"></video>
                         </div>
                         <div class="video-card__info">
                             <h3 class="video-card__title">Prisma cinético</h3>
@@ -237,7 +237,7 @@
                     </article>
                     <article class="video-card vg-more">
                         <div class="video-card__embed">
-                            <video poster="../../video-posters/glass-rotation.jpg" src="../../video-files/glass-rotation.m4v" muted loop playsinline preload="metadata"></video>
+                            <video poster="../../video-posters/glass-rotation.jpg" src="../../video-files/bounce/glass-rotation.m4v" muted loop playsinline preload="metadata"></video>
                         </div>
                         <div class="video-card__info">
                             <h3 class="video-card__title">Rotación de vidrio</h3>
@@ -246,7 +246,7 @@
                     </article>
                     <article class="video-card">
                         <div class="video-card__embed">
-                            <video poster="../../video-posters/stained-mosaic.jpg" src="../../video-files/stained-mosaic.mp4" muted loop playsinline preload="metadata"></video>
+                            <video poster="../../video-posters/stained-mosaic.jpg" src="../../video-files/bounce/stained-mosaic.mp4" muted loop playsinline preload="metadata"></video>
                         </div>
                         <div class="video-card__info">
                             <h3 class="video-card__title">Taller</h3>
@@ -319,6 +319,7 @@
             v=document.createElement("video");
             v.preload="none";
             v.setAttribute("data-src","../../video-files/yt-"+ph.getAttribute("data-yt")+".mp4");
+            if(ph.getAttribute("data-yt")==="nUtuL68gty0")v.setAttribute("data-src",v.getAttribute("data-src").replace("video-files/","video-files/bounce/"));   // short: forwards and back
             v.poster="../../video-posters/yt-"+ph.getAttribute("data-yt")+".jpg";
             v.style.cssText="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none";
             if(getComputedStyle(ph).position==="static")ph.style.position="relative";

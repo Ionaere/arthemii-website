@@ -140,7 +140,8 @@
         if (!info.src) info.src = m[1].replace(/video-posters\/yt-([\w-]+)\.\w+$/, 'video-files/yt-$1.mp4');
       }
     }
-    if (info.src) info.src = abs(info.src);
+    // the previews run forwards and back without sound (video-files/bounce/); full screen plays the original
+    if (info.src) info.src = abs(info.src).replace('/video-files/bounce/', '/video-files/');
     if (info.poster) info.poster = abs(info.poster);
     return info;
   }
