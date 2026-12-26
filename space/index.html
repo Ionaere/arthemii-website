@@ -491,7 +491,7 @@ function updateReflections() {
    cosmos  — the open black cosmos with stars and a faint haze, as the space first was
    kaleido — a three-mirror kaleidoscope: the view is folded into a triangle and mirrored in its three sides
    fractal — the glass prism seen through soft, curved mirrors: works clear ahead, mirrored copies flowing round them
-   free    — freestyle: one endless journey, the prism melting into the kaleidoscope, then the fractal, then infinity 3, and back
+   free    — freestyle: one endless journey through the prism, the kaleidoscope, the fractal and infinities 2 and 3, in random order
    infinity — screen facing screen: works hold works that hold works, all moving away without end
    infinity2 — you fly forward from work to work, and each one is uncovered in turn
    infinity3 — like infinity, but flying forward, into the depth */
@@ -591,63 +591,106 @@ MODES.forEach((m, i) => {
 
 // Freestyle: nothing is cross-faded, the space itself is re-shaped. The kaleidoscope's mirrors slide in from beyond
 // the edge of the screen one after another and close round the middle; then they slide out again while the rings of the
-// fractal close in from the corners and the facets of the prism melt into one curved mirror. Out of the fractal's depth
-// quickly grows a chain of works holding works (infinity 3) and covers it; you fly through it, and at its end a window opens into the prism.
-const FREE_STAGES = ['prism', 'kaleido', 'fractal', 'chain'];
-const FREE_HOLD = [9, 0, 9, 0];    // seconds a form stays whole (the kaleidoscope does not stay at all)
-const FREE_FLOW = [6, 8, 0, 16];    // seconds each form takes to flow into the next
-const FREE_GLIMPSE = 0.5;        // the kaleidoscope only begins to close: half way, then it turns into the fractal
-const FREE_WORKS = 7;            // works in the chain, one inside the other
-const FREE_DEEP = 8;             // how many copies deep it starts (there it is a few pixels wide)
-const free = { chain: false, over: 0, i: 0, t: 0, kal: 0, fr: 0, peak: FREE_GLIMPSE, melted: -1, geo: null };
+// fractal close in from the corners and the facets of the prism melt into one curved mirror. Out of the depth quickly
+// grows a chain of works holding works (infinity 2 or 3) and covers everything; you fly through it, and at its end a
+// window opens into the prism or the fractal. What comes next is drawn by lot every time.
+const FREE_NEXT = {              // what may follow what: the kaleidoscope is only a glimpse between the prism and the fractal
+  prism: ['fractal', 'kaleido', 'inf2', 'inf3'], fractal: ['prism', 'kaleido', 'inf2', 'inf3'], kaleido: ['prism', 'fractal'], inf2: ['prism', 'fractal'], inf3: ['prism', 'fractal']
+};
+const FREE_HOLD = 9;             // seconds the prism and the fractal stay whole (the kaleidoscope does not stay at all)
+const FREE_GLIMPSE = 0.5;        // the kaleidoscope only begins to close: half way, then it turns into the next form
+const freeFlow = (a, b) => b === 'kaleido' ? 6 : a === 'kaleido' ? 8 : 14;   // seconds one form takes to flow into the other
+// form: where you are; next: the form or the chain drawn to follow it; to: where the window of the chain opens; seen: when each one last came
+const free = { chain: null, over: 0, form: 'prism', next: 'fractal', to: 'prism', seen: {}, n: 0, t: 0, kal: 0, fr: 0, peak: FREE_GLIMPSE, melted: -1, geo: null };
 const ease5 = x => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (x * 6 - 15) + 10); };
 const mirrored = () => mode === 'free' ? Math.max(free.kal, free.fr) : kalLike(mode) ? 1 : 0;   // how far the view is in the mirrors
+// drawn by lot, but the longer something has not been seen, the better its chances, so nothing stays away for long
+function freeDraw(after, not) {
+  const all = FREE_NEXT[after].filter(m => m !== not), w = all.map(m => { const age = free.n - (free.seen[m] ?? free.n - 4); return age * age + 0.3; });
+  let r = Math.random() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < all.length; i++) { r -= w[i]; if (r <= 0) return all[i]; }
+  return all[all.length - 1];
+}
+function freeEnter(form) {
+  free.form = form; free.t = 0; free.chain = null; free.over = 0;
+  free.seen[form] = ++free.n;
+  free.next = freeDraw(form);
+}
 function freeStart(from) {
-  free.i = Math.max(0, FREE_STAGES.indexOf(from)); free.t = 0;
   free.peak = from === 'kaleido' ? 1 : FREE_GLIMPSE;   // coming from the whole kaleidoscope, it opens from there, without a jump
-  free.chain = false;
+  free.seen = {}; free.n = 0;
+  freeEnter(from === 'kaleido' || from === 'fractal' ? from : 'prism');
   freeShape();
 }
 function freeShape() {
-  if (free.i >= 2) {   // the fractal, and behind the chain (or, without works for one, by itself) its way back into the prism
-    free.kal = 0;
-    free.fr = free.i === 2 ? 1 : 1 - ease5(free.chain ? free.over / 3 : free.t / FREE_FLOW[3]);
-    return;
-  }
-  const n = FREE_STAGES.length, x = (free.t - FREE_HOLD[free.i]) / FREE_FLOW[free.i];
-  const now = FREE_STAGES[free.i], next = FREE_STAGES[(free.i + 1) % n];
-  const out = 1 - ease5(x / 0.8), into = ease5((x - 0.2) / 0.8);   // the old form is still leaving when the new one arrives
-  const part = m => now === m ? out : next === m ? into : 0;
+  const a = free.form, hold = a === 'kaleido' ? 0 : FREE_HOLD;
+  let b = free.next, out, into;
+  if (free.chain) { b = free.to; into = ease5(free.over / 3); out = 1 - into; }   // changes unseen, behind the chain
+  else if (b === 'inf2' || b === 'inf3') { out = 1; into = 0; }
+  else { const x = (free.t - hold) / freeFlow(a, b); out = 1 - ease5(x / 0.8); into = ease5((x - 0.2) / 0.8); }   // the old form is still leaving when the new one arrives
+  const part = m => a === m && b === m ? 1 : a === m ? out : b === m ? into : 0;
   free.kal = part('kaleido') * free.peak; free.fr = part('fractal');
 }
 function freeTick(dt) {
   if (focus && !free.chain) return;   // looking at one work: the journey waits
   free.t += dt;
-  if (free.i === 1 || free.i === 2) nstStart();   // the works of the chain are loaded in good time
-  if (free.i === 2) {
-    // the chain sets out as soon as its works are there (after 20 seconds without them the journey goes on without it)
-    if (free.t > FREE_HOLD[2] && (nst.deep || free.t > FREE_HOLD[2] + 20)) { free.i = 3; free.t = 0; if (nst.deep) chainStart(); }
-  } else if (free.chain) chainTick(dt);
-  else if (free.t >= FREE_HOLD[free.i] + FREE_FLOW[free.i]) { free.t -= FREE_HOLD[free.i] + FREE_FLOW[free.i]; free.i = (free.i + 1) % FREE_STAGES.length; if (free.i !== 1) free.peak = FREE_GLIMPSE; }
+  const a = free.form, b = free.next;
+  if (free.chain) chainTick(dt);
+  else if (b === 'inf2' || b === 'inf3') {
+    const works = b === 'inf2' ? inf : nst;
+    if (b === 'inf2') infStart(); else nstStart();   // its works are loaded in good time
+    if (free.t > FREE_HOLD) {
+      if (works.cur || works.deep) chainStart(b);
+      else if (free.t > FREE_HOLD + 20) { free.next = a === 'prism' ? 'fractal' : 'prism'; free.t = FREE_HOLD; }   // no works came: on without them
+    }
+  } else if (free.t >= (a === 'kaleido' ? 0 : FREE_HOLD) + freeFlow(a, b)) {
+    if (a === 'kaleido') free.peak = FREE_GLIMPSE;
+    freeEnter(b);
+  }
   freeShape();
   freeApply();
 }
-function chainStart() {
-  if (nst.near) { nstDrop(nst.near); nst.near = null; }
-  nst.at = -1e9; nst.show = 1; nst.boost = 0;
-  nst.first = Math.floor(nst.z) + FREE_DEEP; nst.last = nst.first + FREE_WORKS;
-  free.chain = true; free.over = 0;
+function chainStart(which) {
+  free.chain = which; free.over = 0; free.seen[which] = ++free.n;
+  free.to = freeDraw(which);
+  if (which === 'inf3') {
+    if (nst.near) { nstDrop(nst.near); nst.near = null; }
+    nst.at = -1e9; nst.show = 1; nst.boost = 0;
+    nst.first = Math.floor(nst.z) + 8; nst.last = nst.first + 7;   // it starts a few pixels wide; seven works, then the window
+  } else {
+    if (inf.inner) { infDrop(inf.inner); inf.inner = null; }
+    inf.at = 1e9; inf.show = 1; inf.boost = 0;
+    inf.first = Math.floor(inf.z) + 5; inf.last = inf.first + 6;
+  }
 }
+const chainDraw = () => free.chain === 'inf2' ? infDraw() : nstDraw();
+const chainPick = (x, y) => free.chain === 'inf2' ? infPick(x, y) : nstPick(x, y);
 function chainTick(dt) {
-  // quickly until the chain covers the fractal, then at the calm pace of the flight
-  nst.t += dt; nst.z += dt / (0.9 + 0.5 * ease5((5.5 - (nst.first - nst.z)) / 3) + 2 * ease5(free.over / 5));
-  const V = nstView(innerWidth, innerHeight), base = Math.floor(nst.z);
-  if (free.over || nstFills(V, nst.first - base)) free.over += dt;
-  if (nst.last - base <= 0 && nstFills(V, nst.last - base)) {
-    // through the window: this is the prism again. The next time other works come
-    free.chain = false; free.i = 0; free.t = 0; free.over = 0;
+  // quickly until the chain covers what is behind it, then at the calm pace of the flight
+  let done = false;
+  if (free.chain === 'inf3') {
+    nst.t += dt; nst.z += dt / (0.9 + 0.5 * ease5((5.5 - (nst.first - nst.z)) / 3) + 2 * ease5(free.over / 5));
+    const V = nstView(innerWidth, innerHeight), base = Math.floor(nst.z);
+    if (free.over || nstFills(V, nst.first - base)) free.over += dt;
+    done = nst.last - base <= 0 && nstFills(V, nst.last - base);
+  } else {
+    const calm = ease5(free.over / 4), swing = 1 - 0.6 * Math.cos(2 * Math.PI * (inf.z - 0.08));
+    inf.t += dt; inf.z += dt * ((1 - calm) / (1.2 + 0.8 * ease5(1.5 - (inf.first - inf.z))) + calm * swing / 6.5);
+    const V = infView(innerWidth, innerHeight), base = Math.floor(inf.z);
+    if (free.over || (inf.z - inf.first > 1.6 && infFills(V, inf.first - base + INF_OUT, inf.last - base + INF_OUT))) free.over += dt;
+    const i = inf.last - base + INF_OUT;
+    done = i <= INF_OUT && infFills(V, i, i);
+  }
+  if (!done) return;
+  // through the window: this is the next form already. The next time other works come
+  const which = free.chain;
+  freeEnter(free.to);
+  if (which === 'inf3') {
     nstFree();
     if (nst.next) { nstDrop(nst.deep); nst.deep = nst.next; nst.next = null; nstLoad(nst.run); }
+  } else {
+    infFree();
+    if (inf.next) { infDrop(inf.cur); inf.cur = inf.next; inf.next = null; infLoad(inf.run); }
   }
 }
 // the prism's own copy, whose facets can melt gradually: its normals go from flat to smooth
@@ -923,7 +966,7 @@ function present() {
     renderer.render(scene, kalCam);
     renderer.setRenderTarget(null);
     renderer.render(kal.scene, kal.cam);
-    if (mode === 'free' && free.chain) nstDraw();
+    if (mode === 'free' && free.chain) chainDraw();
   } else {
     renderer.render(scene, camera);
   }
@@ -1141,7 +1184,7 @@ const ray = new THREE.Raycaster();
 const mouse = { x: 0, y: 0, in: false };
 const ndc = new THREE.Vector2();
 function pick(x, y) {
-  if (mode === 'free' && free.chain && nstPick(x, y)) return null;   // behind the chain
+  if (mode === 'free' && free.chain && chainPick(x, y)) return null;   // behind the chain
   if (kalLike(mode)) [x, y] = kalFold(x, y);
   ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, kalLike(mode) ? kalCam : camera);
@@ -1166,7 +1209,7 @@ function flyTo(o) {
   hideHint();
 }
 function clickAt(x, y) {
-  if (mode === 'free' && free.chain) { const w = nstPick(x, y); if (w) { leave(pageUrl(w.it.url)); return; } }
+  if (mode === 'free' && free.chain) { const w = chainPick(x, y); if (w) { leave(pageUrl(w.it.url)); return; } }
   if (isEndless(mode)) { const w = mode === 'infinity2' ? infPick(x, y) : nstPick(x, y); if (w) leave(pageUrl(w.it.url)); return; }
   const o = pick(x, y);
   if (!o) return;
@@ -1821,7 +1864,8 @@ const INF_DEEP = 7;              // how many works deep the next ones start (the
 const INF_SPOTS = [[0.68, -0.6], [-0.64, 0.62], [0.6, 0.66], [-0.7, -0.58]];   // where the smaller one hangs: 0 the middle, 1 right in the corner
 const INF_OUT = 5, INF_N = 16;   // works reckoned with round you: 5 outwards, 10 inwards
 // cur: the works around you; inner: the works that come after them, from the depth "at" inwards
-const inf = { cat: null, list: [], n: 0, cur: null, inner: null, next: null, at: 1e9, z: 0, t: Math.random() * 60, show: 0, run: 0, boost: 0, mx: 0, my: 0, gl: null };
+// first, last: in freestyle the works are a chain; outside its first and inside its last one you see the space behind
+const inf = { first: -1e9, last: 1e9, cat: null, list: [], n: 0, cur: null, inner: null, next: null, at: 1e9, z: 0, t: Math.random() * 60, show: 0, run: 0, boost: 0, mx: 0, my: 0, gl: null };
 const infDrop = set => { if (set) new Set(set.map(w => w.tex)).forEach(t => t.dispose()); };
 const infOne = it => new Promise(done => loader.load(asset(it.hi || it.img), tex => {
   const ratio = tex.image.width / tex.image.height, a = Math.sqrt(ratio);
@@ -1852,6 +1896,7 @@ function infStart() {
 }
 // Everything as it stands now, for a screen w x h. All the works close in on one point, the bottom of the depth;
 // c is where that point lies in each work, so flying is nothing but growing round it.
+function infFree() { inf.first = -1e9; inf.last = 1e9; }
 function infView(w, h) {
   const base = Math.floor(inf.z), ph = inf.z - base, L = [];
   let c = [0, 0], small = [0, 0];
@@ -1860,7 +1905,8 @@ function infView(w, h) {
     const work = (late ? inf.inner : inf.cur)[slot], spot = INF_SPOTS[((level % 4) + 4) % 4];
     const o = work.h.map((half, k) => spot[k] * Math.max(0, half - INF_S * small[k] - 0.03)), side = Math.sign(spot[0]);
     o[0] += (side * (work.h[0] + INF_S * small[0] + 0.05) - o[0]) * infAside(ph - (i - INF_OUT));
-    c = o.map((x, k) => x + INF_S * c[k]);
+    // the window at the end of a chain opens round its middle, and before the chain begins nothing pulls the view aside
+    c = level >= inf.last ? [0, 0] : level < inf.first ? c.map(x => INF_S * x) : o.map((x, k) => x + INF_S * c[k]);
     small = work.h;
     L[i] = { work, c, h: work.h, n: slot + (late ? INF_SET : 0) };
   }
@@ -1876,10 +1922,20 @@ function infCovers(V, i, x, y) {
   const k = Math.pow(INF_S, V.ph - (i - INF_OUT)) / V.unit, o = V.L[i];
   return Math.abs((x - V.vx) * k + o.c[0]) <= o.h[0] && Math.abs((y - V.vy) * k + o.c[1]) <= o.h[1];
 }
+// is the whole screen covered by the works number i0 to i1?
+function infFills(V, i0, i1) {
+  const lo = Math.max(0, i0), hi = Math.min(INF_N - 1, i1);
+  for (let a = 0; a <= 4; a++) for (let b = 0; b <= 4; b++) {
+    let hit = false;
+    for (let i = lo; i <= hi && !hit; i++) hit = infCovers(V, i, innerWidth * a / 4, innerHeight * b / 4);
+    if (!hit) return false;
+  }
+  return true;
+}
 function infPick(x, y) {
   if (!inf.cur) return null;
-  const V = infView(innerWidth, innerHeight);
-  for (let i = INF_N - 1; i >= 0; i--) if (infCovers(V, i, x, innerHeight - y)) return V.L[i].work;
+  const V = infView(innerWidth, innerHeight), base = Math.floor(inf.z), end = inf.last - base + INF_OUT;
+  for (let i = Math.min(INF_N - 1, end); i >= Math.max(0, inf.first - base + INF_OUT); i--) if (infCovers(V, i, x, innerHeight - y)) return i === end ? null : V.L[i].work;
   return null;
 }
 function infTick(dt) {
@@ -1906,7 +1962,7 @@ function infDraw() {
   if (!inf.gl) {
     const each = Array.from({ length: INF_SET * 2 }, (_, i) => i), uniforms = {
       lv: { value: Array.from({ length: INF_N }, () => new THREE.Vector4()) }, wn: { value: new Float32Array(INF_N) },
-      v: { value: new THREE.Vector2() }, unit: { value: 1 }, ph: { value: 0 }, show: { value: 0 }
+      v: { value: new THREE.Vector2() }, unit: { value: 1 }, ph: { value: 0 }, first: { value: -1 }, last: { value: 99 }, show: { value: 0 }
     };
     each.forEach(i => { uniforms['t' + i] = { value: null }; });
     const mat = new THREE.ShaderMaterial({
@@ -1914,7 +1970,7 @@ function infDraw() {
       vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         ${each.map(i => `uniform sampler2D t${i};`).join(' ')}
-        uniform vec4 lv[${INF_N}]; uniform float wn[${INF_N}]; uniform vec2 v; uniform float unit; uniform float ph; uniform float show;
+        uniform vec4 lv[${INF_N}]; uniform float wn[${INF_N}]; uniform vec2 v; uniform float unit; uniform float ph; uniform float show; uniform int first; uniform int last;
         const float S = ${INF_S.toFixed(4)};
         const vec3 EDGE = vec3(0.004, 0.003, 0.008);
         vec3 pic(int n, vec2 uv, vec2 dx, vec2 dy) {
@@ -1924,22 +1980,39 @@ function infDraw() {
         void main() {
           vec2 q = (gl_FragCoord.xy - v) / unit;
           // the deepest work that covers this point
-          int i = ${INF_N - 1};
-          float k = pow(S, ph - ${(INF_N - 1 - INF_OUT).toFixed(1)});
+          int i = min(${INF_N - 1}, last);
+          float k = pow(S, ph - float(i - ${INF_OUT}));
           vec2 p = q * k + lv[i].xy;
           for (int a = 0; a < ${INF_N - 1}; a++) {
-            if (abs(p.x) <= lv[i].z && abs(p.y) <= lv[i].w) break;
+            if (i == 0 || i < first || abs(p.x) <= lv[i].z && abs(p.y) <= lv[i].w) break;
             i--; k *= S; p = q * k + lv[i].xy;
+          }
+          if (i < first) {
+            // before the chain begins: the space behind, with the soft shadow of the first works
+            float dark = 0.0;
+            for (int b = first; b <= min(first + 1, last); b++) {
+              float kb = pow(S, ph - float(b - ${INF_OUT}));
+              vec2 of = abs(q * kb + lv[b].xy) - lv[b].zw;
+              dark = max(dark, 0.6 * exp(-length(max(of, 0.0)) / 0.09));
+            }
+            gl_FragColor = vec4(0.0, 0.0, 0.0, dark);
+            return;
           }
           vec2 h = lv[i].zw;
           float g = k / unit;                    // size of one pixel in this work
+          if (i == last) {
+            // the last one is a window with a thin dark rim
+            vec2 rw = h - abs(p);
+            gl_FragColor = vec4(EDGE, 1.0 - smoothstep(0.01, 0.01 + 1.5 * g, min(rw.x, rw.y)));
+            return;
+          }
           vec3 col = pic(int(wn[i] + 0.5), p / h * 0.5 + 0.5, vec2(g * 0.5 / h.x, 0.0), vec2(0.0, g * 0.5 / h.y));
           if (i < ${INF_N - 1}) {
             // the works in front of it cast a soft shadow
             vec2 o = abs(q * k / S + lv[i + 1].xy) - lv[i + 1].zw;
             float d = (length(max(o, 0.0)) + min(max(o.x, o.y), 0.0)) * S;
             col *= 1.0 - 0.6 * exp(-max(d, 0.0) / 0.045);
-            if (i < ${INF_N - 2}) {   // the one after it can hang over the edge, too
+            if (i < ${INF_N - 2} && i + 2 <= last) {   // the one after it can hang over the edge, too
               vec2 o2 = abs(q * k / (S * S) + lv[i + 2].xy) - lv[i + 2].zw;
               float d2 = (length(max(o2, 0.0)) + min(max(o2.x, o2.y), 0.0)) * S * S;
               col *= 1.0 - 0.6 * exp(-max(d2, 0.0) / 0.016);
@@ -1953,7 +2026,7 @@ function infDraw() {
           gl_FragColor = vec4(col * show, 1.0);
           #include <colorspace_fragment>
         }`,
-      depthTest: false, depthWrite: false
+      transparent: true, depthTest: false, depthWrite: false
     });
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat), sc = new THREE.Scene();
     quad.frustumCulled = false;
@@ -1968,13 +2041,17 @@ function infDraw() {
     V.L.forEach((o, i) => { u.lv.value[i].set(o.c[0], o.c[1], o.h[0], o.h[1]); u.wn.value[i] = o.n; });
     u.v.value.set(V.vx, V.vy); u.unit.value = V.unit; u.ph.value = V.ph;
   }
+  const chain = inf.first > -1e8, base0 = Math.floor(inf.z);
+  u.first.value = chain ? Math.max(-1, inf.first - base0 + INF_OUT) : -1; u.last.value = chain ? inf.last - base0 + INF_OUT : 99;
   u.show.value = inf.cur ? ease5(inf.show) : 0;
+  renderer.autoClear = !chain;   // the chain is drawn over the space
   renderer.render(G.scene, G.cam);
+  renderer.autoClear = true;
 }
 
 // all three: open one of them (again), and let the pictures of the others leave the graphics memory
 function endlessStart() {
-  nstFree();
+  nstFree(); infFree();
   const two = mode === 'infinity2';
   for (const set of two ? [nst.deep, nst.near, nst.next] : [inf.cur, inf.inner, inf.next]) if (set) set.forEach(w => w.tex.dispose());   // they come back by themselves when needed
   if (two) infStart(); else nstStart();
