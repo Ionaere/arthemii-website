@@ -1957,7 +1957,7 @@ window.__spaceTour = () => tour ? 'on ' + plan.cat + ' ' + plan.i + ' ' + plan.d
 // phones have dense screens: never drop below 1.5x there, or everything turns soft
 let PR_MAX = prMost();
 const PR_MIN = Math.min(1, PR_MAX);
-let pr = PR_MAX, prTop = PR_MAX, qN = 0, qT = 0, qWas = 0, qGood = 0, qBad = 0, qFixed = false;
+let pr = PR_MAX, prTop = PR_MAX, qN = 0, qT = 0, qWas = 0, qBad = 0, qFixed = false;
 function setSharpness(v) { pr = v; renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); }
 // Judged over two seconds at a time, and never while pictures are still arriving. A step down that does not make it
 // any faster is taken back for good: then it is not the sharpness that is slow.
@@ -1967,17 +1967,15 @@ function adaptQuality(dt) {
   if (qT < 2) return;
   const each = qT / qN, before = qWas;
   qN = qT = qWas = 0;
-  if (each > 0.023 && cubeEase < 2 && ++qBad > 1) { cubeEase++; qBad = 0; return; }
+  if (each > 0.023 && cubeEase < 2) { if (++qBad > 1) { cubeEase++; qBad = 0; } return; }
   if (before && each > before * 0.9) { qFixed = true; setSharpness(pr + 0.25); return; }
   if (each <= 0.023) qBad = 0;
   if (each > 0.023) {
-    qGood = 0;
     if (++qBad > 1 && !qFixed && pr > PR_MIN) { qWas = each; prTop = pr; setSharpness(Math.max(PR_MIN, pr - 0.25)); }
   }
 }
 
 /* ---------- loop ---------- */
-const clock = new THREE.Clock();
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), upV = new THREE.Vector3(0, 1, 0), target = new THREE.Vector3();
 /* ---------- the cascade: all the works in one wall, every column drifting up or down ----------
    The number of columns follows the width of the screen and the columns share it exactly, so there is never an
