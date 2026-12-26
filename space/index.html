@@ -706,6 +706,7 @@ function chainStart(which) {
   free.to = freeDraw(which);
   free.pace = freeVary(1, 0.6, 1.6);
   if (which !== 'inf2') {
+    nst.win = false; nst.open = 1;   // nothing left over from an opening that was broken off
     if (nst.near) { nstDrop(nst.near); nst.near = null; }
     nst.at = -1e9; nst.show = 1; nst.boost = 0;
     nst.first = Math.floor(nst.z) + 8; nst.last = nst.first + Math.round(freeVary(7, 5, 11));   // it starts a few pixels wide; usually seven works, then the window
@@ -746,8 +747,8 @@ function chainTick(dt) {
     if (inside && !done) nst.z += dt * 0.35;   // through the window: the name flies past at once
   } else {
     // infinity 2 comes softly: its works grow much more from one to the next, so it needs far more time than infinity 3
-    const calm = ease5(free.over / 9), swing = 1 - 0.45 * Math.cos(2 * Math.PI * (inf.z - 0.08));
-    inf.t += dt; inf.z += dt * ((1 - calm) / (2 + 5 * ease5((3.6 - (inf.first - inf.z)) / 2.8)) + calm * swing / (10 * Math.max(0.85, free.pace)));
+    const calm = ease5(free.over / 7), swing = 1 - 0.45 * Math.cos(2 * Math.PI * (inf.z - 0.08));
+    inf.t += dt; inf.z += dt * ((1 - calm) / (2 + 3 * ease5((3.6 - (inf.first - inf.z)) / 2.8)) + calm * swing / (6 * Math.min(1.25, Math.max(0.85, free.pace))));
     const V = infView(innerWidth, innerHeight), base = Math.floor(inf.z);
     if (free.over || (inf.z - inf.first > 1.6 && infFills(V, inf.first - base + INF_OUT, inf.last - base + INF_OUT))) free.over += dt;
     const i = inf.last - base + INF_OUT;
@@ -1025,9 +1026,76 @@ function kalFold(x, y) {
   px = c2 * qx - s2 * qy; py = s2 * qx + c2 * qy;
   return [w / 2 + px, h / 2 - py];
 }
+/* A chain on its way in or out belongs to the space as long as it is small: it hangs among the works, far away, so that
+   nearer ones pass in front of it, the walls reflect it, and the fractal bends and repeats it. Half way it straightens
+   and comes out of the effect softly, and from then on it is drawn over the space. Leaving, it goes the same way back. */
+const soak = { lift: 1, rt: null, quad: null };
+function soakTick() {
+  const two = free.chain === 'inf2', works = two ? inf : nst;
+  // how large its first work is, 1: about the whole screen
+  const size = !free.chain ? 9 : two ? 0.92 * Math.pow(INF_S, works.first - works.z) : Math.pow(NST_S, works.first - works.z);
+  const out = ease5((size - 0.14) / 0.36), stay = 1 - ease5((size - 0.74) / 0.24);
+  soak.lift = ease5((size - 0.5) / 0.24);
+  const on = !!free.chain && stay > 0 && !!(two ? inf.cur : nst.deep);
+  if (soak.quad) soak.quad.visible = on;
+  if (!on) return;
+  if (!soak.rt) {
+    soak.rt = new THREE.WebGLRenderTarget(kalSize.x, kalSize.y, { type: THREE.HalfFloatType, depthBuffer: false });
+    soak.quad = new THREE.Mesh(plane, new THREE.ShaderMaterial({
+      uniforms: { t: { value: soak.rt.texture }, res: { value: new THREE.Vector2() }, ft: { value: 0 }, fk: { value: 0 }, out_: { value: 0 }, stay: { value: 1 }, lift: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `
+        varying vec2 vUv; uniform sampler2D t; uniform vec2 res; uniform float ft; uniform float fk; uniform float out_; uniform float stay; uniform float lift;
+        vec2 wave(vec2 p, float m, vec2 d, float f, float a, float sp) {
+          float ph = dot(p, d) / m * f + ft * sp, ph2 = dot(p, vec2(d.y, -d.x)) / m * f * 0.93 - ft * sp * 0.8;
+          return vec2(sin(ph), cos(ph2)) * a;
+        }
+        vec2 bend(vec2 p, float m) {
+          float k = 0.25 + 0.75 * clamp((length(p) / m - 0.08) / 0.5, 0.0, 1.0);
+          return (wave(p, m, ${FR_WAVE_GLSL[0]}) + wave(p, m, ${FR_WAVE_GLSL[1]}) + wave(p, m, ${FR_WAVE_GLSL[2]}) + wave(p, m, ${FR_WAVE_GLSL[3]})) * m * k * fk;
+        }
+        void main() {
+          vec2 uv = vUv;
+          if (fk > 0.0 && out_ > 0.0) {
+            // the fractal will bend this picture: bend it the other way first, more and more, until it comes out straight
+            float m = min(res.x, res.y);
+            vec2 s = (uv - vec2(${FR_FX.toFixed(3)}, ${FR_FY.toFixed(3)})) * res, p = s;
+            for (int i = 0; i < 7; i++) p = mix(p, s - bend(p, m), 0.8);
+            uv -= out_ * bend(p, m) / res;
+          }
+          vec4 c = texture2D(t, clamp(uv, 0.0, 1.0));
+          float a = 1.0 - pow(1.0 - min(c.a, 1.0), 2.2);   // its shadow as dark here as on the screen
+          a *= mix(1.0 - lift, 1.0, smoothstep(0.9, 1.0, a));
+          if (a < 0.004) discard;
+          gl_FragColor = vec4(c.rgb, a) * stay;
+        }`,
+      transparent: true, premultipliedAlpha: true, depthWrite: false
+    }));
+    soak.quad.frustumCulled = false;
+    scene.add(soak.quad);
+  }
+  if (soak.rt.width !== kalSize.x || soak.rt.height !== kalSize.y) soak.rt.setSize(kalSize.x, kalSize.y);
+  const q = soak.quad, u = q.material.uniforms, away = 28 * Math.pow(1.2 / 28, out), tall = 2 * away * Math.tan(THREE.MathUtils.degToRad(kalCam.fov) / 2);
+  u.res.value.copy(kalSize); u.ft.value = frT; u.fk.value = free.fr; u.out_.value = out; u.stay.value = stay; u.lift.value = soak.lift;
+  q.quaternion.copy(kalCam.quaternion);
+  q.position.set(0, 0, -away).applyQuaternion(kalCam.quaternion).add(kalCam.position);
+  q.scale.set(tall * kalCam.aspect, tall, 1);
+  q.updateMatrixWorld(true);
+  // its picture, by itself
+  const lift = soak.lift;
+  soak.lift = 1;
+  renderer.setRenderTarget(soak.rt);
+  renderer.getClearColor(soakClear); const alpha = renderer.getClearAlpha();
+  renderer.setClearColor(0x000000, 0); renderer.clear();
+  chainDraw();
+  renderer.setClearColor(soakClear, alpha);
+  renderer.setRenderTarget(null);
+  soak.lift = lift;
+}
+const soakClear = new THREE.Color();
 function present() {
   if (isEndless(mode)) { if (mode === 'infinity2') infDraw(); else nstDraw(); return; }
-  if (opening()) { renderer.clear(); if (nst.deep) nstDraw(); return; }   // nothing behind them can be seen yet
+  if (opening()) { soak.lift = 1; renderer.clear(); if (nst.deep) nstDraw(); return; }   // nothing behind them can be seen yet
   if (kalLike(mode)) {
     ensureKal();
     kalCam.position.copy(camera.position);
@@ -1036,12 +1104,14 @@ function present() {
     const half = a => Math.tan(THREE.MathUtils.degToRad(a) / 2);
     const fov = mode === 'free' ? THREE.MathUtils.radToDeg(2 * Math.atan(half(camera.fov) + (half(KAL_FOV) - half(camera.fov)) * mirrored())) : KAL_FOV;
     if (kalCam.aspect !== camera.aspect || kalCam.fov !== fov) { kalCam.aspect = camera.aspect; kalCam.fov = fov; kalCam.updateProjectionMatrix(); }
+    if (mode === 'free') soakTick(); else if (soak.quad) soak.quad.visible = false;
     renderer.setRenderTarget(kal.rt);
     renderer.render(scene, kalCam);
     renderer.setRenderTarget(null);
     renderer.render(kal.scene, kal.cam);
-    if (mode === 'free' && free.chain) chainDraw();
+    if (mode === 'free' && free.chain && soak.lift > 0) chainDraw();
   } else {
+    if (soak.quad) soak.quad.visible = false;
     renderer.render(scene, camera);
   }
 }
@@ -1183,7 +1253,7 @@ function stopVideo(o) {
 }
 let lastStream = 0;
 // opening: the first works fill the screen and the window at their end is still too small to see through
-const opening = () => mode === 'free' && free.chain === 'inf3' && (!nst.deep || nst.last - nst.z > 8);
+const opening = () => mode === 'free' && free.chain === 'inf3' && nst.win && (!nst.deep || nst.last - nst.z > 8);
 function stream(now) {
   if (mode === 'free' && free.chain === 'inf3' && !nst.deep) return;
   if (now - lastStream < 250) return;
@@ -1922,7 +1992,7 @@ function nstDraw() {
       uniforms: {
         t0: { value: null }, t1: { value: null }, t2: { value: null }, t3: { value: null }, t4: { value: null }, t5: { value: null },
         hs: { value: Array.from({ length: NST_SET * 2 }, () => new THREE.Vector2(1, 1)) }, turn0: { value: 0 }, f: { value: new THREE.Vector2() }, v: { value: new THREE.Vector2() },
-        unit: { value: 1 }, ang: { value: 0 }, ph: { value: 0 }, at: { value: -1e6 }, first: { value: -1e6 }, last: { value: 1e6 }, open: { value: 1 }, tx: { value: null }, win: { value: new THREE.Vector2() }, txAt: { value: new THREE.Vector4() }, txOn: { value: new THREE.Vector4() }, show: { value: 0 }
+        unit: { value: 1 }, ang: { value: 0 }, ph: { value: 0 }, at: { value: -1e6 }, first: { value: -1e6 }, last: { value: 1e6 }, open: { value: 1 }, tx: { value: null }, win: { value: new THREE.Vector2() }, txAt: { value: new THREE.Vector4() }, txOn: { value: new THREE.Vector4() }, show: { value: 0 }, lift: { value: 1 }
       },
       vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
@@ -1952,7 +2022,8 @@ function nstDraw() {
           vec3 under = c.rgb * c.a / max(dark, 1e-4);
           return vec4(mix(under, vec3(0.96), m.r), max(dark, 0.95 * m.r));
         }
-        void main() {
+        uniform float lift;
+        void paint() {
           vec2 q = (gl_FragCoord.xy - v) / unit;
           float len = max(length(q), 1e-4);
           // the deepest copy that covers this point
@@ -1996,7 +2067,8 @@ function nstDraw() {
           gl_FragColor = vec4(col, seen);
           if (seen < 1.0) gl_FragColor = printed(gl_FragColor, open);
           #include <colorspace_fragment>
-        }`,
+        }
+        void main() { paint(); gl_FragColor.a *= lift; }`,
       transparent: true, depthTest: false, depthWrite: false
     });
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat), sc = new THREE.Scene();
@@ -2030,6 +2102,7 @@ function nstDraw() {
     }
   } else u.win.value.set(0, 0);
   u.show.value = nst.deep ? ease5(nst.show) : 0;
+  u.lift.value = chain ? soak.lift : 1;
   renderer.autoClear = !chain;   // the chain is drawn over the space
   renderer.render(G.scene, G.cam);
   renderer.autoClear = true;
@@ -2041,7 +2114,7 @@ function nstDraw() {
    comes to the front, the smaller one draws aside, right or left, and uncovers it; then the flight bends into that one.
    Four works take turns and repeat into the depth; the works after them appear far inside, as a point, and grow. */
 const INF_S = 0.36;              // each work is this much smaller than the one that holds it
-const INF_PACE = 12;             // seconds to fly from one work into the next
+const INF_PACE = 7;              // seconds to fly from one work into the next
 const INF_SET = 4;               // different works that take turns
 const INF_DEEP = 7;              // how many works deep the next ones start (there they are smaller than a pixel)
 const INF_SPOTS = [[0.68, -0.6], [-0.64, 0.62], [0.6, 0.66], [-0.7, -0.58]];   // where the smaller one hangs: 0 the middle, 1 right in the corner
@@ -2145,7 +2218,7 @@ function infDraw() {
   if (!inf.gl) {
     const each = Array.from({ length: INF_SET * 2 }, (_, i) => i), uniforms = {
       lv: { value: Array.from({ length: INF_N }, () => new THREE.Vector4()) }, wn: { value: new Float32Array(INF_N) },
-      v: { value: new THREE.Vector2() }, unit: { value: 1 }, ph: { value: 0 }, first: { value: -1 }, last: { value: 99 }, show: { value: 0 }
+      v: { value: new THREE.Vector2() }, unit: { value: 1 }, ph: { value: 0 }, first: { value: -1 }, last: { value: 99 }, show: { value: 0 }, lift: { value: 1 }
     };
     each.forEach(i => { uniforms['t' + i] = { value: null }; });
     const mat = new THREE.ShaderMaterial({
@@ -2160,7 +2233,8 @@ function infDraw() {
           ${each.map(i => `if (n == ${i}) return textureGrad(t${i}, uv, dx, dy).rgb;`).join('\n          ')}
           return vec3(0.0);
         }
-        void main() {
+        uniform float lift;
+        void paint() {
           vec2 q = (gl_FragCoord.xy - v) / unit;
           // the deepest work that covers this point
           int i = min(${INF_N - 1}, last);
@@ -2208,7 +2282,8 @@ function infDraw() {
           col = mix(EDGE, col, smoothstep(0.01, 0.01 + 1.5 * g, min(r.x, r.y)));
           gl_FragColor = vec4(col * show, 1.0);
           #include <colorspace_fragment>
-        }`,
+        }
+        void main() { paint(); gl_FragColor.a *= lift; }`,
       transparent: true, depthTest: false, depthWrite: false
     });
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat), sc = new THREE.Scene();
@@ -2227,6 +2302,7 @@ function infDraw() {
   const chain = inf.first > -1e8, base0 = Math.floor(inf.z);
   u.first.value = chain ? Math.max(-1, inf.first - base0 + INF_OUT) : -1; u.last.value = chain ? inf.last - base0 + INF_OUT : 99;
   u.show.value = inf.cur ? ease5(inf.show) : 0;
+  u.lift.value = chain ? soak.lift : 1;
   renderer.autoClear = !chain;   // the chain is drawn over the space
   renderer.render(G.scene, G.cam);
   renderer.autoClear = true;
