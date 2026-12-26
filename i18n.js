@@ -51,7 +51,7 @@
   var IDX = { de: 0, 'de-at': 0, 'de-ch': 0, es: 1, fr: 2, ru: 3, zh: 4, ja: 5 };
   // Languages kept in their own file (i18n/<code>.js), loaded on demand
   var EXT = { it: 1, nl: 1, pt: 1, ko: 1, fi: 1, sv: 1, ro: 1, pl: 1, da: 1, tr: 1, ar: 1, he: 1 };
-  var EXT_VERSION = 'v20261219mf2';
+  var EXT_VERSION = 'v20261226nl';
   var HTML_LANG = { zh: 'zh-Hans', 'de-at': 'de-AT', 'de-ch': 'de-CH' };
   // Regional variants: the short code shown in the menu
   var CODE_LABEL = { 'de-at': 'AT', 'de-ch': 'CH' };
@@ -372,6 +372,15 @@
     "Email": ["E-Mail", "Correo electrónico", "E-mail", "Эл. почта", "电子邮件", "メールアドレス"],
     "Subject": ["Betreff", "Asunto", "Objet", "Тема", "主题", "件名"],
     "Message": ["Nachricht", "Mensaje", "Message", "Сообщение", "留言", "メッセージ"],
+    "News & events": ["News & Termine", "Noticias y eventos", "Actualités et événements", "Новости и события", "新闻与活动", "ニュースとイベント"],
+    "New works, exhibitions and events from Ionaere Studio, by email.": ["Neue Werke, Ausstellungen und Veranstaltungen von Ionaere Studio per E-Mail.", "Nuevas obras, exposiciones y eventos de Ionaere Studio, por correo electrónico.", "Nouvelles œuvres, expositions et événements d’Ionaere Studio, par e-mail.", "Новые работы, выставки и события Ionaere Studio — по электронной почте.", "通过电子邮件接收 Ionaere Studio 的新作品、展览和活动信息。", "Ionaere Studio の新作、展覧会、イベント情報をメールでお届けします。"],
+    "Your email": ["Ihre E-Mail", "Tu correo electrónico", "Votre e-mail", "Ваш e-mail", "您的电子邮箱", "メールアドレス"],
+    "Subscribe": ["Abonnieren", "Suscribirse", "S’abonner", "Подписаться", "订阅", "登録する"],
+    "By subscribing you agree to receive emails from Ionaere Studio. You can unsubscribe at any time.": ["Mit der Anmeldung stimmen Sie zu, E-Mails von Ionaere Studio zu erhalten. Sie können sich jederzeit abmelden.", "Al suscribirte aceptas recibir correos de Ionaere Studio. Puedes darte de baja en cualquier momento.", "En vous abonnant, vous acceptez de recevoir des e-mails d’Ionaere Studio. Vous pouvez vous désabonner à tout moment.", "Подписываясь, вы соглашаетесь получать письма от Ionaere Studio. Отписаться можно в любой момент.", "订阅即表示您同意接收 Ionaere Studio 的邮件。您可以随时退订。", "ご登録により、Ionaere Studio からのメール受信に同意したものとみなされます。配信はいつでも停止できます。"],
+    "Thank you! You are on the list.": ["Vielen Dank! Sie stehen auf der Liste.", "¡Gracias! Ya estás en la lista.", "Merci ! Vous êtes sur la liste.", "Спасибо! Вы в списке.", "谢谢！您已加入订阅名单。", "ありがとうございます。登録が完了しました。"],
+    "The subscription could not be sent. Please try again later or write to info@ionaere.com.": ["Die Anmeldung konnte nicht gesendet werden. Bitte versuchen Sie es später erneut oder schreiben Sie an info@ionaere.com.", "No se pudo enviar la suscripción. Inténtalo más tarde o escribe a info@ionaere.com.", "L’inscription n’a pas pu être envoyée. Veuillez réessayer plus tard ou écrire à info@ionaere.com.", "Не удалось отправить подписку. Попробуйте позже или напишите на info@ionaere.com.", "订阅未能提交。请稍后再试，或写信至 info@ionaere.com。", "登録を送信できませんでした。後ほどもう一度お試しいただくか、info@ionaere.com までご連絡ください。"],
+    "Newsletter": ["Newsletter", "Boletín", "Newsletter", "Рассылка", "邮件订阅", "ニュースレター"],
+    "Close": ["Schließen", "Cerrar", "Fermer", "Закрыть", "关闭", "閉じる"],
     "Send Message": ["Nachricht senden", "Enviar mensaje", "Envoyer le message", "Отправить сообщение", "发送消息", "メッセージを送信"],
     "Thank you! I will get back to you soon.": ["Vielen Dank! Ich melde mich bald bei Ihnen.", "¡Gracias! Me pondré en contacto contigo pronto.", "Merci ! Je vous répondrai très bientôt.", "Спасибо! Я скоро вам отвечу.", "谢谢！我会尽快回复您。", "ありがとうございます！近日中にご連絡いたします。"],
     "Moving images and stories": ["Bewegte Bilder und Geschichten", "Imágenes en movimiento e historias", "Images en mouvement et récits", "Движущиеся образы и истории", "流动的影像与故事", "動くイメージと物語"],
@@ -1175,6 +1184,11 @@
     portal.defer = true;
     document.head.appendChild(portal);
   }
+  // The newsletter sign-up window and its link in the footer (newsletter.js)
+  var nl = document.createElement('script');
+  nl.src = BASE + 'newsletter.js?v=20261226nl';
+  nl.defer = true;
+  document.head.appendChild(nl);
   // Subsection titles in the Ionaere Studio style, rolling in and out while scrolling (wordmarks.js)
   var wm = document.createElement('script');
   wm.src = BASE + 'wordmarks.js?v=20261123b';
