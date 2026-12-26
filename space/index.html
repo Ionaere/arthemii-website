@@ -600,6 +600,7 @@ function applyMode() {
 }
 function setMode(m) {
   if (!MODES.includes(m) || m === mode) return;
+  if (dusk) { dusk = 0; renderer.domElement.style.opacity = 1; }
   if (m === 'free') freeStart(mode);   // the journey sets out from the view you are in
   mode = m;
   focus = null; glide = null;
@@ -632,7 +633,7 @@ MODES.forEach((m, i) => {
 const FREE_NEXT = {              // what may follow what: the kaleidoscope is only a glimpse between the prism and the fractal
   prism: ['fractal', 'crystal', 'kaleido', 'inf1', 'inf3'], fractal: ['prism', 'kaleido', 'inf1', 'inf3'], kaleido: ['prism', 'fractal'], crystal: ['prism', 'inf1', 'inf3'], inf1: ['prism', 'fractal', 'crystal'], inf2: ['prism', 'fractal', 'crystal'], inf3: ['prism', 'fractal', 'crystal']
 };
-const FREE_HOLD = 9;             // seconds the prism and the fractal stay whole (the kaleidoscope does not stay at all)
+const FREE_HOLD = 9;             // seconds the fractal and the crystal stay whole, the prism half of it (the kaleidoscope does not stay at all)
 const FREE_GLIMPSE = 0.5;        // the kaleidoscope only begins to close: half way, then it turns into the next form
 const isChain = m => m.startsWith('inf');
 const freeFlow = (a, b) => b === 'kaleido' ? (free.n < FREE_USUAL ? 6 : 16) : a === 'kaleido' ? 8 : 14;   // seconds one form takes to flow into the other
@@ -657,9 +658,11 @@ function freeDraw(after, not) {
 function freeEnter(form) {
   free.form = form; free.t = 0; free.chain = null; free.over = 0;
   free.seen[form] = ++free.n;
-  free.next = freeDraw(form);
-  free.hold = form === 'kaleido' ? 0 : freeVary(FREE_HOLD, 4, 20);
-  free.flow = freeFlow(form, free.next) * (form === 'kaleido' || free.next === 'kaleido' ? 1 : freeVary(1, 0.55, 1.6));
+  const opened = nst.win && form === 'prism';   // just flown in through the window of the opening: from there it always goes on into the fractal
+  free.next = opened ? 'fractal' : freeDraw(form);
+  // the prism stays only half as long as the others, and turns into the fractal more quickly, too
+  free.hold = form === 'kaleido' ? 0 : freeVary(FREE_HOLD, 4, 20) * (form === 'prism' ? 0.5 : 1);
+  free.flow = freeFlow(form, free.next) * (form === 'kaleido' || free.next === 'kaleido' ? 1 : freeVary(1, 0.55, 1.6)) * (form === 'prism' && free.next === 'fractal' ? 0.6 : 1);
   free.glide = freeVary(1, 0.65, 1.8);
 }
 function freeStart(from) {
@@ -678,6 +681,7 @@ function freeOpen() {
   nstStart();
   nst.z = -0.2; nst.first = -5; nst.win = true; nst.last = 2; nst.open = 1; nst.live = false; nst.go = 1;
   thumbs.since = performance.now();
+  dusk = 1; renderer.domElement.style.opacity = 0;
   if (INTRO) stampTick();
 }
 const thumbs = {
@@ -1288,10 +1292,16 @@ function pane() {
   const x0 = Math.max(0, V.vx - reach), y0 = Math.max(0, V.vy - reach);
   return [x0, y0, Math.min(w, V.vx + reach) - x0, Math.min(h, V.vy + reach) - y0];
 }
+let dusk = 0;   // 1 and more: the opening is still in the dark
 function present() {
   if (isEndless(mode)) { if (mode === 'infinity2') infDraw(); else nstDraw(); return; }
   // the opening begins with the works: until they are there, the prism is not shown by itself, either
   if (mode === 'free' && free.chain === 'inf3' && nst.win && !(nst.deep && nst.show > 0)) { renderer.setRenderTarget(null); renderer.clear(); return; }
+  if (dusk && ++dusk > 3) {   // the first pictures are drawn: softly but quickly out of the dark
+    dusk = 0;
+    renderer.domElement.style.transition = 'opacity 1s cubic-bezier(.3, 0, .3, 1)';
+    renderer.domElement.style.opacity = 1;
+  }
   if (opening()) { soak.lift = soak.solid = 1; renderer.clear(); if (nst.deep) { nstDraw(); stampDraw(); } return; }   // nothing behind them can be seen yet
   if (kalLike(mode)) {
     if (past.form && !(mode === 'free' && free.chain === 'inf1')) past.form = null;
