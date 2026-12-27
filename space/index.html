@@ -1003,7 +1003,7 @@ MODES.forEach((m, i) => {
 // window, works close in round it from behind you, and at last they all shrink into a point of the next space. What comes next is drawn by lot every time.
 // Infinity 2 is left out of the journey; it has its own button.
 const FREE_NEXT = {              // what may follow what: the kaleidoscope is only a glimpse between the prism and the fractal
-  prism: ['fractal', 'band', 'crystal', 'kaleido', 'inf1', 'inf3'], fractal: ['band', 'prism', 'kaleido', 'inf1', 'inf3'], band: ['fractal', 'prism', 'inf1', 'inf3'], kaleido: ['prism', 'fractal'], crystal: ['prism', 'inf1', 'inf3'], inf1: ['prism', 'fractal', 'band', 'crystal'], inf2: ['prism', 'fractal', 'band', 'crystal'], inf3: ['prism', 'fractal', 'band', 'crystal']
+  prism: ['fractal', 'band', 'crystal', 'kaleido', 'inf1', 'inf3'], fractal: ['band', 'prism', 'kaleido', 'inf1', 'inf3'], band: ['fractal', 'crystal', 'prism', 'inf1', 'inf3'], kaleido: ['prism', 'fractal'], crystal: ['prism', 'band', 'inf1', 'inf3'], inf1: ['prism', 'fractal', 'band', 'crystal'], inf2: ['prism', 'fractal', 'band', 'crystal'], inf3: ['prism', 'fractal', 'band', 'crystal']
 };
 const FREE_HOLD = 9;             // seconds the fractal and the crystal stay whole, the prism half of it (the kaleidoscope does not stay at all)
 const FREE_GLIMPSE = 0.5;        // the kaleidoscope only begins to close: half way, then it turns into the next form
@@ -1031,12 +1031,12 @@ function freeDraw(after, not) {
 function freeEnter(form) {
   free.form = form; free.t = 0; free.chain = null; free.over = 0;
   free.seen[form] = ++free.n;
-  const opened = nst.win && form === 'prism';   // just flown in through the window of the opening: from there it always goes on into the fractal
-  free.next = opened ? 'fractal' : free.first && form === 'fractal' ? 'band' : freeDraw(form);   // and the first time from there into the horizon
+  const opened = nst.win && form === 'prism';   // just flown in through the window of the opening: from there it always goes on into the horizon
+  free.next = opened ? 'band' : free.first && form === 'band' ? 'crystal' : freeDraw(form);   // and the first time from there into the crystal
   free.first = opened;
-  // the prism stays only half as long as the others, and turns into the fractal more quickly, too
+  // the prism stays only half as long as the others, and turns into the rings more quickly, too
   free.hold = form === 'kaleido' ? 0 : freeVary(FREE_HOLD, 4, 20) * (form === 'prism' ? 0.5 : 1);
-  free.flow = freeFlow(form, free.next) * (form === 'kaleido' || free.next === 'kaleido' ? 1 : freeVary(1, 0.55, 1.6)) * (form === 'prism' && free.next === 'fractal' ? 0.6 : 1);
+  free.flow = freeFlow(form, free.next) * (form === 'kaleido' || free.next === 'kaleido' ? 1 : freeVary(1, 0.55, 1.6)) * (form === 'prism' && (free.next === 'fractal' || free.next === 'band') ? 0.6 : 1);
   free.glide = freeVary(1, 0.65, 1.8);
 }
 function freeStart(from) {
@@ -1392,9 +1392,34 @@ function ensureKal() {
           float b = floor((atan(p.y, p.x) - a) / T + 0.5) * T + a, c = cos(b), s = sin(b);
           return vec4(c * p.x + s * p.y, c * p.y - s * p.x, c, s);
         }
-        vec3 wrapped(vec2 uv) { return tex(1.0 - abs(1.0 - mod(uv, 2.0))); }
+        // freestyle: what the fractal or the horizon show at this place of the screen
+        vec3 rings(vec2 at) {
+          float m = min(res.x, res.y);
+          vec2 C = 0.5 * res, F = vec2(${FR_FX.toFixed(3)}, ${FR_FY.toFixed(3)}) * res, p = at - F;
+          if (fk > 0.0) {
+            float d = length(p) / m, k = 0.25 + 0.75 * clamp((d - 0.08) / 0.5, 0.0, 1.0);
+            vec2 w = wave(p, m, ${FR_WAVE_GLSL[0]}) + wave(p, m, ${FR_WAVE_GLSL[1]})
+                   + wave(p, m, ${FR_WAVE_GLSL[2]}) + wave(p, m, ${FR_WAVE_GLSL[3]});
+            p += w * m * k * fk;
+          }
+          float rho = max(length(vec2(p.x * (1.0 - band), p.y)), 1e-3), e = smoothstep(ring * 0.9, ring * 1.12, rho);
+          vec3 col = vec3(0.0);
+          if (e < 1.0) col = mirrors(p + F - C) * (1.0 - e);
+          if (e > 0.0) {
+            float t = log2(rho / ring) - fph, lv = ceil(t), f = t - (lv - 1.0), g = smoothstep(0.78, 1.0, f);
+            vec2 q = p / exp2(lv + fph);
+            big = exp2(lv + fph);
+            vec3 c = mirrors(q + F - C);
+            if (g > 0.0) c = mix(c, mirrors(q * 0.5 + F - C), g);
+            col += c * e;
+          }
+          return col;
+        }
+        // what is seen through the stone: the prism, or on the way from or to the horizon, that
+        vec3 look(vec2 uv) { return frac > 1.5 && fk > 0.0 ? rings(uv * res) : tex(uv); }
+        vec3 wrapped(vec2 uv) { return look(1.0 - abs(1.0 - mod(uv, 2.0))); }
         vec3 stone(vec2 p, vec2 F) {
-          if (side(p, crA).x <= cr) return tex((p + F) / res);
+          if (side(p, crA).x <= cr) return look((p + F) / res);
           float inner = cr, m = min(res.x, res.y), age = crPh;
           for (int i = 0; i < 12; i++) {
             float outer = cr * pow(${CR_GROW.toFixed(3)}, age);
@@ -1406,7 +1431,8 @@ function ensureKal() {
           vec2 q = vec2(u * f.z - v * f.w, u * f.w + v * f.z);
           // glass bends each colour a little differently
           float g = 0.0005 * min(age, 2.0);
-          vec3 c = vec3(wrapped((q * (1.0 - g) + F) / res).r, wrapped((q + F) / res).g, wrapped((q * (1.0 + g) + F) / res).b);
+          vec3 c = wrapped((q + F) / res);
+          if (fk <= 0.0) c = vec3(wrapped((q * (1.0 - g) + F) / res).r, c.g, wrapped((q * (1.0 + g) + F) / res).b);
           float grown = min(1.0, age * 3.0), d = max(f.x - inner, 0.0);
           c *= (1.0 + 0.16 * grown * (f.z * -0.42 + f.w * 0.91)) * pow(0.97, age);   // light from above
           float px = max(1.0, m / 900.0);
@@ -1417,25 +1443,8 @@ function ensureKal() {
             vec2 F = vec2(${FR_FX.toFixed(3)}, ${FR_FY.toFixed(3)}) * res;
             gl_FragColor = vec4(stone(gl_FragCoord.xy - F, F), 1.0);
           } else if (frac > 1.5) {
-            float m = min(res.x, res.y);
-            vec2 C = 0.5 * res, F = vec2(${FR_FX.toFixed(3)}, ${FR_FY.toFixed(3)}) * res, p = gl_FragCoord.xy - F;
-            if (fk > 0.0) {
-              float d = length(p) / m, k = 0.25 + 0.75 * clamp((d - 0.08) / 0.5, 0.0, 1.0);
-              vec2 w = wave(p, m, ${FR_WAVE_GLSL[0]}) + wave(p, m, ${FR_WAVE_GLSL[1]})
-                     + wave(p, m, ${FR_WAVE_GLSL[2]}) + wave(p, m, ${FR_WAVE_GLSL[3]});
-              p += w * m * k * fk;
-            }
-            float rho = max(length(vec2(p.x * (1.0 - band), p.y)), 1e-3), e = smoothstep(ring * 0.9, ring * 1.12, rho);
-            vec3 col = vec3(0.0);
-            if (e < 1.0) col = mirrors(p + F - C) * (1.0 - e);
-            if (e > 0.0) {
-              float t = log2(rho / ring) - fph, lv = ceil(t), f = t - (lv - 1.0), g = smoothstep(0.78, 1.0, f);
-              vec2 q = p / exp2(lv + fph);
-              big = exp2(lv + fph);
-              vec3 c = mirrors(q + F - C);
-              if (g > 0.0) c = mix(c, mirrors(q * 0.5 + F - C), g);
-              col += c * e;
-            }
+            vec2 C = 0.5 * res;
+            vec3 col = rings(gl_FragCoord.xy);
             float vig = 1.0 - 0.35 * kk * smoothstep(0.42, 0.95, length(gl_FragCoord.xy - C) / (0.5 * length(res)));
             gl_FragColor = vec4(col * vig, 1.0);
           } else if (frac > 0.5) {
@@ -1512,18 +1521,21 @@ function triFold(qx, qy, r) {
   }
   return [qx, qy];
 }
+function stoneFold(x, y) {
+  const w = innerWidth, h = innerHeight;
+  const Fx = FR_FX * w, Fy = FR_FY * h, px = x - Fx, py = (h - y) - Fy, r = crSize(w, h), turn = crTurn(), T = 2 * Math.PI / 3;
+  const side = a => { const b = Math.round((Math.atan2(py, px) - a) / T) * T + a, c = Math.cos(b), s = Math.sin(b); return [c * px + s * py, c * py - s * px, c, s]; };
+  if (side(turn)[0] <= r) return [x, y];
+  let inner = r, age = crPhase;
+  for (let i = 0; i < 12; i++, age++) { const outer = r * Math.pow(CR_GROW, age); if (side(turn + CR_TWIST * age)[0] <= outer) break; inner = outer; }
+  const f = side(turn + CR_TWIST * Math.max(0, age - 1)), k = Math.pow(CR_SHRINK, age), u = (2 * inner - f[0]) * k, v = f[1] * k;
+  const back = (q, l) => { q = ((q % (2 * l)) + 2 * l) % (2 * l); return q > l ? 2 * l - q : q; };
+  return [back(u * f[2] - v * f[3] + Fx, w), h - back(u * f[3] + v * f[2] + Fy, h)];
+}
 function kalFold(x, y) {
+  const through = crystal() > 0 ? stoneFold(x, y) : null;
+  if (through) { if (mode !== 'free' || free.fr <= 0) return through; [x, y] = through; }   // behind the stone there may still be the horizon
   const w = innerWidth, h = innerHeight, m = Math.min(w, h);
-  if (crystal() > 0) {
-    const Fx = FR_FX * w, Fy = FR_FY * h, px = x - Fx, py = (h - y) - Fy, r = crSize(w, h), turn = crTurn(), T = 2 * Math.PI / 3;
-    const side = a => { const b = Math.round((Math.atan2(py, px) - a) / T) * T + a, c = Math.cos(b), s = Math.sin(b); return [c * px + s * py, c * py - s * px, c, s]; };
-    if (side(turn)[0] <= r) return [x, y];
-    let inner = r, age = crPhase;
-    for (let i = 0; i < 12; i++, age++) { const outer = r * Math.pow(CR_GROW, age); if (side(turn + CR_TWIST * age)[0] <= outer) break; inner = outer; }
-    const f = side(turn + CR_TWIST * Math.max(0, age - 1)), k = Math.pow(CR_SHRINK, age), u = (2 * inner - f[0]) * k, v = f[1] * k;
-    const back = (q, l) => { q = ((q % (2 * l)) + 2 * l) % (2 * l); return q > l ? 2 * l - q : q; };
-    return [back(u * f[2] - v * f[3] + Fx, w), h - back(u * f[3] + v * f[2] + Fy, h)];
-  }
   if (mode === 'free') {
     const M = freeMirrors(w, h), Fx = FR_FX * w, Fy = FR_FY * h, ux = x - Fx, uy = (h - y) - Fy;
     let px = ux, py = uy;
@@ -1666,7 +1678,7 @@ function filmClose() {
   const CLOSE = isTouch ? 1024 : cubeEase ? 1280 : 1792;   // a little less where the device cannot keep up
   const u = kal.scene.children[0].material.uniforms, m = Math.min(kalSize.x, kalSize.y), half = u.ring && mode === 'free' ? u.ring.value * 1.02 : u.r.value * 1.02, by = CLOSE / (2 * half);
   u.closeBy.value = 0; u.near2On.value = 0;
-  const strip = mode === 'free' && !past.filming && free.bd > 0 && free.cr <= 0 && free.fr > 0.02, ring = strip ? u.ring.value : u.r.value;
+  const strip = mode === 'free' && !past.filming && free.bd > 0 && free.fr > 0.02, ring = strip ? u.ring.value : u.r.value;
   if (mode === 'band' || strip && ring < 0.5 * kalSize.y) {
     const tallest = Math.max(BAND_MAX, strip ? FR_IN * m / kalSize.y : 0), fine = isTouch || cubeEase ? 1.25 : 1.6, W = kalSize.x, H = 2 * Math.ceil(kalSize.y * tallest * 1.02), w = Math.round(W * fine), h = Math.round(H * fine), y = Math.round(FR_FY * kalSize.y - H / 2);
     if (!closeRt) closeRt = closeNew(w, h);
