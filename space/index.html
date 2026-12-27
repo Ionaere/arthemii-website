@@ -2765,7 +2765,7 @@ function stampTex(two) {
 // to be seen, and gone before you fly in through the window. The signs: strokes like the leads of a stained glass, and the letters of the name.
 const CODE_TIME = 3.8;       // seconds
 const code = { on: false, from: -1, p: 1, time: 0, tex: null };
-function codeStart() { code.on = !matchMedia('(prefers-reduced-motion: reduce)').matches; code.from = -1; code.p = code.on ? 0 : 1; }
+function codeStart() { code.on = true; code.from = -1; code.p = 0; }
 function codeTick() {
   if (!code.on) return;
   if (code.from < 0) code.from = nst.t;
