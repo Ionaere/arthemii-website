@@ -1056,6 +1056,7 @@ function freeOpen() {
   nst.z = -0.2; nst.first = -5; nst.win = true; nst.last = 2; nst.open = 1; nst.live = false; nst.go = 1;
   thumbs.since = performance.now();
   dusk = 1; renderer.domElement.style.opacity = 0;
+  codeStart();
   if (INTRO) stampTick();
 }
 const thumbs = {
@@ -2759,6 +2760,42 @@ function stampTex(two) {
   stamp.tall = c.height / c.width;
   return t;
 }
+// The very beginning: the works come out of the dark, from the window outwards, and while they do, fine signs run over
+// them. They lie on the pictures themselves: they fly and grow with every frame and bend round the shapes in it. Hardly
+// to be seen, and gone before you fly in through the window. The signs: strokes like the leads of a stained glass, and the letters of the name.
+const CODE_TIME = 3.8;       // seconds
+const code = { on: false, from: -1, p: 1, time: 0, tex: null };
+function codeStart() { code.on = !matchMedia('(prefers-reduced-motion: reduce)').matches; code.from = -1; code.p = code.on ? 0 : 1; }
+function codeTick() {
+  if (!code.on) return;
+  if (code.from < 0) code.from = nst.t;
+  code.time = nst.t - code.from;
+  // by the clock, but in any case done before the window is reached
+  code.p = Math.min(1, Math.max(code.time / CODE_TIME, 1 - (nst.last - nst.z - 0.55) / 1.65));
+  if (code.p >= 1 || !(mode === 'free' && free.chain === 'inf3' && nst.win)) { code.on = false; code.p = 1; if (code.tex) { code.tex.dispose(); code.tex = null; } }
+  else if (!code.tex) code.tex = codeSigns();
+}
+function codeSigns() {   // 8 x 8 signs, white on black
+  const c = document.createElement('canvas'), S = 64, g = c.getContext('2d');
+  c.width = c.height = S * 8;
+  g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+  g.strokeStyle = g.fillStyle = '#fff'; g.lineWidth = 5; g.lineCap = g.lineJoin = 'round'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '500 50px "Helvetica Neue", Arial, sans-serif';
+  let seed = 11;
+  const rnd = n => { seed = (seed * 16807) % 2147483647; return seed % n; };
+  for (let i = 0; i < 64; i++) {
+    const x = (i % 8) * S, y = (i >> 3) * S;
+    if (i % 5 === 4) { g.fillText('IONAERE'[(i / 5 | 0) % 7], x + S / 2, y + S / 2 + 3); continue; }
+    // three or four strokes between the points of a small grid
+    const at = () => [x + 15 + rnd(3) * 17, y + 9 + rnd(4) * 15.3];
+    let p = at();
+    g.beginPath(); g.moveTo(...p);
+    for (let k = 0; k < 3 + rnd(2); k++) { let q = at(); while (q[0] === p[0] && q[1] === p[1]) q = at(); if (k === 2 && rnd(2)) g.moveTo(...q); else g.lineTo(...q); p = q; }
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
+  return t;
+}
 function stampDraw() {
   if (!INTRO || !stamp.tex || stamp.done || !nst.win || !nst.deep ) return;
   if (!stamp.gl) {
@@ -2819,7 +2856,7 @@ function stampDraw() {
   const V = nstView(W, H), h = nstHalf(nst.last, W, H), e = nst.z - nst.last, k = Math.pow(NST_S, e) / V.unit, a = V.turn * e, wide = h[0] * (stampTwo() ? 0.76 : 0.82);
   u.back.value = G.back; u.res.value.copy(G.size); u.v.value.set(V.vx, V.vy); u.m.value.set(Math.cos(a) * k, Math.sin(a) * k);
   u.f.value.set(V.fx, V.fy); u.h.value.fromArray(h); u.row.value.set(wide, wide * stamp.tall); u.px.value = k;
-  u.time.value = nst.t; u.on.value = ease5(nst.show);
+  u.time.value = nst.t; u.on.value = ease5(nst.show) * smooth(0.1, 0.55, code.p);
   renderer.autoClear = false;
   renderer.render(G.scene, G.cam);
   renderer.autoClear = true;
@@ -2827,12 +2864,13 @@ function stampDraw() {
 // the pictures at hand while drawing: from four levels in front of the view to seven into the depth; beyond, where they are only dots, the last three repeat
 const NST_OUT = 4, NST_VIEW = 12;
 function nstDraw() {
+  codeTick();
   if (!nst.gl) {
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         ...Object.fromEntries(Array.from({ length: NST_VIEW }, (_, i) => ['t' + i, { value: null }])),
         hs: { value: Array.from({ length: NST_VIEW }, () => new THREE.Vector2(1, 1)) }, f: { value: new THREE.Vector2() }, v: { value: new THREE.Vector2() },
-        unit: { value: 1 }, ang: { value: 0 }, ph: { value: 0 }, first: { value: -1e6 }, last: { value: 1e6 }, open: { value: 1 }, win: { value: new THREE.Vector2() }, veil: { value: null }, veiled: { value: 0 }, whole: { value: new THREE.Vector2() }, show: { value: 0 }, lift: { value: 1 }, solid: { value: 1 }
+        unit: { value: 1 }, ang: { value: 0 }, ph: { value: 0 }, first: { value: -1e6 }, last: { value: 1e6 }, open: { value: 1 }, win: { value: new THREE.Vector2() }, veil: { value: null }, veiled: { value: 0 }, whole: { value: new THREE.Vector2() }, show: { value: 0 }, lift: { value: 1 }, solid: { value: 1 }, code: { value: 1 }, codeT: { value: 0 }, codeBase: { value: 0 }, codeK: { value: 0.05 }, signs: { value: null }
       },
       vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
@@ -2855,6 +2893,29 @@ function nstDraw() {
         uniform vec2 win;   // half size of the window, if it has its own shape
         vec2 half_(float j) { return win.x > 0.0 && j == last ? win : hs[which(j)]; }
         uniform float lift; uniform float solid;   // strength of its soft edge, and of itself
+        // the opening: how far it has come (1: over), its time, the signs
+        uniform float code; uniform float codeT; uniform float codeBase; uniform float codeK; uniform sampler2D signs;
+        float hash(vec2 v) { vec3 q = fract(vec3(v.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+        float lum(vec3 c) { return dot(sqrt(c), vec3(0.3, 0.59, 0.11)); }
+        float dawn(float len) { return smoothstep(0.0, 1.0, (code * 1.25 - 0.04 - 0.16 * min(len, 2.5)) / 0.55); }   // the light spreads from the middle outwards
+        // the signs on the picture n, at the place p of it; g: size of one pixel there
+        vec3 written(int n, vec2 p, vec2 h, float g, float level) {
+          vec2 uv = p / h * 0.5 + 0.5;
+          // light and dark as high and low: the columns bend round the shapes in the picture
+          vec3 tone = pic(n, uv, vec2(0.07, 0.0), vec2(0.0, 0.07));
+          float high = lum(tone), near = lum(pic(n, uv, vec2(0.018, 0.0), vec2(0.0, 0.018)));
+          vec2 CELL = vec2(1.0, 1.35) * codeK * pow(S, 31.8 - level);   // at the start they are equally small on every frame, near or far
+          vec2 c = (p + vec2(0.16, 0.10) * (high - 0.5) * pow(S, 32.0 - level)) / CELL, id = floor(c);
+          float dots = CELL.x / g;                       // pixels of one sign
+          float a = hash(vec2(id.x, 3.0 + level)), b = hash(vec2(id.x, 17.0 + level));
+          float run = fract(c.y * mix(0.022, 0.045, b) + codeT * mix(0.25, 0.5, a) + a * 7.0), stream = 0.22 + 0.78 * run * run * run * run;   // light running down the columns
+          float turn = floor(codeT * mix(0.8, 3.0, hash(id + 5.0)) + hash(id) * 9.0), k = floor(hash(id + turn * 7.0) * 64.0);
+          vec2 at = (vec2(mod(k, 8.0), floor(k / 8.0)) + 0.04 + 0.92 * fract(c)) / 8.0;
+          float ink = smoothstep(0.2, 0.8, textureLod(signs, at, max(0.0, log2(64.0 / dots))).r) * smoothstep(4.0, 8.0, dots);
+          float shape = 0.05 + 0.45 * near * near + 0.7 * smoothstep(0.02, 0.16, abs(near - high));   // the shapes show in them: their light, and most of all their outlines
+          return mix(vec3(0.30, 1.0, 0.58), tone * 1.6 + 0.15, 0.45) * ink * stream * shape;
+        }
+        float window = 0.0;
         void paint() {
           vec2 q = (gl_FragCoord.xy - v) / unit;
           float len = max(length(q), 1e-4);
@@ -2877,6 +2938,7 @@ function nstDraw() {
           if (j >= last && open >= 1.0) {
             // the last one is a window with a thin dark rim
             vec2 rw = h - abs(p);
+            window = 1.0;
             float rim = 1.0 - smoothstep(0.012, 0.012 + 1.5 * g, min(rw.x, rw.y)), seenVeil = (1.0 - rim) * veiled;
             gl_FragColor = vec4(0.004, 0.003, 0.008, rim);
             if (veiled > 0.0) {
@@ -2886,6 +2948,11 @@ function nstDraw() {
             return;
           }
           vec3 col = pic(which(j), uv, dx, dy);
+          if (code < 1.0) {
+            float faint = 0.34 * smoothstep(0.02, 0.22, code) * (1.0 - smoothstep(0.6, 0.98, code));
+            col *= dawn(len);
+            if (faint > 0.0) col += written(which(j), p, h, g, j + codeBase) * faint;
+          }
           // the clean edge of the copy inside; no shadow, no halo
           vec2 h1 = half_(j + 1.0), o = abs(local(q, j + 1.0, h1)) - h1;
           float d = (length(max(o, 0.0)) + min(max(o.x, o.y), 0.0)) * S;
@@ -2901,7 +2968,14 @@ function nstDraw() {
           gl_FragColor = vec4(col, seen);
           #include <colorspace_fragment>
         }
-        void main() { paint(); float a = gl_FragColor.a; gl_FragColor.a = a * mix(lift, solid, smoothstep(0.62, 0.95, a)); }`,
+        void main() {
+          paint();
+          float a = gl_FragColor.a; gl_FragColor.a = a * mix(lift, solid, smoothstep(0.62, 0.95, a));
+          if (code < 1.0 && window > 0.0) {   // what is seen in the window comes out of the dark as well
+            float dark = 1.0 - dawn(length((gl_FragCoord.xy - v) / unit)), was = gl_FragColor.a, now = was + dark * (1.0 - was);
+            gl_FragColor = vec4(gl_FragColor.rgb * was / max(now, 1e-4), now);
+          }
+        }`,
       transparent: true, depthTest: false, depthWrite: false
     });
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat), sc = new THREE.Scene();
@@ -2925,6 +2999,7 @@ function nstDraw() {
   if (past.form && past.rt) { u.veil.value = past.rt.texture; u.veiled.value = 1; u.whole.value.copy(G.size); }   // it is looked into like a hole, as before
   if (nst.win && nst.deep) u.win.value.set(nst.last < 1e8 ? Math.sqrt(G.size.x / G.size.y) : 0, Math.sqrt(G.size.y / G.size.x));
   else u.win.value.set(0, 0);
+  u.code.value = code.p; u.codeT.value = code.time; u.codeBase.value = base0 + 32; u.codeK.value = 18 / Math.min(innerWidth, innerHeight); u.signs.value = code.tex;
   u.show.value = nst.deep ? ease5(nst.show) : 0;
   u.lift.value = chain ? soak.lift : 1; u.solid.value = chain ? soak.solid : 1;
   renderer.autoClear = !chain;   // the chain is drawn over the space
