@@ -2915,7 +2915,12 @@ function nstDraw() {
           vec2 at = (vec2(mod(k, 8.0), floor(k / 8.0)) + 0.04 + 0.92 * fract(c)) / 8.0;
           float ink = smoothstep(0.2, 0.8, textureLod(signs, at, max(0.0, log2(64.0 / dots))).r) * smoothstep(4.0, 8.0, dots);
           float shape = 0.05 + 0.45 * near * near + 0.7 * smoothstep(0.02, 0.16, abs(near - high));   // the shapes show in them: their light, and most of all their outlines
-          return mix(vec3(0.30, 1.0, 0.58), tone * 1.6 + 0.15, 0.45) * ink * stream * shape;
+          // the colours of dichroic glass: violet, icy blue, amber, flowing into each other along the columns and with the light of the picture
+          float hue = 3.0 * fract(a * 0.22 + 0.12 * p.y + 0.10 * p.x + 0.5 * high + codeT * 0.035);
+          vec3 glass = hue < 1.0 ? mix(vec3(0.72, 0.16, 1.60), vec3(0.10, 0.62, 1.30), smoothstep(0.0, 1.0, hue))
+                     : hue < 2.0 ? mix(vec3(0.10, 0.62, 1.30), vec3(1.45, 0.50, 0.12), smoothstep(1.0, 2.0, hue))
+                     : mix(vec3(1.45, 0.50, 0.12), vec3(0.72, 0.16, 1.60), smoothstep(2.0, 3.0, hue));
+          return mix(glass, tone * 1.6, 0.12) * ink * stream * shape;
         }
         float window = 0.0;
         void paint() {
