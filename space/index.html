@@ -868,13 +868,13 @@ MODES.forEach((m, i) => {
 
 // Freestyle: nothing is cross-faded, the space itself is re-shaped. The kaleidoscope's mirrors slide in from beyond
 // the edge of the screen one after another and close round the middle; then they slide out again while the rings of the
-// fractal close in from the corners and the facets of the prism melt into one curved mirror. Out of the depth quickly
+// fractal close in from the corners (or, for the horizon, from above and below: its band is the circle of the fractal drawn out sideways) and the facets of the prism melt into one curved mirror. Out of the depth quickly
 // grows a chain of works holding works (infinity 2 or 3) and covers everything; you fly through it, and at its end a
 // window opens into the prism or the fractal. Infinity 1 is the same thing backwards: the space draws away from you into a
 // window, works close in round it from behind you, and at last they all shrink into a point of the next space. What comes next is drawn by lot every time.
 // Infinity 2 is left out of the journey; it has its own button.
 const FREE_NEXT = {              // what may follow what: the kaleidoscope is only a glimpse between the prism and the fractal
-  prism: ['fractal', 'crystal', 'kaleido', 'inf1', 'inf3'], fractal: ['prism', 'kaleido', 'inf1', 'inf3'], kaleido: ['prism', 'fractal'], crystal: ['prism', 'inf1', 'inf3'], inf1: ['prism', 'fractal', 'crystal'], inf2: ['prism', 'fractal', 'crystal'], inf3: ['prism', 'fractal', 'crystal']
+  prism: ['fractal', 'band', 'crystal', 'kaleido', 'inf1', 'inf3'], fractal: ['band', 'prism', 'kaleido', 'inf1', 'inf3'], band: ['fractal', 'prism', 'inf1', 'inf3'], kaleido: ['prism', 'fractal'], crystal: ['prism', 'inf1', 'inf3'], inf1: ['prism', 'fractal', 'band', 'crystal'], inf2: ['prism', 'fractal', 'band', 'crystal'], inf3: ['prism', 'fractal', 'band', 'crystal']
 };
 const FREE_HOLD = 9;             // seconds the fractal and the crystal stay whole, the prism half of it (the kaleidoscope does not stay at all)
 const FREE_GLIMPSE = 0.5;        // the kaleidoscope only begins to close: half way, then it turns into the next form
@@ -885,8 +885,9 @@ const freeFlow = (a, b) => b === 'kaleido' ? (free.n < FREE_USUAL ? 6 : 16) : a 
 // The kaleidoscope always comes in just as far; after the first two passes, though, it comes in very slowly.
 const FREE_USUAL = 2;
 const freeVary = (usual, lo, hi) => free.n <= FREE_USUAL ? usual : lo * Math.pow(hi / lo, Math.random());
+// kal, fr, cr: how far the mirrors of the kaleidoscope, the rings and the crystal have come; bd: 0 the rings are round (fractal), 1 they are a band (horizon)
 // form: where you are; next: the form or the chain drawn to follow it; to: where the window of the chain opens; seen: when each one last came
-const free = { chain: null, over: 0, form: 'prism', next: 'fractal', to: 'prism', seen: {}, n: 0, hold: FREE_HOLD, flow: 1, glide: 1, pace: 1, t: 0, kal: 0, fr: 0, cr: 0, peak: FREE_GLIMPSE, melted: -1, geo: null };
+const free = { chain: null, over: 0, form: 'prism', next: 'fractal', to: 'prism', seen: {}, n: 0, hold: FREE_HOLD, flow: 1, glide: 1, pace: 1, t: 0, kal: 0, fr: 0, bd: 0, cr: 0, first: false, peak: FREE_GLIMPSE, melted: -1, geo: null };
 const ease5 = x => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (x * 6 - 15) + 10); };
 const crystal = () => mode === 'free' ? free.cr : mode === 'crystal' ? 1 : 0;
 const lens = () => mode === 'free' ? Math.max(free.kal, free.fr, 0.4 * free.cr) : mode === 'crystal' ? 0.4 : 1;   // how much wider the picture is filmed; the crystal keeps nearly the view of the prism
@@ -902,7 +903,8 @@ function freeEnter(form) {
   free.form = form; free.t = 0; free.chain = null; free.over = 0;
   free.seen[form] = ++free.n;
   const opened = nst.win && form === 'prism';   // just flown in through the window of the opening: from there it always goes on into the fractal
-  free.next = opened ? 'fractal' : freeDraw(form);
+  free.next = opened ? 'fractal' : free.first && form === 'fractal' ? 'band' : freeDraw(form);   // and the first time from there into the horizon
+  free.first = opened;
   // the prism stays only half as long as the others, and turns into the fractal more quickly, too
   free.hold = form === 'kaleido' ? 0 : freeVary(FREE_HOLD, 4, 20) * (form === 'prism' ? 0.5 : 1);
   free.flow = freeFlow(form, free.next) * (form === 'kaleido' || free.next === 'kaleido' ? 1 : freeVary(1, 0.55, 1.6)) * (form === 'prism' && free.next === 'fractal' ? 0.6 : 1);
@@ -912,7 +914,7 @@ function freeStart(from) {
   past.form = null;
   free.peak = from === 'kaleido' ? 1 : FREE_GLIMPSE;   // coming from the whole kaleidoscope, it opens from there, without a jump
   free.seen = {}; free.n = 0;
-  freeEnter(from === 'kaleido' || from === 'fractal' || from === 'crystal' ? from : 'prism');
+  freeEnter(from === 'kaleido' || from === 'fractal' || from === 'band' || from === 'crystal' ? from : 'prism');
   freeShape();
 }
 // Opened straight in freestyle: three large works are all it takes for infinity 3, so the journey sets out there, sharp
@@ -974,7 +976,10 @@ function freeShape() {
   else if (isChain(b)) { out = 1; into = 0; }
   else { const x = (free.t - free.hold) / free.flow; out = 1 - ease5(x / 0.8); into = ease5((x - 0.2) / 0.8); }   // the old form is still leaving when the new one arrives
   const part = m => a === m && b === m ? 1 : a === m ? out : b === m ? into : 0;
-  free.kal = part('kaleido') * free.peak; free.fr = part('fractal'); free.cr = part('crystal');
+  free.kal = part('kaleido') * free.peak; free.cr = part('crystal');
+  const rings = m => m === 'fractal' || m === 'band', x = part('band');
+  if (rings(a) && rings(b)) { free.fr = 1; free.bd = a === b ? (a === 'band' ? 1 : 0) : b === 'band' ? into : 1 - into; }   // the rings stay, only their shape changes
+  else { free.fr = part('fractal') + x; free.bd = a === 'band' || b === 'band' ? 1 : 0; }
 }
 function freeTick(dt) {
   if (focus && !free.chain) return;   // looking at one work: the journey waits
@@ -1019,8 +1024,8 @@ function chainStart(which) {
   }
 }
 // The space a chain set out from, still alive in its window: filmed by itself, as it was, into a picture of its own
-const past = { beat: 0, form: null, fr: 0, cr: 0, rt: null };
-function pastKeep() { past.form = free.form; past.fr = free.fr; past.cr = free.cr; }
+const past = { beat: 0, form: null, fr: 0, bd: 0, cr: 0, rt: null };
+function pastKeep() { past.form = free.form; past.fr = free.fr; past.bd = free.bd; past.cr = free.cr; }
 const chainDraw = () => free.chain === 'inf2' ? infDraw() : nstDraw();
 const chainPick = (x, y) => free.chain === 'inf2' ? infPick(x, y) : nstPick(x, y);
 function chainTick(dt) {
@@ -1078,9 +1083,10 @@ function freeGeometry() {
 }
 function freeApply() {
   writing(1 - ease5(mirrored() * 4));   // mirrored writing looks wrong, so it is gone before the mirrors reach it
-  if (!room || free.melted === free.fr) return;
-  free.melted = free.fr;
-  const a = room.userData.flat.attributes.normal.array, b = room.userData.smooth.attributes.normal.array, n = freeGeometry().attributes.normal, k = free.fr;
+  const k = free.fr * (1 - free.bd);   // behind the horizon the prism keeps its facets
+  if (!room || free.melted === k) return;
+  free.melted = k;
+  const a = room.userData.flat.attributes.normal.array, b = room.userData.smooth.attributes.normal.array, n = freeGeometry().attributes.normal;
   for (let i = 0; i < a.length; i += 3) {
     const x = a[i] + (b[i] - a[i]) * k, y = a[i + 1] + (b[i + 1] - a[i + 1]) * k, z = a[i + 2] + (b[i + 2] - a[i + 2]) * k, l = Math.hypot(x, y, z) || 1;
     n.array[i] = x / l; n.array[i + 1] = y / l; n.array[i + 2] = z / l;
@@ -1101,7 +1107,7 @@ function freeMirrors(w, h) {
   const m = Math.min(w, h), R = Math.hypot(w, h) / 2 * 1.02, RF = Math.hypot(Math.max(FR_FX, 1 - FR_FX) * w, Math.max(FR_FY, 1 - FR_FY) * h) * 1.3;
   // free.kal is eased already; each mirror takes its own part of it
   const d = FREE_N.map((_, i) => { const x = Math.min(1, Math.max(0, (free.kal - i * 0.12) / 0.64)); return R * (1 - x * x * (3 - 2 * x)); });
-  return { d, tri: R * Math.pow(KAL_IN * m / R, free.kal), ring: soakRoom(w, h, RF * Math.pow(FR_IN * m / RF, free.fr)) };
+  return { d, tri: R * Math.pow(KAL_IN * m / R, free.kal), ring: soakRoom(w, h, RF * Math.pow(Math.pow(FR_IN * m, 1 - free.bd) * Math.pow(bandHalf(h), free.bd) / RF, free.fr)) };
 }
 
 // The kaleidoscope: the scene is drawn into a picture, then every pixel of the screen is first folded into one
@@ -1144,6 +1150,7 @@ function crSize(w, h) {
 // The band: how far it reaches up and down from its middle, as a share of the height of the screen; it breathes between these two
 const BAND_MIN = 0.105, BAND_MAX = 0.3, BAND_TIME = 24;   // seconds from narrow to wide and back
 const bandHalf = h => { const k = 0.5 - 0.5 * Math.cos(2 * Math.PI * (frT / BAND_TIME + 0.2)); return h * BAND_MIN * Math.pow(BAND_MAX / BAND_MIN, k); };
+const freeWaves = () => free.fr * (1 - 0.55 * free.bd);   // freestyle: how strongly the waves bend the rings; the edges of the band only sway a little
 const FR_IN = 0.34;          // radius of the clear circle ahead, as a share of the shorter side of the screen
 const FR_LEVEL = 6;          // seconds for a ring to grow into the next one
 const FR_FX = 0.42, FR_FY = 0.5;   // the point flown towards: a little to the left of the middle
@@ -1289,7 +1296,7 @@ function ensureKal() {
                      + wave(p, m, ${FR_WAVE_GLSL[2]}) + wave(p, m, ${FR_WAVE_GLSL[3]});
               p += w * m * k * fk;
             }
-            float rho = max(length(p), 1e-3), e = smoothstep(ring * 0.9, ring * 1.12, rho);
+            float rho = max(length(vec2(p.x * (1.0 - band), p.y)), 1e-3), e = smoothstep(ring * 0.9, ring * 1.12, rho);
             vec3 col = vec3(0.0);
             if (e < 1.0) col = mirrors(p + F - C) * (1.0 - e);
             if (e > 0.0) {
@@ -1361,7 +1368,7 @@ function ensureKal() {
   u.cr.value = crystal() > 0 ? crSize(kalSize.x, kalSize.y) : 0; u.crPh.value = crPhase; u.crA.value = crTurn();
   if (mode === 'free') {
     const M = freeMirrors(kalSize.x, kalSize.y);
-    u.frac.value = 2; u.kk.value = free.kal; u.fk.value = free.fr;
+    u.frac.value = 2; u.kk.value = free.kal; u.band.value = free.bd; u.fk.value = freeWaves();
     u.r.value = M.tri; u.ring.value = M.ring; u.md.value.fromArray(M.d);
   }
 }
@@ -1393,8 +1400,8 @@ function kalFold(x, y) {
     let px = ux, py = uy;
     if (free.fr > 0) {
       const W = frWarp(ux, uy, m, frT);
-      px += (W[0] - ux) * free.fr; py += (W[1] - uy) * free.fr;
-      const rho = Math.max(Math.hypot(px, py), 1e-3);
+      px += (W[0] - ux) * freeWaves(); py += (W[1] - uy) * freeWaves();
+      const rho = Math.max(Math.hypot(px * (1 - free.bd), py), 1e-3);
       if (rho > M.ring) { const sc = Math.pow(2, Math.ceil(Math.log2(rho / M.ring) - frPhase) + frPhase); px /= sc; py /= sc; }
     }
     px += Fx - w / 2; py += Fy - h / 2;
@@ -1455,7 +1462,7 @@ function soakRoom(w, h, ring) {
     for (const a of [-1, 1]) for (const b of [-1, 1]) { const x = (a - V.fx) * H[0], y = (b - V.fy) * H[1]; at.push([V.vx + (c * x + sn * y) * px, V.vy + (c * y - sn * x) * px]); }
   }
   // still a speck, off to the side: the rings give way only as it grows, so nothing jumps
-  const need = 1.35 * ease5((Math.log2(size) + 6.6) / 3.8) * Math.max(...at.map(p => Math.hypot(p[0] - FR_FX * w, p[1] - FR_FY * h)));
+  const need = 1.35 * ease5((Math.log2(size) + 6.6) / 3.8) * Math.max(...at.map(p => Math.hypot((p[0] - FR_FX * w) * (mode === 'free' && free.cr <= 0 ? 1 - free.bd : 1), p[1] - FR_FY * h)));
   const wide = Math.pow(Math.pow(ring, 6) + Math.pow(need, 6), 1 / 6);
   return wide * Math.pow(ring / wide, ease5(Math.log2(size / 4)));   // back to its usual size, unseen
 }
@@ -1505,7 +1512,7 @@ function soakTick() {
   }
   if (soak.rt.width !== kalSize.x || soak.rt.height !== kalSize.y) soak.rt.setSize(kalSize.x, kalSize.y);
   const q = soak.quad, u = q.material.uniforms, away = 28 * Math.pow(6 / 28, out), tall = 2 * away * Math.tan(THREE.MathUtils.degToRad(kalCam.fov) / 2);
-  u.res.value.copy(kalSize); u.ft.value = frT; u.fk.value = free.fr; u.out_.value = out; u.lift.value = soak.lift;
+  u.res.value.copy(kalSize); u.ft.value = frT; u.fk.value = freeWaves(); u.out_.value = out; u.lift.value = soak.lift;
   q.quaternion.copy(kalCam.quaternion);
   q.position.set(0, 0, -away).applyQuaternion(kalCam.quaternion).add(kalCam.position);
   q.scale.set(tall * kalCam.aspect, tall, 1);
@@ -1530,8 +1537,9 @@ function filmClose() {
   const CLOSE = isTouch ? 1024 : cubeEase ? 1280 : 1792;   // a little less where the device cannot keep up
   const u = kal.scene.children[0].material.uniforms, m = Math.min(kalSize.x, kalSize.y), half = u.ring && mode === 'free' ? u.ring.value * 1.02 : u.r.value * 1.02, by = CLOSE / (2 * half);
   u.closeBy.value = 0; u.near2On.value = 0;
-  if (mode === 'band') {
-    const fine = isTouch || cubeEase ? 1.25 : 1.6, W = kalSize.x, H = 2 * Math.ceil(kalSize.y * BAND_MAX * 1.02), w = Math.round(W * fine), h = Math.round(H * fine), y = Math.round(FR_FY * kalSize.y - H / 2);
+  const strip = mode === 'free' && !past.filming && free.bd > 0 && free.cr <= 0 && free.fr > 0.02, ring = strip ? u.ring.value : u.r.value;
+  if (mode === 'band' || strip && ring < 0.5 * kalSize.y) {
+    const tallest = Math.max(BAND_MAX, strip ? FR_IN * m / kalSize.y : 0), fine = isTouch || cubeEase ? 1.25 : 1.6, W = kalSize.x, H = 2 * Math.ceil(kalSize.y * tallest * 1.02), w = Math.round(W * fine), h = Math.round(H * fine), y = Math.round(FR_FY * kalSize.y - H / 2);
     if (!closeRt) closeRt = closeNew(w, h);
     if (closeRt.width !== w || closeRt.height !== h) closeRt.setSize(w, h);
     kalCam.setViewOffset(W, kalSize.y, 0, kalSize.y - y - H, W, H);
@@ -1539,8 +1547,17 @@ function filmClose() {
     kalCam.clearViewOffset();
     u.close.value = closeRt.texture; u.closeAt.value.set(0, y / kalSize.y, 1, H / kalSize.y); u.closeBy.value = fine;
     // the narrower the band, the larger the outermost copies: they come from a picture of its middle taken closer still
-    const TOP = 0.23, z = isTouch || cubeEase ? 2.3 : 3, half = u.r.value * 1.03, on = 1 - smooth(0.19, 0.22, u.r.value / kalSize.y);
-    if (on > 0) {
+    const TOP = 0.23, z = isTouch || cubeEase ? 2.3 : 3, half = ring * 1.03, on = (1 - smooth(0.19, 0.22, ring / kalSize.y)) * (strip ? smooth(0.4, 0.7, free.bd) : 1);
+    if (strip && free.bd < 0.4) {   // still nearly the circle of the fractal: its own close-up goes on for the largest copies, and fades
+      const c = FR_IN * m * 1.02, x = FR_FX * W - c, low = FR_FY * kalSize.y - c;
+      if (!near2Rt) near2Rt = closeNew(CLOSE, CLOSE);
+      if (near2Rt.width !== CLOSE || near2Rt.height !== CLOSE) near2Rt.setSize(CLOSE, CLOSE);
+      near2Rt.scissorTest = false;
+      kalCam.setViewOffset(W, kalSize.y, x, kalSize.y - low - 2 * c, 2 * c, 2 * c);
+      renderer.setRenderTarget(near2Rt); renderer.render(scene, kalCam);
+      kalCam.clearViewOffset();
+      u.near2.value = near2Rt.texture; u.near2At.value.set(x / W, low / kalSize.y, 2 * c / W, 2 * c / kalSize.y); u.near2By.value = CLOSE / (2 * c); u.near2Top.value = 1; u.near2On.value = 1 - smooth(0.05, 0.4, free.bd);
+    } else if (on > 0) {
       const w2 = Math.round(W * 0.52 * z), h2 = Math.round(2 * TOP * 1.03 * kalSize.y * z), part = Math.min(1, Math.round(2 * half * z) / h2), high = part * h2 / z, x = FR_FX * W - W * 0.26, low = FR_FY * kalSize.y - high / 2;
       if (!near2Rt) near2Rt = closeNew(w2, h2);
       if (near2Rt.width !== w2 || near2Rt.height !== h2) near2Rt.setSize(w2, h2);
@@ -1552,7 +1569,7 @@ function filmClose() {
     }
     return;
   }
-  if (past.filming || !(mode === 'fractal' || mode === 'free' && free.fr > 0.02 && free.cr <= 0) || by < 1.15) return;
+  if (past.filming || strip || !(mode === 'fractal' || mode === 'free' && free.fr > 0.02 && free.cr <= 0) || by < 1.15) return;
   if (!closeRt) closeRt = closeNew(CLOSE, CLOSE);
   if (closeRt.width !== CLOSE || closeRt.height !== CLOSE) closeRt.setSize(CLOSE, CLOSE);
   const x = FR_FX * kalSize.x - half, y = FR_FY * kalSize.y - half;
@@ -1590,18 +1607,18 @@ function pastFilm() {
   const x0 = Math.max(0, Math.floor(V.vx - reach)), y0 = Math.max(0, Math.floor(V.vy - reach)), x1 = Math.min(w, Math.ceil(V.vx + reach)), y1 = Math.min(h, Math.ceil(V.vy + reach));
   past.rt.scissor.set(x0, y0, x1 - x0, y1 - y0); past.rt.scissorTest = true;
   // the mirrors of the fractal repeat what is in its clear circle, so that is needed, too; those of the crystal may look anywhere
-  if (past.cr < 0.5) {
+  if (past.cr < 0.5 && !(past.fr > 0.5 && past.bd > 0)) {   // the horizon looks along its whole width
     const c = past.fr > 0.5 ? 0.48 * Math.min(w, h) : -1e6, X0 = Math.max(0, Math.min(x0, Math.floor(FR_FX * w - c))), Y0 = Math.max(0, Math.min(y0, Math.floor(FR_FY * h - c)));
     kal.rt.scissor.set(X0, Y0, Math.min(w, Math.max(x1, Math.ceil(FR_FX * w + c))) - X0, Math.min(h, Math.max(y1, Math.ceil(FR_FY * h + c))) - Y0); kal.rt.scissorTest = true;
   }
-  const now = [free.kal, free.fr, free.cr, written, room.geometry];
-  free.kal = 0; free.fr = past.fr; free.cr = past.cr;
+  const now = [free.kal, free.fr, free.bd, free.cr, written, room.geometry];
+  free.kal = 0; free.fr = past.fr; free.bd = past.bd; free.cr = past.cr;
   writing(mirrored() > 0.25 ? 0 : 1);
-  room.geometry = past.fr > 0.5 ? room.userData.smooth : room.userData.flat;
+  room.geometry = past.fr * (1 - past.bd) > 0.5 ? room.userData.smooth : room.userData.flat;
   past.filming = true;
   film(past.rt);
   past.filming = false;
-  [free.kal, free.fr, free.cr] = now; writing(now[3]); room.geometry = now[4];
+  [free.kal, free.fr, free.bd, free.cr] = now; writing(now[4]); room.geometry = now[5];
   for (const t of [kal.rt, past.rt]) { t.scissor.set(0, 0, w, h); t.scissorTest = false; }
 }
 // Do the works of a chain cover the whole screen, and is the window in them still too small to see through? Then the space behind rests
