@@ -568,8 +568,8 @@ const glass = {
       facets: { value: table(fd, T, 4) }, works: { value: this.tex }, sheet: { value: thumbs.tex }, eye: { value: new THREE.Vector3() },
       grid: { value: new THREE.Vector3(cols, rows, cell) }, vis: { value: Array.from({ length: Math.ceil(T / 4) }, () => new THREE.Vector4()) }, picks: { value: 1 }
     };
-    const ROWS = 48, list = () => { const d = new Float32Array(256 * ROWS * 4); return { d, t: table(d, 256, ROWS) }; }, lists = isTouch ? [list(), list()] : null;
-    if (lists) { this.uni.paneList = { value: lists[0].t }; this.uni.workList = { value: lists[1].t }; }
+    const ROWS = 48, list = () => { const d = new Float32Array(256 * ROWS * 4); return { d, at: 0, t: [0, 1, 2, 3].map(() => table(d, 256, ROWS)) }; }, lists = isTouch ? [list(), list()] : null;
+    if (lists) { this.uni.paneList = { value: lists[0].t[0] }; this.uni.workList = { value: lists[1].t[0] }; }
     const common = `
       precision highp float; precision highp sampler2D;
       uniform sampler2D facets; uniform sampler2D works; ${isTouch ? 'uniform sampler2D paneList; uniform sampler2D workList;' : ''} uniform vec3 eye; uniform vec4 vis[${Math.ceil(T / 4)}];
@@ -597,11 +597,12 @@ const glass = {
       const vec3 LEAD = vec3(0.006, 0.005, 0.010);
       // exactly up to the edge of the mirror; along it a touch darker, so the cut is smooth on both sides
       // (only remembered here and thrown away at the very end: after a discard many phones measure the neighbouring pixels at random)
-      bool outside = false;
+      bool outside = false; float line = 1.0;   // line: 0 on the very edge of the mirror, 1 inside
       float seam() {
         vec3 px = cut / max(fwidth(cut), vec3(1e-6));
         float in_ = min(px.x, min(px.y, px.z));
         outside = in_ < -0.6;   // two mirrors overlap by half a pixel, so nothing ever shines through between them
+        ${isTouch ? 'line = smoothstep(0.5, 1.4, in_);' : ''}
         return smoothstep(0.0, 1.2, in_);
       }
       const float FINE = ${(isTouch ? 2.2 : FINE * 2).toFixed(3)};   // on phones the distance is calmer still
@@ -629,6 +630,9 @@ const glass = {
       scene.add(m);
       return m;
     };
+    // phones: neighbouring mirrors meet in a hairline of one common colour, so it makes no difference which of the two wins
+    // a pixel there (that quarrel was a dotted line, black and white, running along every edge)
+    const lined = isTouch ? 'mix(vec3(0.03), col * mix(0.85, 1.0, max(edge, 1.0 - line)), line)' : 'col * mix(0.5, 1.0, edge)';
     // the other facets, cut into panes
     this.panes = make([0, 0, 0, 1, 0, 0, 0, 1, 0], `
       out vec3 share; out vec2 flat_; flat out int other; flat out float size;
@@ -648,7 +652,7 @@ const glass = {
         float edge = seam();
         // every facet is cut into triangles, some finer, some coarser; each shows a piece of a work, turned its own way
         float n = 1.0 + floor(hash(float(other)) * ${isTouch ? '1.99' : '2.99'});   // larger panes on phones
-        vec3 g = share * n, k = floor(g), f = g - k, w = max(fwidth(g), vec3(1e-6)), px = min(f, 1.0 - f) / w;
+        vec3 g = share * n, k = ${isTouch ? 'min(floor(clamp(share, 0.0, 1.0) * n), n - 1.0)' : 'floor(g)'}, f = g - k, w = max(fwidth(g), vec3(1e-6)), px = min(f, 1.0 - f) / w;
         edge = min(edge, max(smoothstep(0.0, 1.2, min(px.x, min(px.y, px.z))), smoothstep(0.08, 0.3, max(w.x, max(w.y, w.z)))));   // panes of a few pixels have no seams
         float id = float(other) * 61.0 + k.x * 7.0 + k.y * 53.0 + k.z * 19.0;
         int pick = int(hash(id) * picks);
@@ -660,7 +664,7 @@ const glass = {
         vec3 col = piece(work.x, at, turn * dFdx(flat_) * shape, turn * dFdy(flat_) * shape);
         col *= mix(0.72, 1.08, hash(id + 0.91)) * mix(0.82, 1.06, hash(float(mirror) + 0.5));   // every pane catches the light a little differently
         if (outside) discard;
-        pc = linearToOutputTexel(vec4(col * mix(${isTouch ? '0.85' : '0.5'}, 1.0, edge), 1.0));
+        pc = linearToOutputTexel(vec4(${lined}, 1.0));
       }`);
     // the works themselves
     this.works = make([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], `
@@ -683,7 +687,8 @@ const glass = {
         vec2 dx = dFdx(at), dy = dFdy(at), rim = min(at, 1.0 - at) / max(fwidth(at), vec2(1e-6));
         vec3 col = piece(kind.z, clamp(at, 0.0, 1.0), dx, dy) * mix(0.82, 1.06, hash(float(mirror) + 0.5));
         if (outside) discard;
-        pc = linearToOutputTexel(vec4(mix(LEAD, col, smoothstep(-0.5, 0.5, min(rim.x, rim.y))) * mix(${isTouch ? '0.85' : '0.5'}, 1.0, edge), 1.0));
+        col = mix(LEAD, col, smoothstep(-0.5, 0.5, min(rim.x, rim.y)));
+        pc = linearToOutputTexel(vec4(${lined}, 1.0));
       }`);
     if (isTouch) { const m = this.works.material; m.polygonOffset = true; m.polygonOffsetFactor = 0; m.polygonOffsetUnits = -8; }
     // for every picture anew: where the eye is, and which facets it can see
@@ -711,7 +716,9 @@ const glass = {
           d[n * 4] = i; d[n * 4 + 1] = j; n++;
         }
       }
-      out.t.needsUpdate = true;
+      // four tables in turn: the chip may still be drawing from the last one
+      const t = out.t[out.at = (out.at + 1) % 4]; t.needsUpdate = true;
+      (what ? this.uni.workList : this.uni.paneList).value = t;
       return n;
     };
     this.panes.onBeforeRender = this.works.onBeforeRender = (_, __, cam, geo, mat) => {
