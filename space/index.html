@@ -1262,11 +1262,13 @@ function freeShape() {
   if (free.clear) { free.kal *= 1 - free.clear; free.cr *= 1 - free.clear; free.fr *= 1 - free.clear; }
 }
 function freeTick(dt) {
-  if (reach.on) { if (free.chain) { reachTick(dt); return; } reach.on = false; }
-  // looking at one work: the journey waits, and the mirrors open, so that it is seen whole
+  if (reach.on) {
+    if (!free.chain || free.chain === 'inf2') reach.on = false;
+    else if (reachTick(dt)) { free.t += dt; if (nst.mid) midTick(dt); freeShape(); freeApply(); return; }
+  }
+  // close to one work the mirrors open, so that it is seen whole; the journey goes on all the while
   free.clear += ((focus && !free.chain ? 1 : 0) - free.clear) * (1 - Math.exp(-dt * 3.2));
   if (free.clear < 0.001) free.clear = 0;
-  if (focus && !free.chain) { freeShape(); freeApply(); return; }
   free.t += dt;
   const a = free.form, b = free.next;
   if (free.chain) chainTick(focus ? dt * 2.5 : dt);   // on the way to a work behind the window: quickly through it
@@ -1313,6 +1315,12 @@ function chainStart(which) {
     inf.first = Math.floor(inf.z) + 5; inf.last = inf.first + 4;
   }
 }
+// the window in the middle of the journey: closed until the next chapter has taken its place, then it opens. over: time to be counted here
+function midTick(over, dt = over) {
+  if (over && (free.over || nstFills(nstView(innerWidth, innerHeight), nst.first - Math.floor(nst.z)))) free.over += over;
+  if (!nst.turned) { if (free.over > 0.4) chapterTurn(); }
+  else nst.open = Math.min(1, nst.open + dt / 1.6);
+}
 // The space a chain set out from, still alive in its window: filmed by itself, as it was, into a picture of its own
 const past = { beat: 0, form: null, fr: 0, bd: 0, cr: 0, rt: null };
 function pastKeep() { past.form = free.form; past.fr = free.fr; past.bd = free.bd; past.cr = free.cr; }
@@ -1342,10 +1350,7 @@ function chainTick(dt) {
     if (nst.win && innerWidth < innerHeight) nst.z += dt * 0.35 * smooth(-0.4, 0.4, nst.z - nst.last);   // upright, the wide window takes longer to fill the screen: a little faster at the end
     const V = nstView(innerWidth, innerHeight), base = Math.floor(nst.z);
     if (free.over || nstFills(V, nst.first - base)) free.over += dt;
-    if (nst.mid) {
-      if (!nst.turned) { if (free.over > 0.4) chapterTurn(); }
-      else nst.open = Math.min(1, nst.open + dt / 1.6);
-    }
+    if (nst.mid) midTick(0, dt);
     const inside = nst.last - base <= 0 && nstFills(V, nst.last - base);
     if (inside) nst.within += dt;
     done = inside && (!stamp.name || stamp.done);
@@ -2254,7 +2259,7 @@ function pick(x, y) {
 let focus = null;
 function flyTo(o) {
   const p = o.group.position;
-  const half = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), fill = 0.9;
+  const half = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), fill = mode === 'free' ? 0.82 : 0.9;
   const d = Math.max(o.h / fill / (2 * half), o.w / fill / (2 * half * camera.aspect)) + 0.02;
   const dir = new THREE.Vector3().subVectors(camera.position, p);
   if (dir.lengthSq() < 1e-6) dir.set(0, 0, 1);
@@ -2277,26 +2282,33 @@ function clickAt(x, y) {
   if (chained || isEndless(mode)) { const w = nstPick(x, y); if (w) { reachFor(w.it, nst.hit); return; } }
   if (isEndless(mode)) return;
   const o = pick(x, y);
-  if (!o) return;
+  if (!o) { if (mode === 'free' && !tour && !stage.on && !focus) startTour({ speed: 0.2, yawV: 0, pitchV: 0 }); return; }   // a tap on nothing does not stop the flight
   if (focus && focus.o === o) { if (focus.done && !chained) leave(workUrl(o)); return; }
   flyTo(o);
 }
-/* Flying up to a frame of infinity 1 or 3: the whole chain comes nearer (or draws back) until this frame stands in the middle
-   of the screen, as large as it can be; what hangs inside it melts away, so that it is seen whole. Then everything goes back. */
-const reach = { on: false, back: false, full: false, it: null, level: 0, t: 0, k: 0, z0: 0, z1: 0 };
+/* Flying up to a frame of infinity 1 or 3. Nothing stops for it, it is a bend in the flight: the chain comes nearer (or draws
+   back) until this frame stands in the middle of the screen, as large as it can be, and what hangs inside it melts away, so
+   that it is seen whole. So it drifts by for a few seconds, and from there the flight simply goes on, never back. */
+const REACH_STAY = 3.6;
+const reach = { on: false, back: false, full: false, it: null, level: 0, t: 0, k: 0, stay: 0, z0: 0, z1: 0 };
 function reachFor(it, level) {
-  const H = nstHalf(level), unit = 0.5 * Math.min(innerWidth, innerHeight), size = Math.min(0.47 * innerWidth / H[0], 0.45 * innerHeight / H[1]) / unit;
-  Object.assign(reach, { on: true, back: false, full: false, it, level, t: 0, k: 0, z0: nst.z, z1: level - Math.log(size) / Math.log(NST_S) });
+  const H = nstHalf(level), unit = 0.5 * Math.min(innerWidth, innerHeight), size = Math.min(0.4 * innerWidth / H[0], 0.39 * innerHeight / H[1]) / unit;
+  Object.assign(reach, { on: true, back: false, full: false, it, level, t: 0, k: 0, stay: 0, z0: nst.z, z1: level - Math.log(size) / Math.log(NST_S) });
   hideHint(); tip.classList.remove('is-on');
+  if (mode === 'free' && !tour && !stage.on && !focus) startTour({ speed: 0.2, yawV: 0, pitchV: 0 });
 }
 function reachEnd() { if (reach.on && !reach.back) { reach.back = true; reach.full = false; } }
+// true: it moves the chain by itself; on the way out the usual flight has it again
 function reachTick(dt) {
-  reach.t = Math.min(1, Math.max(0, reach.t + (reach.back ? -dt : dt) / 1.1));
-  const x = reach.t; reach.k = x * x * x * (x * (x * 6 - 15) + 10);
-  nst.z = reach.z0 + (reach.z1 - reach.z0) * reach.k;
-  wheelPush = 0;
-  if (reach.t >= 1) { reach.full = true; if (performance.now() - lastInput > IDLE_FOCUS) reachEnd(); }
-  if (reach.back && reach.t <= 0) { reach.on = false; nst.z = reach.z0; lastInput = performance.now(); }
+  reach.t = Math.min(1, Math.max(0, reach.t + (reach.back ? -dt / 1.6 : dt / 1.1)));
+  reach.k = ease5(reach.t);
+  if (reach.back) { if (reach.t <= 0) reach.on = false; return false; }
+  const way = free.chain === 'inf1' && mode === 'free' || mode === 'infinity' ? -1 : 1;
+  reach.stay += dt * smooth(0.5, 1, reach.t);   // it never stands still
+  nst.z = reach.z0 + (reach.z1 - reach.z0) * reach.k + way * 0.11 * reach.stay;
+  nst.t += dt; wheelPush = 0;
+  if (reach.t >= 1) { reach.full = true; if (reach.stay > REACH_STAY) reachEnd(); }
+  return true;
 }
 addEventListener('pageshow', e => { if (e.persisted) $('fade').classList.remove('is-on'); });
 const tip = $('tip');
@@ -2603,7 +2615,7 @@ function idleCheck(now) {
   for (const k in keys) if (keys[k]) return;
   if (focus && !focus.done) return;
   if (kalLike(mode) && camera.position.length() > RADIUS * KAL_PACK + 6.6) return;   // first back to the works
-  if (now - lastInput > (focus ? IDLE_FOCUS : IDLE_START)) startTour();
+  if (now - lastInput > (focus ? mode === 'free' ? 5000 : IDLE_FOCUS : IDLE_START)) startTour(focus && mode === 'free' ? { speed: 0.12, yawV: 0, pitchV: 0 } : undefined);   // in the journey only a short look
 }
 // any key, click, touch or wheel hands the controls back at once; moving the mouse only keeps the tour from starting
 const poke = () => { lastInput = performance.now(); if (tour) stopTour(); };
@@ -3506,7 +3518,7 @@ function tick(at) {
   const now = performance.now();
   arrive();
   if (mode === 'cascade') { cascadeTick(dt); requestAnimationFrame(tick); return; }
-  if (isEndless(mode)) { if (mode === 'infinity2') infTick(dt); else if (reach.on) reachTick(dt); else nstTick(dt); adaptQuality(tickStep); present(); requestAnimationFrame(tick); return; }
+  if (isEndless(mode)) { if (mode === 'infinity2') infTick(dt); else if (!reach.on || !reachTick(dt)) nstTick(dt); adaptQuality(tickStep); present(); requestAnimationFrame(tick); return; }
   // turning with the left / right arrows
   const turn = (keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0);
   yaw += turn * 1.9 * dt;
@@ -3525,6 +3537,7 @@ function tick(at) {
     focus.t = Math.min(1, focus.t + dt / 0.9);
     const e = focus.t < 0.5 ? 4 * focus.t * focus.t * focus.t : 1 - Math.pow(-2 * focus.t + 2, 3) / 2;
     camera.position.lerpVectors(focus.from, focus.to, e);
+    if (mode === 'free') camera.position.addScaledVector(target.subVectors(focus.o.group.position, focus.to).normalize(), 0.055 * (focus.stay = (focus.stay || 0) + dt * smooth(0.5, 1, focus.t)));   // it never stands still: slowly nearer all the while
     const p = focus.o.group.position;
     const dx = p.x - camera.position.x, dy = p.y - camera.position.y, dz = p.z - camera.position.z;
     let dyaw = Math.atan2(-dx, -dz) - focus.yaw0;
