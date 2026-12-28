@@ -932,14 +932,16 @@ const cosmosFog = new THREE.FogExp2(0x000000, 0.013);
 const KAL_PACK = 0.5;
 const packOf = m => kalLike(m) ? KAL_PACK : 1;
 let packed = 1;
+function place(o, k) {
+  if (!o.home) o.home = { x: o.group.position.x / packed, z: o.group.position.z / packed, y: o.baseY / packed };
+  const at = o.nest || o.home;
+  o.group.position.x = at.x * k; o.group.position.z = at.z * k;
+  o.baseY = at.y * k; o.group.position.y = o.baseY;
+}
 function layoutFor(m) {
   const k = packOf(m);
   if (k === packed) return;
-  for (const o of items) {
-    if (!o.home) o.home = { x: o.group.position.x, z: o.group.position.z, y: o.baseY };
-    o.group.position.x = o.home.x * k; o.group.position.z = o.home.z * k;
-    o.baseY = o.home.y * k; o.group.position.y = o.baseY;
-  }
+  for (const o of items) place(o, k);
   camera.position.multiplyScalar(k / packed);   // you stay at the same place among the works
   packed = k;
 }
@@ -976,6 +978,7 @@ function applyMode() {
 function setMode(m) {
   if (!MODES.includes(m) || m === mode) return;
   if (dusk) { dusk = 0; renderer.domElement.style.opacity = 1; }
+  if (m !== 'free') { chapterEnd(); applyCatScene(); }
   if (m === 'free') freeStart(mode);   // the journey sets out from the view you are in
   mode = m;
   focus = null; glide = null;
@@ -1031,6 +1034,55 @@ function freeDraw(after, not) {
   for (let i = 0; i < all.length; i++) { r -= w[i]; if (r <= 0) return all[i]; }
   return all[all.length - 1];
 }
+/* The journey goes through the site chapter by chapter: first the works themselves, then the stained glass, the Kinetic Prizm,
+   the architecture, the drawings, and round again. Each chapter begins with infinity 3 and its name on the frame of the
+   window; behind the window there are only the works of that chapter, first in the prism, then in a fractal, each time another
+   one: round, horizon, crystal. Whoever picks a theme in the bar, or comes from a page of the site, stays with that theme. */
+const CHAPTERS = [
+  { name: () => 'Ionaere Studio', fit: o => !isDrawing(o) && !has(o, 'ai') },
+  { name: () => CAT_L[CATS.indexOf('stained')], fit: o => has(o, 'stained') },
+  { name: () => 'Kinetic Prizm', fit: o => has(o, 'prisms') && !/falling shadows/i.test(o.t || '') },
+  { name: () => CAT_L[CATS.indexOf('ai-arch')], fit: o => has(o, 'ai-arch') },
+  { name: () => L.s.drawings, fit: o => isDrawing(o) }
+];
+const CHAPTER_FORM = ['fractal', 'band', 'crystal'], CHAPTER_HOLD = 13;   // seconds the fractal stays whole
+const chap = { on: false, n: 0, to: 0 };   // n: the chapter the space shows; to: the one whose works the chain holds
+const chapterWants = () => cat === 'all' && !onlyFrom;
+// only the works of this chapter are in the space, standing the closer together the fewer they are
+function chapterShow(n) {
+  chap.n = chap.to = n;
+  const { fit } = CHAPTERS[n], mine = items.filter(fit), size = RADIUS * Math.min(1, 1.25 * Math.cbrt(mine.length / items.length)), set = [], p = new THREE.Vector3();
+  for (const o of mine) {
+    for (let tries = 0; tries < 80; tries++) {
+      p.set(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1);
+      if (p.lengthSq() > 1) { tries--; continue; }
+      p.multiplyScalar(size);
+      if (p.length() < 5) continue;
+      if (set.every(q => q.distanceToSquared(p) > 22)) break;
+    }
+    set.push(p.clone());
+    o.nest = { x: p.x, y: p.y, z: p.z };
+  }
+  if (title) scene.remove(title);   // the names stand on the frames
+  applyCatScene();
+  for (const o of items) { place(o, packed); if (o.out) unloadImage(o); }
+  if (plan) plan.cat = null;   // the flight chooses anew as soon as it sets out again
+  return size;
+}
+// unseen, behind the works of the chain: the next chapter takes its place, and you stand before it as at the very beginning
+function chapterTurn() {
+  if (tour) endTour();
+  focus = glide = null;
+  const size = chapterShow(chap.to);
+  camera.position.set(0, 0, size * packed + 5); yaw = pitch = 0; vel.set(0, 0, 0);
+  startTour();
+}
+function chapterEnd() {
+  if (!chap.on) return;
+  chap.on = false; nst.mid = false; nst.open = 1;
+  if (!stamp.done) stampEnd();
+  for (const o of items) { o.nest = null; place(o, packed); }
+}
 const FIRST = { fractal: 'band', band: 'crystal' };   // after the opening: prism, round fractal, horizon, crystal; then by lot
 function freeEnter(form) {
   free.form = form; free.t = 0; free.chain = null; free.over = 0;
@@ -1038,9 +1090,14 @@ function freeEnter(form) {
   const opened = nst.win && form === 'prism';   // just flown in through the window of the opening: from there it always goes on into the round fractal
   free.next = opened ? 'fractal' : free.first && FIRST[form] || freeDraw(form);   // and the first time from there on in a fixed order
   free.first = opened || free.first && !!FIRST[form];
+  if (chap.on) {
+    free.next = form === 'prism' ? CHAPTER_FORM[chap.n % 3] : 'inf3';
+    if (form !== 'prism') chap.to = (chap.n + 1) % CHAPTERS.length;
+  }
   // the prism stays only half as long as the others, and turns into the rings more quickly, too
   free.hold = form === 'kaleido' ? 0 : freeVary(FREE_HOLD, 4, 20) * (form === 'prism' ? 0.5 : 1);
   free.flow = freeFlow(form, free.next) * (form === 'kaleido' || free.next === 'kaleido' ? 1 : freeVary(1, 0.55, 1.6)) * (form === 'prism' && (free.next === 'fractal' || free.next === 'band') ? 0.6 : 1);
+  if (chap.on && form !== 'prism') free.hold = CHAPTER_HOLD;
   // after the opening the prism is clear for about two seconds, counted from when you are fully inside; then the fractal is already closing in from the edges
   free.soon = opened;
   if (opened) { free.hold = Math.max(-0.35, 0.5 - nst.within); free.flow = 5.2; }
@@ -1050,6 +1107,8 @@ function freeStart(from) {
   past.form = null;
   free.peak = from === 'kaleido' ? 1 : FREE_GLIMPSE;   // coming from the whole kaleidoscope, it opens from there, without a jump
   free.seen = {}; free.n = 0;
+  chap.on = chapterWants();
+  if (chap.on) chapterShow(0);
   freeEnter(from === 'kaleido' || from === 'fractal' || from === 'band' || from === 'crystal' ? from : 'prism');
   freeShape();
 }
@@ -1060,7 +1119,7 @@ function freeOpen() {
   freeStart('prism');
   free.chain = 'inf3'; free.seen.inf3 = free.n; free.to = 'prism'; free.pace = 0.65; free.over = 6;   // a little brisker than later on
   nstStart();
-  nst.z = -1.5; nst.first = -5; nst.win = true; nst.within = 0; nst.last = 2; nst.open = 1; nst.live = false; nst.go = 1;
+  nst.z = -1.5; nst.first = -5; nst.win = true; nst.mid = false; nst.within = 0; nst.last = 2; nst.open = 1; nst.live = false; nst.go = 1;
   thumbs.since = performance.now();
   dusk = 1; renderer.domElement.style.opacity = 0;
   codeStart();
@@ -1143,10 +1202,15 @@ function chainStart(which) {
   free.to = freeDraw(which);
   free.pace = freeVary(1, 0.6, 1.6);
   if (which !== 'inf2') {
-    nst.win = false; nst.open = 1;   // nothing left over from an opening that was broken off
+    nst.win = nst.mid = false; nst.open = 1;   // nothing left over from an opening that was broken off
     if (nst.near) { nstDrop(nst.near); nst.near = null; }
     nst.at = -1e9; nst.show = 1; nst.boost = 0;
     nst.first = Math.floor(nst.z) + 8; nst.last = nst.first + Math.round(freeVary(7, 5, 11));   // it starts a few pixels wide; usually seven works, then the window
+    if (chap.on && which === 'inf3') {   // into the next chapter: a window with its name, closed until the chapter has taken its place
+      free.to = 'prism'; free.pace = 0.7;
+      nst.last = nst.first + 8; nst.win = nst.mid = true; nst.open = 0; nst.within = 0; nst.live = true; nst.go = 1;
+      stampFor(CHAPTERS[chap.to].name());
+    }
     if (which === 'inf1') {
       // it starts with the window: the first size at which it just fills the screen, so nothing is to be seen of it yet
       const V = nstView(innerWidth, innerHeight), base = Math.floor(nst.z);
@@ -1184,11 +1248,15 @@ function chainTick(dt) {
     if (nst.win && !nst.show && hold) { free.t = 0; thumbs.since = performance.now(); return; }   // the page is still coming apart above it
     if (nst.win && !nst.show && performance.now() - thumbs.since < 4000 && (!thumbs.over && !(thumbs.on && mirrorsDone > 1) || stamp.name && !stamp.tex && !stamp.done)) { free.t = 0; return; }
     nst.show = nst.win ? 1 : Math.min(1, nst.show + dt / 0.4);   // in the opening the works stand there with the window, not after it
-    if (nst.win) freeWindow(dt);
+    if (nst.win && !nst.mid) freeWindow(dt);
     nst.t += dt; nst.z += dt * (nst.win ? nst.go * (code.on ? 0.62 + 0.38 * smooth(0.7, 1, code.p) : 1) : 1) / (0.9 + 0.5 * ease5((5.5 - (nst.first - nst.z)) / 3) + (3.4 * free.pace - 1.4) * ease5(free.over / 5));
     if (nst.win && innerWidth < innerHeight) nst.z += dt * 0.35 * smooth(-0.4, 0.4, nst.z - nst.last);   // upright, the wide window takes longer to fill the screen: a little faster at the end
     const V = nstView(innerWidth, innerHeight), base = Math.floor(nst.z);
     if (free.over || nstFills(V, nst.first - base)) free.over += dt;
+    if (nst.mid) {
+      if (chap.n !== chap.to) { if (free.over > 0.4) chapterTurn(); }
+      else nst.open = Math.min(1, nst.open + dt / 1.6);
+    }
     const inside = nst.last - base <= 0 && nstFills(V, nst.last - base);
     if (inside) nst.within += dt;
     done = inside && (!stamp.name || stamp.done);
@@ -1775,16 +1843,16 @@ function pastFilm() {
 }
 // Do the works of a chain cover the whole screen, and is the window in them still too small to see through? Then the space behind rests
 function unseen() {
-  if (mode !== 'free' || !free.chain || free.chain === 'inf2' || !nst.deep || nst.win) return false;
+  if (mode !== 'free' || !free.chain || free.chain === 'inf2' || !nst.deep || nst.win && !nst.mid) return false;
   if (!nstFills(nstView(innerWidth, innerHeight), nst.first - Math.floor(nst.z))) return false;
-  return (free.chain !== 'inf1' || !!past.form) && windowSize() < 5;
+  return (free.chain !== 'inf1' || !!past.form) && (windowSize() < 5 || nst.mid && !nst.open);
 }
 const windowSize = () => 0.5 * Math.min(innerWidth, innerHeight) * Math.pow(NST_S, nst.last - nst.z);   // in pixels of the page, half its size
 // While the works cover everything but the window, only the piece of the picture in the window is drawn: x, y, width, height, or null
 function pane() {
   if (mode !== 'free' || free.chain !== 'inf3' || !nst.deep) return null;
   const V = nstView(innerWidth, innerHeight), w = innerWidth, h = innerHeight;
-  if (!nst.win && !nstFills(V, nst.first - Math.floor(nst.z))) return null;
+  if ((!nst.win || nst.mid) && !nstFills(V, nst.first - Math.floor(nst.z))) return null;
   const H = nstHalf(nst.last), px = V.unit * Math.pow(NST_S, nst.last - nst.z), reach = Math.hypot((1 + Math.abs(V.fx)) * H[0], (1 + Math.abs(V.fy)) * H[1]) * px + 4;
   const x0 = Math.max(0, V.vx - reach), y0 = Math.max(0, V.vy - reach);
   return [x0, y0, Math.min(w, V.vx + reach) - x0, Math.min(h, V.vy + reach) - y0];
@@ -1793,7 +1861,7 @@ let dusk = 0;   // 1 and more: the opening is still in the dark
 function present() {
   if (isEndless(mode)) { if (mode === 'infinity2') infDraw(); else nstDraw(); return; }
   // the opening begins with the works: until they are there, the prism is not shown by itself, either
-  if (mode === 'free' && free.chain === 'inf3' && nst.win && !(nst.deep && nst.show > 0)) { renderer.setRenderTarget(null); renderer.clear(); return; }
+  if (mode === 'free' && free.chain === 'inf3' && nst.win && !nst.mid && !(nst.deep && nst.show > 0)) { renderer.setRenderTarget(null); renderer.clear(); return; }
   if (dusk && ++dusk > 3) {   // the first pictures are drawn: softly but quickly out of the dark
     dusk = 0;
     renderer.domElement.style.transition = 'opacity 1s cubic-bezier(.3, 0, .3, 1)';
@@ -2273,7 +2341,7 @@ function pickNext(from, head) {
       const ph = PHASES[plan.i];
       let best = null, bc = Infinity;
       for (const o of items) {
-        if (plan.done.has(o) || o.state === 'failed' || !has(o, plan.cat) || !ph(o)) continue;
+        if (plan.done.has(o) || o.state === 'failed' || (chap.on ? o.out : !has(o, plan.cat)) || !ph(o)) continue;
         const dx = o.group.position.x - from.x, dy = o.baseY - from.y, dz = o.group.position.z - from.z;
         const d = Math.hypot(dx, dy, dz);
         let c = d;
@@ -2433,7 +2501,7 @@ drawBtn.querySelector('span').textContent = ONLY_DRAW;
 // the drawings, though, are taken out of space altogether, and with "Only drawings" everything else is taken out
 function applyCatScene() {
   for (const o of items) {
-    const out = onlyFrom ? !has(o, cat) : cat === 'drawings' ? !isDrawing(o) : isDrawing(o);
+    const out = chap.on ? !CHAPTERS[chap.n].fit(o) : onlyFrom ? !has(o, cat) : cat === 'drawings' ? !isDrawing(o) : isDrawing(o);
     if (out === !!o.out) continue;
     o.out = out;
     if (out) { scene.remove(o.group); if (o.clip) stopVideo(o); if (focus && focus.o === o) focus = null; }
@@ -2447,6 +2515,8 @@ function showCat() {
 }
 function setCat(c) {
   cat = c; onlyFrom = false;
+  if (mode === 'free' && !chap.on && chapterWants()) { chap.on = true; chapterShow(0); if (!free.chain) freeEnter(free.form); }
+  else if (!chapterWants()) { const was = chap.on; chapterEnd(); if (was && !free.chain && mode === 'free') freeEnter(free.form); }
   showCat();
   applyCatScene();
   // switching theme mid-flight keeps the current speed and direction, so the flight bends over smoothly
@@ -2507,11 +2577,11 @@ const CASC_W = isTouch ? 150 : 250;      // the width a column aims for (px)
 const cascade = { data: null, cols: [], drag: null, boost: 0, moved: false };
 const cascBox = $('cascade');
 const cascadeCount = () => Math.max(2, Math.round(innerWidth / CASC_W));
-function cascadeWorks() {
+function cascadeWorks(fit) {
   const seen = new Set(), list = [];
   if (!cascade.data) return list;
   cascade.data.sections.forEach(sec => sec.items.forEach(it => {
-    if (!it.img || !has(it, cat)) return;
+    if (!it.img || !(fit ? fit(it) : has(it, cat))) return;
     const key = it.img.split('?')[0];
     if (seen.has(key)) return;   // the same photo in two sections is shown once
     seen.add(key);
@@ -2624,7 +2694,7 @@ const NST_STAY = 4;              // copies that arrive before the next works may
 const NST_DEEP = 10;             // how many copies deep nothing can be told apart any more
 // deep: the works in the depth; near: the works that follow them, from the level "at" outwards
 // first, last: in freestyle the works are a chain; outside its first and inside its last one you see the space behind
-const nst = { within: 0, win: false, open: 1, first: -1e9, last: 1e9, cat: null, list: [], n: 0, deep: null, near: null, next: null, at: -1e9, z: 0, t: Math.random() * 60, stay: 0, show: 0, run: 0, boost: 0, mx: 0, my: 0, gl: null };
+const nst = { within: 0, win: false, mid: false, open: 1, first: -1e9, last: 1e9, cat: null, list: [], n: 0, deep: null, near: null, next: null, at: -1e9, z: 0, t: Math.random() * 60, stay: 0, show: 0, run: 0, boost: 0, mx: 0, my: 0, gl: null };
 const nstDrop = set => { if (set) new Set(set.map(w => w.tex)).forEach(t => t.dispose()); };
 const nstGet = url => new Promise(done => picture(asset(url), tex => {
   const ratio = tex.image.width / tex.image.height, a = Math.sqrt(ratio);
@@ -2659,14 +2729,15 @@ async function nstLoad(run) {
   }
   if (!set.length) return;
   for (let i = 0; set.length < NST_SET; i++) set.push(set[i]);
-  if (!nst.deep) { nst.deep = set; nstLoad(run); } else nst.next = set;
+  if (!nst.deep) { nst.deep = set; if (!chap.on) nstLoad(run); } else nst.next = set;
 }
 function nstStart() {
-  if (nst.cat === cat) return;   // coming back: it goes on from where it was
-  nst.cat = cat; nst.run++;
+  const theme = chap.on ? 'chapter' + chap.to : cat;
+  if (nst.cat === theme) return;   // coming back: it goes on from where it was
+  nst.cat = theme; nst.run++;
   nstDrop(nst.deep); nstDrop(nst.near); nstDrop(nst.next);
   nst.deep = nst.near = nst.next = null; nst.at = -1e9; nst.z = 0; nst.stay = 0; nst.show = 0; nst.n = 0;
-  nst.list = cascadeWorks();
+  nst.list = cascadeWorks(chap.on ? CHAPTERS[chap.to].fit : null);
   nstLoad(nst.run);
 }
 // where everything stands now, for a picture w x h: the point fallen towards (f, as a share of the work's half size) and its place on the screen
@@ -2691,7 +2762,7 @@ function nstLocal(V, qx, qy, j, w) {
   const e = nst.z - Math.floor(nst.z) - j, k = Math.pow(NST_S, e), a = V.turn * e, c = Math.cos(a) * k, s = Math.sin(a) * k;
   return [(c * qx - s * qy) + V.fx * w.h[0], (s * qx + c * qy) + V.fy * w.h[1]];
 }
-function nstFree() { nst.first = -1e9; nst.last = 1e9; nst.open = 1; nst.win = false; }
+function nstFree() { nst.first = -1e9; nst.last = 1e9; nst.open = 1; nst.win = nst.mid = false; }
 function nstPick(x, y) {
   if (!nst.deep) return null;
   const V = nstView(innerWidth, innerHeight), qx = (x - V.vx) / V.unit, qy = (innerHeight - y - V.vy) / V.unit, base = Math.floor(nst.z);
@@ -2758,14 +2829,22 @@ function stampTick() {
   if (!stamp.asked) {
     stamp.asked = true;
     const ready = document.fonts ? Promise.race([document.fonts.load('400 40px Italiana', stamp.name).then(() => document.fonts.load('400 40px "Cormorant Garamond"', stamp.name)), new Promise(r => setTimeout(r, 1200))]) : Promise.resolve();
-    ready.catch(() => {}).then(() => { stamp.tex = stampTex(); });
+    const name = stamp.name;
+    ready.catch(() => {}).then(() => { if (!stamp.done && stamp.name === name && !stamp.tex) stamp.tex = stampTex(); });
   }
   if (nst.last - nst.z < -1.3) {
-    stamp.done = true;
-    if (stamp.tex) stamp.tex.dispose();
-    if (stamp.gl) { stamp.gl.back.dispose(); stamp.gl.mat.dispose(); }
-    stamp.tex = stamp.gl = null;
+    stampEnd();
   }
+}
+function stampEnd() {
+  stamp.done = true;
+  if (stamp.tex) stamp.tex.dispose();
+  if (stamp.gl) { stamp.gl.back.dispose(); stamp.gl.mat.dispose(); }
+  stamp.tex = stamp.gl = null;
+}
+function stampFor(name) {   // the name of the next chapter
+  stampEnd();
+  stamp.name = (name || '').toLocaleUpperCase(LANG); stamp.asked = stamp.done = false;
 }
 // red: the letters; green: their wide soft shadow
 function stampTex() {
@@ -2836,17 +2915,17 @@ function codeSigns() {   // 8 x 8 signs, white on black
   return t;
 }
 function stampDraw() {
-  if (!stamp.name || !stamp.tex || stamp.done || !nst.win || !nst.deep ) return;
+  if (!stamp.name || !stamp.tex || stamp.done || !nst.win || !nst.deep || nst.mid && windowSize() < 12) return;
   if (!stamp.gl) {
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         tx: { value: stamp.tex }, back: { value: null }, res: { value: new THREE.Vector2() }, v: { value: new THREE.Vector2() }, m: { value: new THREE.Vector2() },
-        f: { value: new THREE.Vector2() }, h: { value: new THREE.Vector2() }, row: { value: new THREE.Vector2() }, px: { value: 1 }, time: { value: 0 }, on: { value: 0 }
+        f: { value: new THREE.Vector2() }, h: { value: new THREE.Vector2() }, row: { value: new THREE.Vector2() }, px: { value: 1 }, time: { value: 0 }, on: { value: 0 }, paper: { value: 0 }
       },
       vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         uniform sampler2D tx; uniform sampler2D back;   // the name; the picture drawn so far
-        uniform vec2 res; uniform vec2 v; uniform vec2 m; uniform vec2 f; uniform vec2 h; uniform vec2 row; uniform float px; uniform float time; uniform float on;
+        uniform vec2 res; uniform vec2 v; uniform vec2 m; uniform vec2 f; uniform vec2 h; uniform vec2 row; uniform float px; uniform float time; uniform float on; uniform float paper;   // paper: 1 on the white of the drawings, there the name is dark
         vec2 mark(vec2 uv, vec2 dx, vec2 dy) {
           return uv.x <= 0.0 || uv.x >= 1.0 || uv.y <= 0.0 || uv.y >= 1.0 ? vec2(0.0) : textureGrad(tx, uv, dx, dy).rg;
         }
@@ -2870,11 +2949,11 @@ function stampDraw() {
           float hair = (1.0 - smoothstep(0.8, 1.7, abs(box - 0.5 * px) / max(px, 0.0014))) * (1.0 - hole * upper);
           float rule = smoothstep(-0.012, -0.004, p.y - h.y), side = 0.42 * smoothstep(-1.0, 1.0, p.y / h.y);
           vec3 col = behind(gl_FragCoord.xy);
-          col *= 1.0 - 0.64 * k.g * on;
+          col = mix(col, vec3(paper), (paper > 0.5 ? 0.7 : 0.64) * k.g * on);
           // clear, almost white; a little of what lies behind shows through, and the light on it changes very slowly
           vec3 under = behind(gl_FragCoord.xy + vec2(0.0, 5.0));
           float light = 0.95 + 0.05 * sin(time * 0.5 - at * 1.6);
-          col = mix(col, mix(under, vec3(1.0, 0.995, 0.985), 0.92) * light, max(ink * 0.97, hair * mix(side, 0.92, rule)) * on);
+          col = mix(col, mix(under, mix(vec3(1.0, 0.995, 0.985), vec3(0.035, 0.03, 0.045), paper), 0.92) * light, max(ink * 0.97, hair * mix(side, 0.92, rule)) * on);
           gl_FragColor = vec4(col, 1.0);
         }`,
       depthTest: false, depthWrite: false
@@ -2895,7 +2974,8 @@ function stampDraw() {
   const V = nstView(W, H), h = nstHalf(nst.last, W, H), e = nst.z - nst.last, k = Math.pow(NST_S, e) / V.unit, a = V.turn * e, wide = h[0] * 0.82;
   u.back.value = G.back; u.res.value.copy(G.size); u.v.value.set(V.vx, V.vy); u.m.value.set(Math.cos(a) * k, Math.sin(a) * k);
   u.f.value.set(V.fx, V.fy); u.h.value.fromArray(h); u.row.value.set(wide, wide * stamp.tall); u.px.value = k;
-  u.time.value = nst.t; u.on.value = ease5(nst.show) * smooth(0.28, 0.68, code.p);
+  u.paper.value = cat === 'drawings' || chap.on && isDrawing(nst.deep[0].it) ? 1 : 0;
+  u.time.value = nst.t; u.on.value = ease5(nst.show) * smooth(0.28, 0.68, code.p) * (nst.mid ? smooth(12, 40, windowSize()) : 1);
   renderer.autoClear = false;
   renderer.render(G.scene, G.cam);
   renderer.autoClear = true;
@@ -3054,7 +3134,7 @@ function nstDraw() {
   }
   const base0 = Math.floor(nst.z), chain = nst.first > -1e8;
   u.first.value = chain ? nst.first - base0 : -1e6; u.last.value = chain ? nst.last - base0 : 1e6;
-  u.open.value = nst.win ? 1 : nst.open;
+  u.open.value = nst.win && !nst.mid ? 1 : nst.open;
   u.veiled.value = 0; u.veil.value = null;
   u.whole.value.set(0, 0);
   if (past.form && past.rt) { u.veil.value = past.rt.texture; u.veiled.value = 1; u.whole.value.copy(G.size); }   // it is looked into like a hole, as before
@@ -3390,6 +3470,8 @@ fetch('content.json', { cache: 'no-cache' })
   .then(r => r.json())
   .then(d => {
     cascade.data = d; fromCat(d);
+    chap.on = mode === 'free' && chapterWants();
+    if (chap.on && !stamp.name) stamp.name = 'IONAERE STUDIO';
     if (mode === 'free') nstStart();   // the three works it opens with are fetched before anything else
     return build(d);
   })
