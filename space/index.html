@@ -1061,7 +1061,7 @@ function freeOpen() {
   thumbs.since = performance.now();
   dusk = 1; renderer.domElement.style.opacity = 0;
   codeStart();
-  if (INTRO) stampTick();
+  if (stamp.name) stampTick();
 }
 const thumbs = {
   data: null, tex: null, on: false, over: false, since: 0,
@@ -1176,9 +1176,9 @@ function chainTick(dt) {
     done = nst.first - nst.z > 8;
   } else if (free.chain === 'inf3') {
     if (!nst.deep) { if (free.t > (nst.win ? 15 : 5)) { free.chain = null; free.over = free.t = 0; nstFree(); } return; }   // nothing came: then the prism after all
-    if (INTRO) stampTick();
+    if (stamp.name) stampTick();
     // everything comes at once: the works, the window and the name
-    if (nst.win && !nst.show && performance.now() - thumbs.since < 4000 && (!thumbs.over && !(thumbs.on && mirrorsDone > 1) || INTRO && !stamp.tex && !stamp.done)) { free.t = 0; return; }
+    if (nst.win && !nst.show && performance.now() - thumbs.since < 4000 && (!thumbs.over && !(thumbs.on && mirrorsDone > 1) || stamp.name && !stamp.tex && !stamp.done)) { free.t = 0; return; }
     nst.show = nst.win ? 1 : Math.min(1, nst.show + dt / 0.4);   // in the opening the works stand there with the window, not after it
     if (nst.win) freeWindow(dt);
     nst.t += dt; nst.z += dt * (nst.win ? nst.go * (code.on ? 0.62 + 0.38 * smooth(0.7, 1, code.p) : 1) : 1) / (0.9 + 0.5 * ease5((5.5 - (nst.first - nst.z)) / 3) + (3.4 * free.pace - 1.4) * ease5(free.over / 5));
@@ -1187,7 +1187,7 @@ function chainTick(dt) {
     if (free.over || nstFills(V, nst.first - base)) free.over += dt;
     const inside = nst.last - base <= 0 && nstFills(V, nst.last - base);
     if (inside) nst.within += dt;
-    done = inside && (!INTRO || stamp.done);
+    done = inside && (!stamp.name || stamp.done);
     if (inside && !done) nst.z += dt * 0.35;   // through the window: the name flies past at once
   } else {
     // infinity 2 comes softly: its works grow much more from one to the next, so it needs far more time than infinity 3
@@ -1849,7 +1849,7 @@ async function build(data) {
   });
   // The name floats in the middle
   title = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.7), new THREE.MeshBasicMaterial({ map: textTex('Arthemii Ionaere', { size: 150, w: 1600, h: 300, weight: 300, color: '#ffffff', sub: L.welcome, subColor: '#b9a8ff' }), transparent: true, depthWrite: false }));
-  if (!INTRO) scene.add(title);
+  if (!INTRO && !stamp.name) scene.add(title);   // coming from a page, the name of that page stands on the frame instead
   applyCatScene();
   buildRoom();   // prism view: no star dots, only the works and their reflections
   if (mode === 'free') freeOpen();
@@ -2188,6 +2188,15 @@ const FROM_CAT = [
   [/^projects\/.|^metall-frame-sculpting/, 'sculpture'], [/^(projects|artworks|works|working-moments|technologies)/, 'photos'],
   [/^gallery$/, 'photos'], [/^gallery\/./, null]   // null: the theme of the work shown there
 ];
+// what the frame says that you fly in through
+const FROM_NAMES = { 'kinetic-prizm': 'Kinetic Prizm', 'falling-shadows': 'Falling Shadows', 'tiffany-vitrage': 'Tiffany Vitrage', 'glass-parts-sculpting': 'Glass Parts', 'metal-frame-sculpting': 'Metal Frame', 'metall-frame-sculpting': 'Metal Frame', 'epsilon-y': 'Epsilon Y' };
+function fromName(c) {
+  let name = FROM_NAMES[FROM.split('/').pop()];
+  // a single work or exhibition: its title, which the page has left for us
+  if (!name && /^(gallery|exhibitions|works)\/./.test(FROM)) try { const p = JSON.parse(sessionStorage.getItem('spFrom') || 'null'); if (p && p.from === FROM) name = String(p.name).split(/\s*[:|]\s|\s[—–]\s/)[0].trim().slice(0, 40); } catch (e) {}
+  if (!name) name = c === 'drawings' ? L.s.drawings : /^projects/.test(FROM) ? L.s.projects : c === 'photos' ? L.s.gallery : CAT_L[CATS.indexOf(c)];
+  return (name || '').toLocaleUpperCase(LANG);
+}
 let onlyFrom = false;
 const isFrom = it => !!FROM && (it.url || '').replace(/^\/+|[#?].*$|\/+$/g, '').toLowerCase() === FROM;
 function fromCat(data) {
@@ -2199,6 +2208,7 @@ function fromCat(data) {
     c = t('drawings') ? 'drawings' : t('ai-arch') ? 'ai-arch' : t('prisms') ? 'prisms' : t('sculpture') ? 'sculpture' : t('stained') ? 'stained' : 'photos';
   }
   cat = c; onlyFrom = true;
+  if (!INTRO) stamp.name = fromName(c);
   showCat();
   const b = nav.querySelector('.is-on');
   if (b) nav.scrollLeft = b.offsetLeft - (nav.clientWidth - b.offsetWidth) / 2;
@@ -2753,12 +2763,13 @@ function nstTick(dt) {
    prism, right on its upper edge, and the frame runs on from it left and right as thin rules, like in the wordmark of the
    home page. Fine clear letters, hairlines, a breath of glass. It is never quite still: the row floats up and down
    like something on calm water, and breathes a little. It comes closer with the window and leaves over the edge of the screen as you fly in. */
-const stamp = { tex: null, asked: false, done: false, gl: null, tall: 1 };
+// Coming from a page of the site, the frame carries the name of that page instead: Architecture, Drawings, the title of the work.
+const stamp = { name: INTRO ? 'IONAERE STUDIO' : '', tex: null, asked: false, done: false, gl: null, tall: 1 };
 function stampTick() {
   if (stamp.done) return;
   if (!stamp.asked) {
     stamp.asked = true;
-    const ready = document.fonts ? Promise.race([document.fonts.load('400 40px Italiana', 'IONAERE'), new Promise(r => setTimeout(r, 1200))]) : Promise.resolve();
+    const ready = document.fonts ? Promise.race([document.fonts.load('400 40px Italiana', stamp.name).then(() => document.fonts.load('400 40px "Cormorant Garamond"', stamp.name)), new Promise(r => setTimeout(r, 1200))]) : Promise.resolve();
     ready.catch(() => {}).then(() => { stamp.tex = stampTex(); });
   }
   if (nst.last - nst.z < -1.3) {
@@ -2770,13 +2781,13 @@ function stampTick() {
 }
 // red: the letters; green: their wide soft shadow
 function stampTex() {
-  const lines = ['IONAERE STUDIO'], size = 200, c = document.createElement('canvas'), g = c.getContext('2d');
+  const lines = [stamp.name], size = 200, joined = /[\u0590-\u08ff]/.test(stamp.name), c = document.createElement('canvas'), g = c.getContext('2d');
   c.width = 2048; c.height = 400;
   g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);   // opaque, or the soft edges of the shadow would turn hard
   g.textBaseline = 'alphabetic'; g.globalCompositeOperation = 'lighter';
   const gap = size * 0.36;
   const font = k => { g.font = `400 ${size * k}px Italiana, "Cormorant Garamond", Georgia, serif`; };
-  const wide = (text, k) => { let w = -gap * k; for (const ch of text) w += g.measureText(ch).width + gap * k; return w; };
+  const wide = (text, k) => { if (joined) return g.measureText(text).width; let w = -gap * k; for (const ch of text) w += g.measureText(ch).width + gap * k; return w; };
   // whatever the font, the longest line runs from edge to edge
   font(1);
   const fit = Math.min(1.45, ...lines.map(text => 1900 / wide(text, 1)));
@@ -2787,6 +2798,7 @@ function stampTex() {
     const y = c.height / 2 + cap / 2 + (n - (lines.length - 1) / 2) * cap * 1.5;   // the capitals stand exactly round the middle
     g.fillStyle = color;
     g.strokeStyle = color; g.lineWidth = 2; g.lineJoin = 'round';
+    if (joined) { g.fillText(text, x + dx, y); g.strokeText(text, x + dx, y); return; }   // Hebrew and Arabic stay in one piece
     for (const ch of text) { g.fillText(ch, x + dx, y); g.strokeText(ch, x + dx, y); x += g.measureText(ch).width + gap * fit; }
   });
   write(0, '#f00');
@@ -2836,7 +2848,7 @@ function codeSigns() {   // 8 x 8 signs, white on black
   return t;
 }
 function stampDraw() {
-  if (!INTRO || !stamp.tex || stamp.done || !nst.win || !nst.deep ) return;
+  if (!stamp.name || !stamp.tex || stamp.done || !nst.win || !nst.deep ) return;
   if (!stamp.gl) {
     const mat = new THREE.ShaderMaterial({
       uniforms: {
