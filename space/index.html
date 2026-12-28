@@ -2767,7 +2767,7 @@ function stampTex() {
 // them. They lie on the pictures themselves: they fly and grow with every frame and bend round the shapes in it. Hardly
 // to be seen, and gone before you fly in through the window. The signs: strokes like the leads of a stained glass, and the letters of the name.
 const CODE_TIME = 13.5;       // seconds
-const code = { on: false, from: -1, p: 1, time: 0, tex: null };
+const code = { near: false, on: false, from: -1, p: 1, time: 0, tex: null };
 function codeStart() { code.on = true; code.from = -1; code.p = 0; }
 function codeTick() {
   if (!code.on) return;
@@ -2775,6 +2775,7 @@ function codeTick() {
   code.time = nst.t - code.from;
   // by the clock, but in any case done just before you are through the window; upright, that takes a little longer
   code.p = Math.min(1, Math.max(code.time / CODE_TIME, 1 - (nst.last - nst.z - (innerWidth < innerHeight ? -0.5 : 0)) / (innerWidth < innerHeight ? 4 : 3.5)));
+  if (!code.near && code.p > 0.84) { code.near = true; if (INTRO) parent.postMessage('intro:near', location.origin); }   // almost at the window: the home page shows its button
   if (code.p >= 1 || !(mode === 'free' && free.chain === 'inf3' && nst.win)) { code.on = false; code.p = 1; if (code.tex) { code.tex.dispose(); code.tex = null; } }
   else if (!code.tex) code.tex = codeSigns();
 }
