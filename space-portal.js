@@ -27,7 +27,10 @@
   }
   function target() {
     var l = lang();
-    return '/space/' + (l !== 'en' ? '?lang=' + l : '');
+    // the space opens with the works that belong to this page (architecture, drawings, one exhibition …)
+    var from = location.pathname.replace(/^\/(de|es|fr|it)(?=\/|$)/, '').replace(/index\.html$/, '').replace(/^\/+|\/+$/g, '');
+    var q = (from ? ['from=' + from] : []).concat(l !== 'en' ? ['lang=' + l] : []);
+    return '/space/' + (q.length ? '?' + q.join('&') : '');
   }
 
   var css =
