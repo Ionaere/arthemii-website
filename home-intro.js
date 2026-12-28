@@ -1,7 +1,7 @@
 /*
  * Arthemii Ionaere — the opening of the site.
  * When someone opens ionaere.com, the living 3D space (/space/?intro=1, Freestyle starting with Infinity 3) fills the
- * screen, with one see-through button low at the bottom, fading in after 4 seconds, that lets them in. The home page waits underneath.
+ * screen, with one see-through button low at the bottom, fading in when the flight has almost reached the window, that lets them in. The home page waits underneath.
  *
  * Loaded in the <head> of the home pages (/, /de/, /es/, /fr/, /it/), so nothing of the page flashes up before it.
  * It is not shown when coming to the home page from another page of the site (logo, language menu), when going back
@@ -56,10 +56,10 @@
     'margin:0;padding:clamp(14px,2vh,22px) clamp(30px,4.6vw,66px);max-width:calc(100vw - 32px);border:1px solid rgba(255,255,255,.75);border-radius:999px;' +
     'background:rgba(10,8,22,.16);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);color:#fff;cursor:pointer;white-space:nowrap;' +
     "font:400 clamp(19px,2.1vw,28px)/1.15 'Cormorant Garamond',Georgia,'Times New Roman',serif;letter-spacing:.04em;" +
-    'text-shadow:0 1px 3px rgba(0,0,0,.75),0 0 18px rgba(0,0,0,.55);box-shadow:0 10px 40px rgba(0,0,0,.25);transition:background .3s ease,border-color .3s ease;' +
-    // first only the space; the button comes in after 4 seconds
-    'animation:site-intro-enter .9s ease 4s both}' +
-    '@keyframes site-intro-enter{from{opacity:0;visibility:hidden}to{opacity:1;visibility:visible}}' +
+    'text-shadow:0 1px 3px rgba(0,0,0,.75),0 0 18px rgba(0,0,0,.55);box-shadow:0 10px 40px rgba(0,0,0,.25);' +
+    // first only the space; the button comes in when the flight is almost at the window (see heard)
+    'opacity:0;visibility:hidden;transition:background .3s ease,border-color .3s ease,opacity 1.2s ease,visibility 0s}' +
+    '.site-intro__enter.is-near{opacity:1;visibility:visible}' +
     '.site-intro__enter:hover{background:rgba(255,255,255,.2);border-color:#fff}' +
     '.site-intro__enter:focus{outline:none}.site-intro__enter:focus-visible{outline:2px solid #fff;outline-offset:4px}';
   document.head.appendChild(style);
@@ -115,7 +115,13 @@
     window.dispatchEvent(new Event('resize'));
     setTimeout(function () { box.remove(); style.remove(); }, 1000);
   }
-  function heard(e) { if (e.origin === location.origin && frame && e.source === frame.contentWindow && e.data === 'intro:enter') enter(); }
+  function near() { button.classList.add('is-near'); }
+  function heard(e) {
+    if (e.origin !== location.origin || !frame || e.source !== frame.contentWindow) return;
+    if (e.data === 'intro:enter') enter();
+    if (e.data === 'intro:near') near();
+  }
+  setTimeout(near, 20000);   // whatever happens in there: nobody is left without a way in
   window.addEventListener('message', heard);   // Enter pressed inside the space, or the space cannot be shown on this device
   button.addEventListener('click', enter);
 })();
