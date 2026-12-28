@@ -105,19 +105,6 @@
   .ct i::after { content: ''; position: absolute; left: 10px; top: 8px; border-left: 8px solid #fff; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
   .fade { inset: 0; z-index: 30; background: #05040c; opacity: 0; pointer-events: none; transition: opacity .35s ease; }
   .fade.is-on { opacity: 1; }
-  /* one work close up: it comes out of its place in the flight until it fills the screen */
-  .closer { position: fixed; inset: 0; z-index: 25; display: none; cursor: zoom-out; touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
-  .closer.is-on { display: block; }
-  .closer::before { content: ''; position: absolute; inset: 0; background: #05040c; opacity: 0; transition: opacity .75s ease; }
-  .closer.is-near::before { opacity: .86; }
-  .closer figure { position: absolute; margin: 0; transform-origin: 50% 50%; transition: transform .75s cubic-bezier(.45, .05, .2, 1); will-change: transform; background: #0c0b14; }
-  .closer.is-full figure { cursor: pointer; }
-  .closer img, .closer video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; opacity: 0; transition: opacity .35s ease; }
-  .closer .is-there { opacity: 1; }
-  .closer button { position: absolute; border: 0; background: none; padding: 10px 12px; margin: 0; left: 0; right: 0; color: #fff; text-align: center; cursor: pointer; opacity: 0; transition: opacity .4s ease;
-    font: 400 19px/1.25 'Cormorant Garamond', Georgia, serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
-  .closer.is-full button { opacity: 1; pointer-events: auto; }
-  .closer button small { margin-inline-start: .8em; font: 500 11px/1 system-ui, -apple-system, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.75); }
   .err { inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; padding: 24px; text-align: center; background: #07070f; }
   .err a { color: #fff; }
   @media (max-width: 640px) {
@@ -140,7 +127,6 @@
 <button class="ui drawonly" type="button" id="drawonly" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.2-4.6L16.6 4a2 2 0 012.8 0l.6.6a2 2 0 010 2.8L8.6 18.8z"/><path d="M14.5 6.1l3.4 3.4"/></svg><span></span></button>
 <div class="ui hint is-hidden" id="hint"></div>
 <div class="ui tip" id="tip"></div>
-<div class="closer" id="closer"><figure></figure><button type="button"></button></div>
 <div class="cascade" id="cascade" aria-label="Cascade"></div>
 <div class="ui fade" id="fade"></div>
 <div class="ui err" id="err"><p id="errTxt"></p></div>
@@ -942,7 +928,7 @@ const INTRO = params.has('intro') && window.parent !== window;
 const introEnter = () => parent.postMessage('intro:enter', location.origin);
 if (INTRO) {
   document.body.classList.add('is-intro');
-  addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === 'Escape') && !closer.it) introEnter(); });
+  addEventListener('keydown', e => { if (e.key === 'Enter') introEnter(); });
 }
 let mode = (() => {
   if (INTRO) return 'free';
@@ -1005,7 +991,7 @@ function setMode(m) {
   if (m !== 'free') { chapterEnd(); applyCatScene(); }
   if (m === 'free') freeStart(mode);   // the journey sets out from the view you are in
   mode = m;
-  focus = null; glide = null;
+  focus = null; glide = null; reach.on = false;
   // the works may have moved closer or apart: the tour plans its curve again from here
   const carry = tour ? { head: tour.tan.clone(), speed: tour.speed, yawV: tour.yawV, pitchV: tour.pitchV } : null;
   if (tour) endTour();
@@ -1046,7 +1032,7 @@ const FREE_USUAL = 2;
 const freeVary = (usual, lo, hi) => free.n <= FREE_USUAL ? usual : lo * Math.pow(hi / lo, Math.random());
 // kal, fr, cr: how far the mirrors of the kaleidoscope, the rings and the crystal have come; bd: 0 the rings are round (fractal), 1 they are a band (horizon)
 // form: where you are; next: the form or the chain drawn to follow it; to: where the window of the chain opens; seen: when each one last came
-const free = { chain: null, over: 0, form: 'prism', next: 'fractal', to: 'prism', seen: {}, n: 0, hold: FREE_HOLD, flow: 1, glide: 1, pace: 1, t: 0, kal: 0, fr: 0, bd: 0, cr: 0, first: false, peak: FREE_GLIMPSE, melted: -1, geo: null };
+const free = { clear: 0, chain: null, over: 0, form: 'prism', next: 'fractal', to: 'prism', seen: {}, n: 0, hold: FREE_HOLD, flow: 1, glide: 1, pace: 1, t: 0, kal: 0, fr: 0, bd: 0, cr: 0, first: false, peak: FREE_GLIMPSE, melted: -1, geo: null };
 const ease5 = x => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (x * 6 - 15) + 10); };
 const crystal = () => mode === 'free' ? free.cr : mode === 'crystal' ? 1 : 0;
 const lens = () => mode === 'free' ? Math.max(free.kal, free.fr, 0.4 * free.cr) : mode === 'crystal' ? 0.4 : 1;   // how much wider the picture is filmed; the crystal keeps nearly the view of the prism
@@ -1273,12 +1259,17 @@ function freeShape() {
   const rings = m => m === 'fractal' || m === 'band', x = part('band');
   if (rings(a) && rings(b)) { free.fr = 1; free.bd = a === b ? (a === 'band' ? 1 : 0) : b === 'band' ? into : 1 - into; }   // the rings stay, only their shape changes
   else { free.fr = part('fractal') + x; free.bd = a === 'band' || b === 'band' ? 1 : 0; }
+  if (free.clear) { free.kal *= 1 - free.clear; free.cr *= 1 - free.clear; free.fr *= 1 - free.clear; }
 }
 function freeTick(dt) {
-  if (focus && !free.chain) return;   // looking at one work: the journey waits
+  if (reach.on) { if (free.chain) { reachTick(dt); return; } reach.on = false; }
+  // looking at one work: the journey waits, and the mirrors open, so that it is seen whole
+  free.clear += ((focus && !free.chain ? 1 : 0) - free.clear) * (1 - Math.exp(-dt * 3.2));
+  if (free.clear < 0.001) free.clear = 0;
+  if (focus && !free.chain) { freeShape(); freeApply(); return; }
   free.t += dt;
   const a = free.form, b = free.next;
-  if (free.chain) chainTick(dt);
+  if (free.chain) chainTick(focus ? dt * 2.5 : dt);   // on the way to a work behind the window: quickly through it
   else if (isChain(b)) {
     const works = b === 'inf2' ? inf : nst;
     if (b === 'inf2') infStart(); else nstStart();   // its works are loaded in good time
@@ -2204,8 +2195,7 @@ addEventListener('keydown', e => {
   if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
   keys[e.code] = true;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
-  if (e.code === 'Escape' && closer.it) return;
-  if (e.code === 'Escape') { if (focus) focus = null; else $('back').click(); }
+  if (e.code === 'Escape') { if (reach.on) reachEnd(); else if (focus) focus = null; else if (INTRO) introEnter(); else $('back').click(); }
   glide = null;
   hideHint();
 });
@@ -2231,6 +2221,7 @@ el.addEventListener('pointermove', e => {
     pitch = Math.max(-1.45, Math.min(1.45, pitch + dy * k));
     glide = null;
     focus = null;
+    reachEnd();
   }
 });
 el.addEventListener('pointerup', e => {
@@ -2274,87 +2265,43 @@ function flyTo(o) {
   hideHint();
 }
 function clickAt(x, y) {
-  // a frame of the endless chain: it comes forward from where it hangs
-  const two = mode === 'free' ? free.chain === 'inf2' : mode === 'infinity2', w = mode === 'free' && free.chain || isEndless(mode) ? (two ? infPick(x, y) : nstPick(x, y)) : null;
-  if (w) { closerOpen(w.it, w.h[0] / w.h[1], two ? null : nstBox(nst.hit), x, y); return; }
+  // a frame of the endless chain: you fly up to it, too; only when it fills the screen the next click opens its page
+  const chained = mode === 'free' && free.chain;
+  if (reach.on) {
+    const b = nstBox(reach.level), H = nstHalf(reach.level), k = b.w / (2 * H[0]);
+    if (Math.abs(x - b.x) <= b.w / 2 && Math.abs(y - b.y) <= H[1] * k) { if (reach.full) leave(workUrl(reach.it)); }
+    else reachEnd();
+    return;
+  }
+  if (mode === 'infinity2') { const w = infPick(x, y); if (w) leave(workUrl(w.it)); return; }
+  if (chained || isEndless(mode)) { const w = nstPick(x, y); if (w) { reachFor(w.it, nst.hit); return; } }
   if (isEndless(mode)) return;
   const o = pick(x, y);
   if (!o) return;
-  if (mode === 'free') {
-    // the size it is seen in now, and its place: in the mirrors the one that was touched
-    const v = o.group.position.clone().applyMatrix4(camera.matrixWorldInverse), k = innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad((kalCam.fov || camera.fov) / 2)) * Math.max(0.5, -v.z));
-    const straight = mirrored() < 0.02, p = o.group.position.clone().project(camera);
-    closerOpen(o, o.w / o.h, { x: straight ? (p.x + 1) / 2 * innerWidth : x, y: straight ? (1 - p.y) / 2 * innerHeight : y, w: o.w * k, a: 0 }, x, y);
-    return;
-  }
-  if (focus && focus.o === o && focus.done) { leave(workUrl(o)); return; }
+  if (focus && focus.o === o) { if (focus.done && !chained) leave(workUrl(o)); return; }
   flyTo(o);
 }
-/* A work close up. The first click takes the picture from where it hangs, and it grows until it is seen whole and as large
-   as the screen allows; the flight behind it nearly stands still. Only then a click on it opens its page; so a double
-   click that was too quick opens nothing yet. A click beside it, or Escape, and it goes back to its place. */
-const closer = { it: null, full: false, since: 0, from: '', pace: 1, run: 0, box: $('closer') };
-function closerOpen(it, ratio, at, x, y) {
-  if (closer.it) return;
-  const box = closer.box, fig = box.querySelector('figure'), cap = box.querySelector('button'), run = ++closer.run;
-  closer.it = it; closer.full = false; closer.since = performance.now();
-  tip.classList.remove('is-on'); hideHint();
-  // its place at the end: the middle, with room for the title below (and for the button of the opening)
-  const low = INTRO ? 128 : 64, top = innerWidth < innerHeight ? 24 : 18, W = innerWidth * (innerWidth < innerHeight ? 0.96 : 0.94), H = innerHeight - low - top;
-  const w = Math.min(W, H * ratio), h = w / ratio, cx = innerWidth / 2, cy = top + H / 2;
-  Object.assign(fig.style, { width: w + 'px', height: h + 'px', left: cx - w / 2 + 'px', top: cy - h / 2 + 'px' });
-  cap.style.top = Math.min(cy + h / 2 + 4, innerHeight - low + 2) + 'px';
-  cap.textContent = it.t || '';
-  const s = document.createElement('small'); s.textContent = L.open + ' →'; cap.append(s);
-  const b = at || { x, y, w: 0.3 * w, a: 0 };
-  closer.from = `translate(${b.x - cx}px, ${b.y - cy}px) rotate(${b.a}rad) scale(${b.w / w})`;
-  fig.textContent = '';
-  const img = src => { const i = new Image(); i.alt = ''; i.draggable = false; i.src = src; fig.append(i); return i; };
-  const first = img(asset(it.img)), go = () => {
-    if (closer.run !== run || box.classList.contains('is-on')) return;
-    first.style.transition = 'none'; first.classList.add('is-there');
-    fig.style.transition = 'none'; fig.style.transform = closer.from;
-    box.classList.add('is-on');
-    void fig.offsetWidth;   // from there …
-    fig.style.transition = ''; fig.style.transform = 'none';   // … to here
-    box.classList.add('is-near');
-    setTimeout(() => { if (closer.run === run && closer.it) { closer.full = true; box.classList.add('is-full'); } }, 780);
-    if (it.hi && it.hi !== it.img) { const i = img(asset(it.hi)); (i.decode ? i.decode() : new Promise(d => { i.onload = d; })).then(() => i.classList.add('is-there'), () => i.remove()); }
-    const film = it.clip && (it.heavy && it.m || it.clip);
-    if (film) {
-      const v = document.createElement('video');
-      v.muted = v.loop = v.playsInline = true; v.setAttribute('playsinline', ''); v.src = asset(film);
-      v.addEventListener('playing', () => v.classList.add('is-there'), { once: true });
-      fig.append(v); playV(v);
-    }
-  };
-  (first.decode ? first.decode() : Promise.resolve()).then(go, go);
-  setTimeout(go, 500);
+/* Flying up to a frame of infinity 1 or 3: the whole chain comes nearer (or draws back) until this frame stands in the middle
+   of the screen, as large as it can be; what hangs inside it melts away, so that it is seen whole. Then everything goes back. */
+const reach = { on: false, back: false, full: false, it: null, level: 0, t: 0, k: 0, z0: 0, z1: 0 };
+function reachFor(it, level) {
+  const H = nstHalf(level), unit = 0.5 * Math.min(innerWidth, innerHeight), size = Math.min(0.47 * innerWidth / H[0], 0.45 * innerHeight / H[1]) / unit;
+  Object.assign(reach, { on: true, back: false, full: false, it, level, t: 0, k: 0, z0: nst.z, z1: level - Math.log(size) / Math.log(NST_S) });
+  hideHint(); tip.classList.remove('is-on');
 }
-function closerClose() {
-  if (!closer.it) return;
-  const box = closer.box, run = ++closer.run;
-  closer.it = null; closer.full = false;
-  box.classList.remove('is-near', 'is-full');
-  box.querySelector('figure').style.transform = closer.from;
-  setTimeout(() => {
-    if (closer.run !== run) return;
-    box.classList.remove('is-on');
-    const v = box.querySelector('video'); if (v) { v.pause(); v.removeAttribute('src'); v.load(); }
-    box.querySelector('figure').textContent = '';
-  }, 760);
-  if (mode === 'free' && !tour && !stage.on && !focus) { camera.getWorldDirection(fwd); startTour({ head: fwd.clone(), speed: 0.1, yawV: 0, pitchV: 0 }); }   // and the flight goes on at once
+function reachEnd() { if (reach.on && !reach.back) { reach.back = true; reach.full = false; } }
+function reachTick(dt) {
+  reach.t = Math.min(1, Math.max(0, reach.t + (reach.back ? -dt : dt) / 1.1));
+  const x = reach.t; reach.k = x * x * x * (x * (x * 6 - 15) + 10);
+  nst.z = reach.z0 + (reach.z1 - reach.z0) * reach.k;
+  wheelPush = 0;
+  if (reach.t >= 1) { reach.full = true; if (performance.now() - lastInput > IDLE_FOCUS) reachEnd(); }
+  if (reach.back && reach.t <= 0) { reach.on = false; nst.z = reach.z0; lastInput = performance.now(); }
 }
-addEventListener('keydown', e => { if (e.key === 'Escape' && closer.it) { e.stopImmediatePropagation(); closerClose(); } }, true);
-closer.box.addEventListener('click', e => {
-  if (e.target.closest('figure, button')) { if (closer.full) leave(workUrl(closer.it)); }
-  else if (performance.now() - closer.since > 500) closerClose();
-});
-addEventListener('pageshow', e => { if (e.persisted) { $('fade').classList.remove('is-on'); closerClose(); } });
+addEventListener('pageshow', e => { if (e.persisted) $('fade').classList.remove('is-on'); });
 const tip = $('tip');
 let hoverT = 0;
 function hover(now) {
-  if (closer.it) return;
   if (isTouch || !mouse.in || drag || tour) { tip.classList.remove('is-on'); el.style.cursor = drag ? 'grabbing' : 'grab'; return; }
   if (now - hoverT < 60) return;
   hoverT = now;
@@ -2652,7 +2599,7 @@ function tourTick(dt) {
 }
 // nobody touches anything for 3 seconds: the tour starts (again)
 function idleCheck(now) {
-  if (closer.it || tour || stage.on || !lastInput || drag || wheelPush) return;
+  if (tour || stage.on || !lastInput || drag || wheelPush) return;
   for (const k in keys) if (keys[k]) return;
   if (focus && !focus.done) return;
   if (kalLike(mode) && camera.position.length() > RADIUS * KAL_PACK + 6.6) return;   // first back to the works
@@ -2922,7 +2869,13 @@ function nstView(w, h) {
     fx = m(NST_ASIDE * Math.cos(a) / Math.sqrt(0.85 * Math.cos(a) ** 2 + 0.15) + 0.14 * nst.mx, 0.86); fy = m(0.62 * Math.sin(a) + 0.14 * nst.my, 0.72);
     sx = 0.42; sy = 0.4;
   }
-  return { fx, fy, vx: w * (0.5 + sx * fx), vy: h * (0.5 + sy * fy), unit: 0.5 * Math.min(w, h), turn: (nst.win ? 0.045 * near : 0.1) * Math.sin(t * 0.071) };
+  const V = { fx, fy, vx: w * (0.5 + sx * fx), vy: h * (0.5 + sy * fy), unit: 0.5 * Math.min(w, h), turn: (nst.win ? 0.045 * near : 0.1) * Math.sin(t * 0.071) };
+  if (reach.on) {   // the frame flown up to comes level and into the middle
+    V.turn *= 1 - reach.k;
+    const H = nstHalf(reach.level, w, h), e = nst.z - reach.level, px = V.unit / Math.pow(NST_S, e), c = Math.cos(V.turn * e), s = Math.sin(V.turn * e), x = -fx * H[0], y = -fy * H[1];
+    V.vx += (w / 2 - V.vx - (c * x + s * y) * px) * reach.k; V.vy += (h / 2 - V.vy - (c * y - s * x) * px) * reach.k;
+  }
+  return V;
 }
 function nstWork(level) {
   return (nst.near && level < nst.at ? nst.near : nst.deep)[((level % NST_SET) + NST_SET) % NST_SET];
@@ -3150,7 +3103,7 @@ function stampDraw() {
   u.back.value = G.back; u.res.value.copy(G.size); u.v.value.set(V.vx, V.vy); u.m.value.set(Math.cos(a) * k, Math.sin(a) * k);
   u.f.value.set(V.fx, V.fy); u.h.value.fromArray(h); u.row.value.set(wide, wide * stamp.tall); u.px.value = k;
   u.paper.value = cat === 'drawings' || chap.on && isDrawing(nst.deep[0].it) ? 1 : 0;
-  u.time.value = nst.t; u.on.value = ease5(nst.show) * smooth(0.28, 0.68, code.p) * (nst.mid ? smooth(12, 40, windowSize()) : 1);
+  u.time.value = nst.t; u.on.value = ease5(nst.show) * smooth(0.28, 0.68, code.p) * (nst.mid ? smooth(12, 40, windowSize()) : 1) * (reach.on ? 1 - smooth(0.05, 0.6, reach.k) : 1);
   renderer.autoClear = false;
   renderer.render(G.scene, G.cam);
   renderer.autoClear = true;
@@ -3164,7 +3117,7 @@ function nstDraw() {
       uniforms: {
         ...Object.fromEntries(Array.from({ length: NST_VIEW }, (_, i) => ['t' + i, { value: null }])),
         hs: { value: Array.from({ length: NST_VIEW }, () => new THREE.Vector2(1, 1)) }, f: { value: new THREE.Vector2() }, v: { value: new THREE.Vector2() },
-        unit: { value: 1 }, ang: { value: 0 }, ph: { value: 0 }, first: { value: -1e6 }, last: { value: 1e6 }, open: { value: 1 }, win: { value: new THREE.Vector2() }, veil: { value: null }, veiled: { value: 0 }, whole: { value: new THREE.Vector2() }, show: { value: 0 }, lift: { value: 1 }, solid: { value: 1 }, code: { value: 1 }, codeT: { value: 0 }, codeBase: { value: 0 }, codeK: { value: 0.05 }, signs: { value: null }
+        unit: { value: 1 }, ang: { value: 0 }, ph: { value: 0 }, first: { value: -1e6 }, last: { value: 1e6 }, open: { value: 1 }, whole1: { value: 0 }, wholeK: { value: 0 }, win: { value: new THREE.Vector2() }, veil: { value: null }, veiled: { value: 0 }, whole: { value: new THREE.Vector2() }, show: { value: 0 }, lift: { value: 1 }, solid: { value: 1 }, code: { value: 1 }, codeT: { value: 0 }, codeBase: { value: 0 }, codeK: { value: 0.05 }, signs: { value: null }
       },
       vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
@@ -3284,8 +3237,19 @@ function nstDraw() {
           gl_FragColor = vec4(col, seen);
           #include <colorspace_fragment>
         }
+        uniform float whole1; uniform float wholeK;   // the frame flown up to, and how far what hangs in it has melted away
         void main() {
           paint();
+          if (wholeK > 0.0) {
+            vec2 h = half_(whole1), p = local((gl_FragCoord.xy - v) / unit, whole1, h), r = h - abs(p);
+            if (min(r.x, r.y) > 0.0) {
+              float g = pow(S, ph - whole1) / unit;
+              vec3 own = pic(which(whole1), p / h * 0.5 + 0.5, vec2(g * CALM / h.x, 0.0), vec2(0.0, g * CALM / h.y));
+              own = linearToOutputTexel(vec4(mix(vec3(0.004, 0.003, 0.008), own, smoothstep(0.012, 0.012 + 1.5 * g, min(r.x, r.y))), 1.0)).rgb;
+              gl_FragColor = vec4(mix(gl_FragColor.rgb, own, wholeK), mix(gl_FragColor.a, 1.0, wholeK));
+              if (wholeK > 0.5) window = 0.0;
+            }
+          }
           float a = gl_FragColor.a; gl_FragColor.a = a * mix(lift, solid, smoothstep(0.62, 0.95, a));
           if (code < 1.0 && window > 0.0) {   // what is seen in the window comes out of the dark as well
             float dark = 1.0 - pow(dawn(length((gl_FragCoord.xy - v) / unit)), 0.4545), was = gl_FragColor.a, now = was + dark * (1.0 - was);
@@ -3315,6 +3279,7 @@ function nstDraw() {
   if (past.form && past.rt) { u.veil.value = past.rt.texture; u.veiled.value = 1; u.whole.value.copy(G.size); }   // it is looked into like a hole, as before
   if (nst.win && nst.deep) { const H = winHalf(G.size.x, G.size.y); u.win.value.set(nst.last < 1e8 ? H[0] : 0, H[1]); }
   else u.win.value.set(0, 0);
+  u.whole1.value = reach.level - base0; u.wholeK.value = reach.on ? smooth(0.05, 0.8, reach.k) : 0;
   u.code.value = code.p; u.codeT.value = code.time; u.codeBase.value = base0 + 32; u.codeK.value = 7.5 * G.size.x / innerWidth; u.signs.value = code.tex;
   u.show.value = nst.deep ? ease5(nst.show) : 0;
   u.lift.value = chain ? soak.lift : 1; u.solid.value = chain ? soak.solid : 1;
@@ -3523,6 +3488,7 @@ function infDraw() {
 
 // all three: open one of them (again), and let the pictures of the others leave the graphics memory
 function endlessStart() {
+  reach.on = false;
   nstFree(); infFree();
   const two = mode === 'infinity2';
   for (const set of two ? [nst.deep, nst.near, nst.next] : [inf.cur, inf.inner, inf.next]) if (set) set.forEach(w => w.tex.dispose());   // they come back by themselves when needed
@@ -3535,14 +3501,12 @@ function tick(at) {
   const raw = Math.min(0.05, Math.max(0.001, tickAt ? (at - tickAt) / 1000 : 1 / 60));
   tickAt = at;
   tickStep = Math.abs(raw - tickStep) < 0.012 ? tickStep + (raw - tickStep) * 0.15 : raw;
-  // while a work is close up, everything behind it nearly stands still
-  closer.pace += ((closer.it ? 0.04 : 1) - closer.pace) * (1 - Math.exp(-tickStep * 4));
-  const dt = tickStep * closer.pace;
+  const dt = tickStep;
   meltTick(dt);
   const now = performance.now();
   arrive();
   if (mode === 'cascade') { cascadeTick(dt); requestAnimationFrame(tick); return; }
-  if (isEndless(mode)) { if (mode === 'infinity2') infTick(dt); else nstTick(dt); adaptQuality(tickStep); present(); requestAnimationFrame(tick); return; }
+  if (isEndless(mode)) { if (mode === 'infinity2') infTick(dt); else if (reach.on) reachTick(dt); else nstTick(dt); adaptQuality(tickStep); present(); requestAnimationFrame(tick); return; }
   // turning with the left / right arrows
   const turn = (keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0);
   yaw += turn * 1.9 * dt;
