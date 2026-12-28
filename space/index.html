@@ -1038,6 +1038,9 @@ function freeEnter(form) {
   // the prism stays only half as long as the others, and turns into the rings more quickly, too
   free.hold = form === 'kaleido' ? 0 : freeVary(FREE_HOLD, 4, 20) * (form === 'prism' ? 0.5 : 1);
   free.flow = freeFlow(form, free.next) * (form === 'kaleido' || free.next === 'kaleido' ? 1 : freeVary(1, 0.55, 1.6)) * (form === 'prism' && (free.next === 'fractal' || free.next === 'band') ? 0.6 : 1);
+  // after the opening the prism is clear for about two seconds, counted from when you are fully inside; then the fractal is already closing in from the edges
+  free.soon = opened;
+  if (opened) { free.hold = Math.max(-0.35, 0.5 - nst.within); free.flow = 5.2; }
   free.glide = freeVary(1, 0.65, 1.8);
 }
 function freeStart(from) {
@@ -1054,7 +1057,7 @@ function freeOpen() {
   freeStart('prism');
   free.chain = 'inf3'; free.seen.inf3 = free.n; free.to = 'prism'; free.pace = 0.65; free.over = 6;   // a little brisker than later on
   nstStart();
-  nst.z = -1.5; nst.first = -5; nst.win = true; nst.last = 2; nst.open = 1; nst.live = false; nst.go = 1;
+  nst.z = -1.5; nst.first = -5; nst.win = true; nst.within = 0; nst.last = 2; nst.open = 1; nst.live = false; nst.go = 1;
   thumbs.since = performance.now();
   dusk = 1; renderer.domElement.style.opacity = 0;
   codeStart();
@@ -1105,7 +1108,7 @@ function freeShape() {
   let b = free.next, out, into;
   if (free.chain) { b = free.to; into = ease5(free.over / (free.chain === 'inf1' ? 0.05 : free.chain === 'inf2' ? 1.8 : 3)); out = 1 - into; }   // changes unseen, behind the chain
   else if (isChain(b)) { out = 1; into = 0; }
-  else { const x = (free.t - free.hold) / free.flow; out = 1 - ease5(x / 0.8); into = ease5((x - 0.2) / 0.8); }   // the old form is still leaving when the new one arrives
+  else { const x = (free.t - free.hold) / free.flow; out = 1 - ease5(x / 0.8); into = free.soon ? ease5(x) : ease5((x - 0.2) / 0.8); }   // the old form is still leaving when the new one arrives
   const part = m => a === m && b === m ? 1 : a === m ? out : b === m ? into : 0;
   free.kal = part('kaleido') * free.peak; free.cr = part('crystal');
   const rings = m => m === 'fractal' || m === 'band', x = part('band');
@@ -1183,6 +1186,7 @@ function chainTick(dt) {
     const V = nstView(innerWidth, innerHeight), base = Math.floor(nst.z);
     if (free.over || nstFills(V, nst.first - base)) free.over += dt;
     const inside = nst.last - base <= 0 && nstFills(V, nst.last - base);
+    if (inside) nst.within += dt;
     done = inside && (!INTRO || stamp.done);
     if (inside && !done) nst.z += dt * 0.35;   // through the window: the name flies past at once
   } else {
@@ -2622,7 +2626,7 @@ const NST_STAY = 4;              // copies that arrive before the next works may
 const NST_DEEP = 10;             // how many copies deep nothing can be told apart any more
 // deep: the works in the depth; near: the works that follow them, from the level "at" outwards
 // first, last: in freestyle the works are a chain; outside its first and inside its last one you see the space behind
-const nst = { win: false, open: 1, first: -1e9, last: 1e9, cat: null, list: [], n: 0, deep: null, near: null, next: null, at: -1e9, z: 0, t: Math.random() * 60, stay: 0, show: 0, run: 0, boost: 0, mx: 0, my: 0, gl: null };
+const nst = { within: 0, win: false, open: 1, first: -1e9, last: 1e9, cat: null, list: [], n: 0, deep: null, near: null, next: null, at: -1e9, z: 0, t: Math.random() * 60, stay: 0, show: 0, run: 0, boost: 0, mx: 0, my: 0, gl: null };
 const nstDrop = set => { if (set) new Set(set.map(w => w.tex)).forEach(t => t.dispose()); };
 const nstGet = url => new Promise(done => picture(asset(url), tex => {
   const ratio = tex.image.width / tex.image.height, a = Math.sqrt(ratio);
