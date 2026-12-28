@@ -88,7 +88,7 @@
   if (!moving) {
     frame = document.createElement('iframe');
     // the address changes every minute, so a new version of the opening is seen at once and not only when the browser's copy has run out
-    frame.src = '/space/?intro=1&t=' + Math.floor(Date.now() / 60000); frame.title = 'Ionaere Studio'; frame.tabIndex = -1;
+    frame.src = '/space/?intro=1' + (page ? '&lang=' + page : '') + '&t=' + Math.floor(Date.now() / 60000); frame.title = 'Ionaere Studio'; frame.tabIndex = -1;
     box.appendChild(frame);
     box.appendChild(button);
   }
