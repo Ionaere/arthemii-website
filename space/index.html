@@ -1028,12 +1028,13 @@ function freeDraw(after, not) {
   for (let i = 0; i < all.length; i++) { r -= w[i]; if (r <= 0) return all[i]; }
   return all[all.length - 1];
 }
+const FIRST = { fractal: 'band', band: 'crystal' };   // after the opening: prism, round fractal, horizon, crystal; then by lot
 function freeEnter(form) {
   free.form = form; free.t = 0; free.chain = null; free.over = 0;
   free.seen[form] = ++free.n;
-  const opened = nst.win && form === 'prism';   // just flown in through the window of the opening: from there it always goes on into the horizon
-  free.next = opened ? 'band' : free.first && form === 'band' ? 'crystal' : freeDraw(form);   // and the first time from there into the crystal
-  free.first = opened;
+  const opened = nst.win && form === 'prism';   // just flown in through the window of the opening: from there it always goes on into the round fractal
+  free.next = opened ? 'fractal' : free.first && FIRST[form] || freeDraw(form);   // and the first time from there on in a fixed order
+  free.first = opened || free.first && !!FIRST[form];
   // the prism stays only half as long as the others, and turns into the rings more quickly, too
   free.hold = form === 'kaleido' ? 0 : freeVary(FREE_HOLD, 4, 20) * (form === 'prism' ? 0.5 : 1);
   free.flow = freeFlow(form, free.next) * (form === 'kaleido' || free.next === 'kaleido' ? 1 : freeVary(1, 0.55, 1.6)) * (form === 'prism' && (free.next === 'fractal' || free.next === 'band') ? 0.6 : 1);
@@ -2858,7 +2859,7 @@ function stampDraw() {
   const V = nstView(W, H), h = nstHalf(nst.last, W, H), e = nst.z - nst.last, k = Math.pow(NST_S, e) / V.unit, a = V.turn * e, wide = h[0] * 0.82;
   u.back.value = G.back; u.res.value.copy(G.size); u.v.value.set(V.vx, V.vy); u.m.value.set(Math.cos(a) * k, Math.sin(a) * k);
   u.f.value.set(V.fx, V.fy); u.h.value.fromArray(h); u.row.value.set(wide, wide * stamp.tall); u.px.value = k;
-  u.time.value = nst.t; u.on.value = ease5(nst.show) * smooth(0.4, 0.8, code.p);
+  u.time.value = nst.t; u.on.value = ease5(nst.show) * smooth(0.28, 0.68, code.p);
   renderer.autoClear = false;
   renderer.render(G.scene, G.cam);
   renderer.autoClear = true;
@@ -2900,7 +2901,7 @@ function nstDraw() {
         uniform sampler2D signs;
         float hash(vec2 v) { vec3 q = fract(vec3(v.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
         float lum(vec3 c) { return dot(sqrt(c), vec3(0.3, 0.59, 0.11)); }
-        float dawn(float len) { float d = smoothstep(0.0, 1.0, (code - 0.25 - 0.03 * min(len, 2.5)) / 0.58); return d * d; }   // at first there are only the signs; then the light spreads from the middle outwards
+        float dawn(float len) { float d = smoothstep(0.0, 1.0, (code - 0.10 - 0.03 * min(len, 2.5)) / 0.62); return d * d; }   // at first there are only the signs; then the light spreads from the middle outwards
         // signs of one size: x how bright, y the number of the column
         vec2 signs_(vec2 p, vec2 CELL, float g, float kind, float top, float begun) {
           vec2 c = p / CELL, id = floor(c);
