@@ -2900,19 +2900,22 @@ function nstDraw() {
         uniform sampler2D signs;
         float hash(vec2 v) { vec3 q = fract(vec3(v.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
         float lum(vec3 c) { return dot(sqrt(c), vec3(0.3, 0.59, 0.11)); }
-        float dawn(float len) { float d = smoothstep(0.0, 1.0, (code - 0.19 - 0.03 * min(len, 2.5)) / 0.62); return d * d; }   // at first there are only the signs; then the light spreads from the middle outwards
+        float dawn(float len) { float d = smoothstep(0.0, 1.0, (code - 0.25 - 0.03 * min(len, 2.5)) / 0.58); return d * d; }   // at first there are only the signs; then the light spreads from the middle outwards
         // signs of one size: x how bright, y the number of the column
-        vec2 signs_(vec2 p, vec2 CELL, float g, float kind) {
+        vec2 signs_(vec2 p, vec2 CELL, float g, float kind, float top, float begun) {
           vec2 c = p / CELL, id = floor(c);
           float dots = CELL.x / g;                       // pixels of one sign
           float a = hash(vec2(id.x, 3.0 + kind)), b = hash(vec2(id.x, 17.0 + kind));
           float run = fract(c.y * mix(0.022, 0.045, b) + codeT * mix(0.25, 0.5, a) + a * 7.0), stream = 0.22 + 0.78 * run * run * run * run;   // light running down the columns
           float turn = floor(codeT * mix(0.8, 3.0, hash(id + 5.0)) + hash(id) * 9.0), k = floor(hash(id + turn * 7.0) * 64.0);
           vec2 at = (vec2(mod(k, 8.0), floor(k / 8.0)) + 0.04 + 0.92 * fract(c)) / 8.0;
+          // at the start every column writes itself, sign after sign, from the top of its picture down, with a light at its tip
+          float line = (top - (id.y + 0.5) * CELL.y) / (2.0 * top), tip = begun * mix(0.75, 1.5, b) - 0.45 * a - line;
+          stream = stream * smoothstep(0.0, 0.02, tip) + (tip > 0.0 ? 1.3 * exp(-tip * 26.0) * (1.0 - smoothstep(1.4, 2.2, begun)) : 0.0);
           return vec2(smoothstep(0.2, 0.8, textureLod(signs, at, max(0.0, log2(64.0 / dots))).r) * smoothstep(3.0, 6.0, dots) * stream, a);
         }
         // the signs on the picture n, at the place p of it; g: size of one pixel there
-        vec3 written(int n, vec2 p, vec2 h, float g, float level) {
+        vec3 written(int n, vec2 p, vec2 h, float g, float level, float begun) {
           vec2 uv = p / h * 0.5 + 0.5;
           // light and dark as high and low: the columns bend round the shapes in the picture
           vec3 tone = pic(n, uv, vec2(0.07, 0.0), vec2(0.0, 0.07));
@@ -2923,7 +2926,7 @@ function nstDraw() {
           for (int i = 0; i < 2; i++) {
             float share = i == 0 ? 1.0 - next : next, wide = exp2(size + float(i));
             if (share <= 0.0) continue;
-            vec2 one = signs_(p + vec2(3.5, 2.2) * wide * (high - 0.5), vec2(1.0, 1.35) * wide, g, level + 5.0 * (size + float(i)));
+            vec2 one = signs_(p + vec2(3.5, 2.2) * wide * (high - 0.5), vec2(1.0, 1.35) * wide, g, level + 5.0 * (size + float(i)), h.y, begun);
             ink += one.x * share; a += one.y * share;
           }
           float shape = 0.05 + 0.45 * near * near + 0.7 * smoothstep(0.02, 0.16, abs(near - high));   // the shapes show in them: their light, and most of all their outlines
@@ -2968,14 +2971,16 @@ function nstDraw() {
           }
           vec3 col = pic(which(j), uv, dx, dy);
           if (code < 1.0) {
-            float faint = 0.34 * smoothstep(0.0, 0.14, code) * (1.0 - smoothstep(0.8, 1.0, code));
+            float faint = 0.34 * smoothstep(0.0, 0.03, code) * (1.0 - smoothstep(0.8, 1.0, code));
             col *= dawn(len);
-            if (faint > 0.0) col += written(which(j), p, h, g, j + codeBase) * faint;
+            if (faint > 0.0) col += written(which(j), p, h, g, j + codeBase, 0.14 + codeT / 2.8 - 0.28 * min(len, 2.2)) * faint;
           }
           // the clean edge of the copy inside; no shadow, no halo
           vec2 h1 = half_(j + 1.0), o = abs(local(q, j + 1.0, h1)) - h1;
           float d = (length(max(o, 0.0)) + min(max(o.x, o.y), 0.0)) * S;
-          const vec3 EDGE = vec3(0.004, 0.003, 0.008);
+          // at the start the outlines are drawn as well, once round
+          vec3 EDGE = vec3(0.004, 0.003, 0.008);
+          if (code < 1.0) EDGE *= smoothstep(0.0, 0.12, 0.06 + codeT / 2.4 - 0.16 * min(len, 2.2) - fract(atan(q.x, q.y) / 6.2831853));
           col = mix(EDGE, col, smoothstep(0.0, 1.5 * g, d));
           // a thin dark rim, like the edge of a screen
           vec2 r = h - abs(p);
