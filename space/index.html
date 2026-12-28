@@ -60,16 +60,10 @@
   .tip.is-on { opacity: 1; }
   .tip b { display: block; font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 400; font-size: 15px; margin-bottom: 2px; }
   .tip small { color: #666; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
-  /* the joystick is almost invisible: a faint ring, a little clearer only while the finger is on it */
-  .stick { left: 22px; bottom: 22px; width: 116px; height: 116px; border-radius: 50%; background: rgba(255,255,255,.03);
-    border: 1px solid rgba(255,255,255,.1); display: none; touch-action: none; transition: background .3s ease, border-color .3s ease; }
-  .stick i { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: rgba(255,255,255,.1);
-    border: 1px solid rgba(255,255,255,.14); transition: background .3s ease; }
-  .stick:active { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.2); }
-  .stick:active i { background: rgba(255,255,255,.28); }
-  .touch .stick { display: block; }
-  .touch .hint { bottom: 186px; }
-  .touch .stick { bottom: 52px; }
+  .touch .hint { bottom: 104px; }
+  /* opened over a page of the site: the buttons come out of the dark as well */
+  .is-over .topbar, .is-over .sections, .is-over .drawonly { animation: over 1.6s ease 1.2s both; }
+  @keyframes over { from { opacity: 0; } }
   .intro { inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center;
     background: radial-gradient(2px 2px at 20% 30%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 70% 20%, #fff 50%, transparent 51%),
       radial-gradient(1.5px 1.5px at 40% 75%, #cfe3ff 50%, transparent 51%), radial-gradient(2px 2px at 85% 60%, #ffe6c7 50%, transparent 51%),
@@ -92,8 +86,8 @@
   .is-cascade .cascade { display: grid; }
   /* the opening of the site (home-intro.js shows the space in a frame): only the picture, no buttons */
   .is-intro .ui, .is-intro .cascade { display: none !important; }
-  .is-infinity .stick, .is-infinity #hint, .is-infinity #tip { visibility: hidden; }
-  .is-cascade canvas, .is-cascade .stick, .is-cascade #hint, .is-cascade #tip { visibility: hidden; }
+  .is-infinity #hint, .is-infinity #tip { visibility: hidden; }
+  .is-cascade canvas, .is-cascade #hint, .is-cascade #tip { visibility: hidden; }
   .cascade::before, .cascade::after { content: ''; position: fixed; left: 0; right: 0; height: 90px; z-index: 1; pointer-events: none; }
   .cascade::before { top: 0; background: linear-gradient(#07070f, rgba(7,7,15,0)); }
   .cascade::after { bottom: 0; background: linear-gradient(rgba(7,7,15,0), #07070f); }
@@ -133,7 +127,6 @@
 <button class="ui drawonly" type="button" id="drawonly" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.2-4.6L16.6 4a2 2 0 012.8 0l.6.6a2 2 0 010 2.8L8.6 18.8z"/><path d="M14.5 6.1l3.4 3.4"/></svg><span></span></button>
 <div class="ui hint is-hidden" id="hint"></div>
 <div class="ui tip" id="tip"></div>
-<div class="ui stick" id="stick" aria-hidden="true"><i></i></div>
 <div class="cascade" id="cascade" aria-label="Cascade"></div>
 <div class="ui fade" id="fade"></div>
 <div class="ui err" id="err"><p id="errTxt"></p></div>
@@ -161,42 +154,42 @@ const LANG = pickLang();
 const T = {
   en: { intro: 'A walk through the work: stained glass, sculptures, videos, drawings and architecture studies — every window leads to its page on the site.', enter: 'Enter', loading: 'Loading…',
         keys: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows — walk · <kbd>Shift</kbd> — faster · drag — look around · click a work — open it',
-        hint: 'W A S D / arrows — walk · drag — look · click a work — open it', hintTouch: 'Joystick — walk · drag — look · tap a work — open it',
+        hint: 'W A S D / arrows — walk · drag — look · click a work — open it', hintTouch: 'drag — look · tap a work — open it',
         back: 'ionaere.com', open: 'Open', start: 'Back to the entrance', err: 'Your browser cannot show the 3D space (WebGL is off).', site: 'Back to the site',
         s: { gallery: 'Gallery', videos: 'Videos', projects: 'Projects', drawings: 'Drawings', ai: 'Architecture', exhibitions: 'Exhibitions' }, welcome: 'Walk through the work' },
   de: { intro: 'Ein Rundgang durch das Werk: Glasmalerei, Skulpturen, Videos, Zeichnungen und Architekturstudien — jedes Fenster führt zu seiner Seite.', enter: 'Eintreten', loading: 'Wird geladen…',
         keys: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> oder Pfeiltasten — gehen · <kbd>Shift</kbd> — schneller · ziehen — umsehen · Werk anklicken — öffnen',
-        hint: 'W A S D / Pfeiltasten — gehen · ziehen — umsehen · Werk anklicken — öffnen', hintTouch: 'Joystick — gehen · ziehen — umsehen · Werk antippen — öffnen',
+        hint: 'W A S D / Pfeiltasten — gehen · ziehen — umsehen · Werk anklicken — öffnen', hintTouch: 'ziehen — umsehen · Werk antippen — öffnen',
         back: 'ionaere.com', open: 'Öffnen', start: 'Zurück zum Eingang', err: 'Dein Browser kann den 3D-Raum nicht anzeigen (WebGL ist aus).', site: 'Zurück zur Website',
         s: { gallery: 'Galerie', videos: 'Videos', projects: 'Projekte', drawings: 'Zeichnungen', ai: 'Architektur', exhibitions: 'Ausstellungen' }, welcome: 'Ein Gang durch das Werk' },
   es: { intro: 'Un paseo por la obra: vitrales, esculturas, vídeos, dibujos y estudios de arquitectura — cada ventana lleva a su página.', enter: 'Entrar', loading: 'Cargando…',
         keys: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> o flechas — caminar · <kbd>Shift</kbd> — más rápido · arrastrar — mirar · clic en una obra — abrirla',
-        hint: 'W A S D / flechas — caminar · arrastrar — mirar · clic en una obra — abrirla', hintTouch: 'Joystick — caminar · arrastrar — mirar · toca una obra — abrirla',
+        hint: 'W A S D / flechas — caminar · arrastrar — mirar · clic en una obra — abrirla', hintTouch: 'arrastrar — mirar · toca una obra — abrirla',
         back: 'ionaere.com', open: 'Abrir', start: 'Volver a la entrada', err: 'Tu navegador no puede mostrar el espacio 3D (WebGL desactivado).', site: 'Volver al sitio',
         s: { gallery: 'Galería', videos: 'Vídeos', projects: 'Proyectos', drawings: 'Dibujos', ai: 'Arquitectura', exhibitions: 'Exposiciones' }, welcome: 'Un paseo por la obra' },
   fr: { intro: "Une promenade dans l'œuvre : vitraux, sculptures, vidéos, dessins et études d’architecture — chaque fenêtre mène à sa page.", enter: 'Entrer', loading: 'Chargement…',
         keys: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou flèches — marcher · <kbd>Shift</kbd> — plus vite · glisser — regarder · clic sur une œuvre — l’ouvrir',
-        hint: 'W A S D / flèches — marcher · glisser — regarder · clic sur une œuvre — l’ouvrir', hintTouch: 'Joystick — marcher · glisser — regarder · toucher une œuvre — l’ouvrir',
+        hint: 'W A S D / flèches — marcher · glisser — regarder · clic sur une œuvre — l’ouvrir', hintTouch: 'glisser — regarder · toucher une œuvre — l’ouvrir',
         back: 'ionaere.com', open: 'Ouvrir', start: "Retour à l'entrée", err: "Votre navigateur ne peut pas afficher l'espace 3D (WebGL désactivé).", site: 'Retour au site',
         s: { gallery: 'Galerie', videos: 'Vidéos', projects: 'Projets', drawings: 'Dessins', ai: 'Architecture', exhibitions: 'Expositions' }, welcome: "Une promenade dans l'œuvre" },
   it: { intro: "Una passeggiata nell'opera: vetrate, sculture, video, disegni e studi di architettura — ogni finestra porta alla sua pagina.", enter: 'Entra', loading: 'Caricamento…',
         keys: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> o frecce — cammina · <kbd>Shift</kbd> — più veloce · trascina — guarda · clic su un’opera — aprila',
-        hint: 'W A S D / frecce — cammina · trascina — guarda · clic su un’opera — aprila', hintTouch: 'Joystick — cammina · trascina — guarda · tocca un’opera — aprila',
+        hint: 'W A S D / frecce — cammina · trascina — guarda · clic su un’opera — aprila', hintTouch: 'trascina — guarda · tocca un’opera — aprila',
         back: 'ionaere.com', open: 'Apri', start: "Torna all'ingresso", err: 'Il tuo browser non può mostrare lo spazio 3D (WebGL disattivato).', site: 'Torna al sito',
         s: { gallery: 'Galleria', videos: 'Video', projects: 'Progetti', drawings: 'Disegni', ai: 'Arquitectura', exhibitions: 'Mostre' }, welcome: "Una passeggiata nell'opera" },
   ru: { intro: 'Прогулка по работам: витражи, скульптуры, видео, рисунки и архитектурные этюды — каждое окно ведёт на свою страницу сайта.', enter: 'Войти', loading: 'Загрузка…',
         keys: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> или стрелки — идти · <kbd>Shift</kbd> — быстрее · тянуть мышью — осмотреться · клик по работе — открыть',
-        hint: 'W A S D / стрелки — идти · тянуть — осмотреться · клик по работе — открыть', hintTouch: 'Джойстик — идти · свайп — осмотреться · тап по работе — открыть',
+        hint: 'W A S D / стрелки — идти · тянуть — осмотреться · клик по работе — открыть', hintTouch: 'свайп — осмотреться · тап по работе — открыть',
         back: 'ionaere.com', open: 'Открыть', start: 'Назад ко входу', err: 'Браузер не может показать 3D-пространство (WebGL выключен).', site: 'Вернуться на сайт',
         s: { gallery: 'Галерея', videos: 'Видео', projects: 'Проекты', drawings: 'Рисунки', ai: 'Архитектура', exhibitions: 'Выставки' }, welcome: 'Прогулка по работам' },
   ar: { intro: 'جولة بين الأعمال: زجاج معشّق ومنحوتات وفيديوهات ورسوم ودراسات معمارية، وكل نافذة تقود إلى صفحتها في الموقع.', enter: 'ادخل', loading: 'جارٍ التحميل…',
         keys: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> أو الأسهم — المشي · <kbd>Shift</kbd> — أسرع · السحب — التلفّت · النقر على عمل — فتحه',
-        hint: 'W A S D / الأسهم — المشي · السحب — التلفّت · النقر على عمل — فتحه', hintTouch: 'عصا التحكم — المشي · السحب — التلفّت · لمس عمل — فتحه',
+        hint: 'W A S D / الأسهم — المشي · السحب — التلفّت · النقر على عمل — فتحه', hintTouch: 'السحب — التلفّت · لمس عمل — فتحه',
         back: 'ionaere.com', open: 'فتح', start: 'العودة إلى المدخل', err: 'لا يستطيع متصفحك عرض الفضاء ثلاثي الأبعاد (WebGL معطّل).', site: 'العودة إلى الموقع',
         s: { gallery: 'المعرض المصوّر', videos: 'فيديوهات', projects: 'المشاريع', drawings: 'الرسوم', ai: 'العمارة', exhibitions: 'المعارض' }, welcome: 'جولة بين الأعمال' },
   he: { intro: 'סיור בין העבודות: ויטראז׳, פסלים, סרטונים, רישומים ומחקרי אדריכלות — כל חלון מוביל לעמוד שלו באתר.', enter: 'כניסה', loading: 'טוען…',
         keys: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> או החצים — הליכה · <kbd>Shift</kbd> — מהר יותר · גרירה — הסתכלות · לחיצה על עבודה — פתיחה',
-        hint: 'W A S D / החצים — הליכה · גרירה — הסתכלות · לחיצה על עבודה — פתיחה', hintTouch: 'ג׳ויסטיק — הליכה · גרירה — הסתכלות · נגיעה בעבודה — פתיחה',
+        hint: 'W A S D / החצים — הליכה · גרירה — הסתכלות · לחיצה על עבודה — פתיחה', hintTouch: 'גרירה — הסתכלות · נגיעה בעבודה — פתיחה',
         back: 'ionaere.com', open: 'פתיחה', start: 'חזרה לכניסה', err: 'הדפדפן שלך אינו יכול להציג את המרחב התלת־ממדי (WebGL כבוי).', site: 'חזרה לאתר',
         s: { gallery: 'גלריה', videos: 'סרטונים', projects: 'פרויקטים', drawings: 'רישומים', ai: 'אדריכלות', exhibitions: 'תערוכות' }, welcome: 'סיור בין העבודות' }
 };
@@ -219,11 +212,21 @@ const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in win
 if (isTouch) document.body.classList.add('touch');
 $('hint').textContent = isTouch ? L.hintTouch : L.hint + ' · E / Q — ' + UD;
 
+// Opened by the prism of a page (space-portal.js), the space lies over that page in a frame, so that no other page has to load.
+// It waits until the page has come apart (space:go); links lead the whole window on, and "back" just uncovers the page again.
+const OVER = params.has('over') && window.parent !== window;
+let hold = OVER;
+if (OVER) {
+  document.documentElement.classList.add('is-over');
+  addEventListener('message', e => { if (e.origin === location.origin && e.source === parent && e.data === 'space:go') hold = false; });
+  setTimeout(() => { hold = false; }, 8000);
+}
 function leave(url) {
   $('fade').classList.add('is-on');
-  setTimeout(() => { location.href = url; }, 280);
+  setTimeout(() => { (OVER ? parent : window).location.href = url; }, 280);
 }
 $('back').addEventListener('click', () => {
+  if (OVER) { $('fade').classList.add('is-on'); setTimeout(() => parent.postMessage('space:leave', location.origin), 300); return; }
   try {
     if (document.referrer && new URL(document.referrer).origin === location.origin && !/\/space\//.test(document.referrer) && history.length > 1) { history.back(); return; }
   } catch (e) {}
@@ -1178,6 +1181,7 @@ function chainTick(dt) {
     if (!nst.deep) { if (free.t > (nst.win ? 15 : 5)) { free.chain = null; free.over = free.t = 0; nstFree(); } return; }   // nothing came: then the prism after all
     if (stamp.name) stampTick();
     // everything comes at once: the works, the window and the name
+    if (nst.win && !nst.show && hold) { free.t = 0; thumbs.since = performance.now(); return; }   // the page is still coming apart above it
     if (nst.win && !nst.show && performance.now() - thumbs.since < 4000 && (!thumbs.over && !(thumbs.on && mirrorsDone > 1) || stamp.name && !stamp.tex && !stamp.done)) { free.t = 0; return; }
     nst.show = nst.win ? 1 : Math.min(1, nst.show + dt / 0.4);   // in the opening the works stand there with the window, not after it
     if (nst.win) freeWindow(dt);
@@ -2071,22 +2075,6 @@ el.addEventListener('pointerleave', () => { mouse.in = false; });
 el.addEventListener('wheel', e => { e.preventDefault(); wheelPush += Math.sign(e.deltaY) * -0.9; glide = null; }, { passive: false });
 let wheelPush = 0;
 
-// Touch joystick
-const stick = $('stick'), knob = stick.querySelector('i');
-const joy = { x: 0, y: 0, id: null };
-stick.addEventListener('pointerdown', e => { joy.id = e.pointerId; stick.setPointerCapture(e.pointerId); moveJoy(e); hideHint(); glide = null; e.stopPropagation(); });
-stick.addEventListener('pointermove', e => { if (joy.id === e.pointerId) moveJoy(e); });
-const endJoy = () => { joy.id = null; joy.x = joy.y = 0; knob.style.transform = ''; };
-stick.addEventListener('pointerup', endJoy);
-stick.addEventListener('pointercancel', endJoy);
-function moveJoy(e) {
-  const r = stick.getBoundingClientRect();
-  let x = (e.clientX - (r.left + r.width / 2)) / (r.width / 2), y = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
-  const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
-  joy.x = x; joy.y = y;
-  knob.style.transform = `translate(${x * 34}px, ${y * 34}px)`;
-}
-
 /* ---------- picking ---------- */
 const ray = new THREE.Raycaster();
 ray.layers.enable(2);
@@ -2426,7 +2414,7 @@ function tourTick(dt) {
 }
 // nobody touches anything for 3 seconds: the tour starts (again)
 function idleCheck(now) {
-  if (tour || !lastInput || drag || joy.id !== null || wheelPush) return;
+  if (tour || !lastInput || drag || wheelPush) return;
   for (const k in keys) if (keys[k]) return;
   if (focus && !focus.done) return;
   if (kalLike(mode) && camera.position.length() > RADIUS * KAL_PACK + 6.6) return;   // first back to the works
@@ -2534,7 +2522,7 @@ function cascadeWorks() {
 }
 function cascadeTile(it, hidden) {
   const a = document.createElement('a');
-  a.className = 'ct'; a.href = pageUrl(it.url); a.draggable = false;
+  a.className = 'ct'; a.href = pageUrl(it.url); if (OVER) a.target = '_top'; a.draggable = false;
   if (hidden) a.tabIndex = -1;
   const img = document.createElement('img');
   img.alt = hidden ? '' : (it.t || ''); img.decoding = 'async'; img.draggable = false;
@@ -3301,8 +3289,8 @@ function tick(at) {
   // turning with the left / right arrows
   const turn = (keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0);
   yaw += turn * 1.9 * dt;
-  const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.y;
-  const s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + joy.x;
+  const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+  const s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
   const u = (keys.KeyE || keys.Space ? 1 : 0) - (keys.KeyQ || keys.KeyC ? 1 : 0);
   const run = keys.ShiftLeft || keys.ShiftRight ? 2.3 : 1;
   // any steering hands control back after flying up to a work
