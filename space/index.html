@@ -573,7 +573,11 @@ if (PROBE) {
 }
 // What a pane shows is itself a reflection: it lies far behind the pane, so it glides through it as soon as you move, in every pane
 // another way, and very slowly even while you rest. DEEP: how far behind; the pieces stay as sharp as they are, they only travel
-const DEEP = 330, REST = 0.5;
+const DEEP = 170, REST = 0.5;
+// How far away the mirrors stand for what they show: 1 is true to life, but in so large a prism every reflection is then tiny and all but
+// still. Drawn close to you the facets show the works you fly past large, and they run from facet to facet as you move
+const MIRROR = 0.12, MIRROR_FACETS = 0.42;   // the works, and the other facets behind them: these a good deal further off
+
 const glass = {
   on: false, panes: null, works: null, facets: null, count: 0, uni: null, data: null, tex: null, stale: true,
   build() {
@@ -602,10 +606,11 @@ const glass = {
       flat out int mirror; out vec3 cut;
       vec3 e0, e1, e2; vec4 wall;
       // the mirror this copy stands behind: its plane, and the three planes from the eye through its edges
-      void take(int n) {
+      void take(int n, float stands) {
         mirror = int(vis[n / 4][n % 4] + 0.5);
         vec3 a = texelFetch(facets, ivec2(mirror, 0), 0).xyz - eye, b = texelFetch(facets, ivec2(mirror, 1), 0).xyz - eye, c = texelFetch(facets, ivec2(mirror, 2), 0).xyz - eye, m = a + b + c;
         wall = texelFetch(facets, ivec2(mirror, 3), 0);
+        wall.w = mix(dot(wall.xyz, eye), wall.w, stands);
         e0 = normalize(cross(a, b)); e1 = normalize(cross(b, c)); e2 = normalize(cross(c, a));
         e0 *= sign(dot(e0, m)); e1 *= sign(dot(e1, m)); e2 *= sign(dot(e2, m));
       }
@@ -613,6 +618,13 @@ const glass = {
       vec3 inside(vec3 p) { p -= eye; return vec3(dot(e0, p), dot(e1, p), dot(e2, p)); }
       const vec4 NOWHERE = vec4(2.0, 2.0, 2.0, 1.0);
       bool gone(vec3 middle, float reach) { vec3 d = inside(middle); return min(d.x, min(d.y, d.z)) < -reach; }`;
+    // the reflections are drawn close, but stay behind everything real: first the works in the mirrors, then the other facets
+    const behindAll = `
+      // from the distance near on they keep their order; nearer than that nothing of them comes
+      vec4 deep(vec4 c, float from, float to, float near) {
+        float a = -projectionMatrix[2][2] + projectionMatrix[3][2] / from, b = -projectionMatrix[2][2] + projectionMatrix[3][2] / to;
+        return vec4(c.xy, b * c.w - near * (b - a), c.w);
+      }`;
     const seen = `
       precision highp float; precision highp sampler2D;
       uniform sampler2D sheet; uniform sampler2D ${isTouch ? 'cells' : 'works'}; uniform vec3 grid; ${PROBE ? 'uniform float plain;' : ''}
@@ -635,8 +647,9 @@ const glass = {
       }
       const float FINE = ${(isTouch ? 2.2 : FINE * 2).toFixed(3)};   // on phones the distance is calmer still
       vec3 average(vec2 c) {
+        float lod = log2(grid.z / 4.0);
         vec2 a = vec2(c.x + 0.5, grid.y - c.y - 0.5);
-        return 0.25 * (textureLod(sheet, (a + vec2(0.22, 0.22)) / grid.xy, 5.0).rgb + textureLod(sheet, (a + vec2(-0.22, 0.22)) / grid.xy, 5.0).rgb + textureLod(sheet, (a + vec2(0.22, -0.22)) / grid.xy, 5.0).rgb + textureLod(sheet, (a - vec2(0.22, 0.22)) / grid.xy, 5.0).rgb);
+        return 0.25 * (textureLod(sheet, (a + vec2(0.22, 0.22)) / grid.xy, lod).rgb + textureLod(sheet, (a + vec2(-0.22, 0.22)) / grid.xy, lod).rgb + textureLod(sheet, (a + vec2(0.22, -0.22)) / grid.xy, lod).rgb + textureLod(sheet, (a - vec2(0.22, 0.22)) / grid.xy, lod).rgb);
       }
       // a piece of a work from the sheet; at: 0 to 1 across it, dx and dy: how far that goes from pixel to pixel
       vec3 piece(float n, vec2 at, vec2 dx, vec2 dy) {
@@ -663,18 +676,19 @@ const glass = {
     const make = (verts, vertexShader, fragmentShader) => {
       let g, own = null;
       if (isTouch) {
-        own = solid(verts.length < 12 ? [['position', 3], ['cutAt', 3], ['whoAt', 3], ['shareAt', 3], ['flatAt', 2]] : [['position', 3], ['cutAt', 3], ['whoAt', 3], ['atAt', 2]], verts.length < 12 ? 24000 : 6000);
+        own = solid(verts.length < 12 ? [['position', 3], ['cutAt', 3], ['whoAt', 3], ['shareAt', 3], ['flatAt', 2]] : [['position', 3], ['cutAt', 3], ['whoAt', 3], ['atAt', 2]], verts.length < 12 ? 24000 : 12000);
         g = own.sets[0].g;
         vertexShader = `
       precision highp float;
       in vec3 cutAt; in vec3 whoAt; out vec3 cut; out vec3 who;
       ${verts.length < 12 ? 'in vec3 shareAt; in vec2 flatAt; out vec3 share; out vec2 flat_;' : 'in vec2 atAt; out vec2 at;'}
-      void main() { cut = cutAt; who = whoAt; ${verts.length < 12 ? 'share = shareAt; flat_ = flatAt;' : 'at = atAt;'} gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
+      ${behindAll}
+      void main() { cut = cutAt; who = whoAt; ${verts.length < 12 ? 'share = shareAt; flat_ = flatAt;' : 'at = atAt;'} gl_Position = deep(projectionMatrix * viewMatrix * vec4(position, 1.0), ${verts.length < 12 ? '330.0, 410.0, ' + NEAR.toFixed(2) : '75.0, 330.0, 0.8'}); }`;
       } else {
         g = new THREE.InstancedBufferGeometry();
         g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(verts), 3));
         g.instanceCount = 0;
-        vertexShader = common + vertexShader;
+        vertexShader = common + behindAll + vertexShader;
       }
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.uni, vertexShader, fragmentShader: 'layout(location = 0) out highp vec4 pc;\n' + seen + fragmentShader, side: THREE.DoubleSide }));
       m.frustumCulled = false; m.renderOrder = 1; m.visible = false;   // after the real works, so nothing is drawn that they cover
@@ -689,7 +703,7 @@ const glass = {
     this.panes = make([0, 0, 0, 1, 0, 0, 0, 1, 0], `
       out vec3 share; out vec2 flat_; flat out int other; flat out float size; uniform float time;
       void main() {
-        take(gl_InstanceID / ${T}); other = gl_InstanceID % ${T};
+        take(gl_InstanceID / ${T}, ${MIRROR_FACETS.toFixed(3)}); other = gl_InstanceID % ${T};
         vec3 a = texelFetch(facets, ivec2(other, 0), 0).xyz, b = texelFetch(facets, ivec2(other, 1), 0).xyz, c = texelFetch(facets, ivec2(other, 2), 0).xyz, m = (a + b + c) / 3.0;
         share = vec3(1.0 - position.x - position.y, position.xy);
         vec3 u = normalize(b - a), w = c - a; float along = dot(w, u);
@@ -700,7 +714,7 @@ const glass = {
         flat_ += mat2(own.x, own.y, -own.y, own.x) * way + ${REST.toFixed(2)} * time * own;
         vec3 p = behind(a * share.x + b * share.y + c * share.z);
         cut = inside(p);
-        gl_Position = other == mirror || gone(behind(m), max(distance(m, a), max(distance(m, b), distance(m, c)))) ? NOWHERE : projectionMatrix * viewMatrix * vec4(p, 1.0);
+        gl_Position = other == mirror || gone(behind(m), max(distance(m, a), max(distance(m, b), distance(m, c)))) ? NOWHERE : deep(projectionMatrix * viewMatrix * vec4(p, 1.0), 330.0, 410.0, ${NEAR.toFixed(2)});
       }`, `
       in vec3 share; in vec2 flat_; ${isTouch ? `
       #define other int(who.y + 0.5)
@@ -731,7 +745,7 @@ const glass = {
     this.works = make([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], `
       out vec2 at; flat out vec4 kind;
       void main() {
-        take(gl_InstanceID / ${W}); int n = gl_InstanceID % ${W};
+        take(gl_InstanceID / ${W}, ${MIRROR.toFixed(3)}); int n = gl_InstanceID % ${W};
         vec4 where = texelFetch(works, ivec2(n, 0), 0);
         kind = texelFetch(works, ivec2(n, 1), 0);
         if (where.w < 0.5) { gl_Position = NOWHERE; return; }
@@ -740,7 +754,7 @@ const glass = {
         vec3 m = behind(where.xyz), p = behind(where.xyz + right * position.x * half_.x + up * position.y * half_.y);
         at = position.xy * half_ / kind.xy + 0.5;
         cut = inside(p);
-        gl_Position = gone(m, length(half_) * 0.5) ? NOWHERE : projectionMatrix * viewMatrix * vec4(p, 1.0);
+        gl_Position = gone(m, length(half_) * 0.5) || distance(m, eye) < 1.6 ? NOWHERE : deep(projectionMatrix * viewMatrix * vec4(p, 1.0), 75.0, 330.0, 0.8);
       }`, `
       in vec2 at; ${isTouch ? `
       #define kind vec4(0.0, 0.0, floor(who.y + 0.5), 0.0)` : 'flat in vec4 kind;'}
@@ -769,6 +783,7 @@ const glass = {
       mat.uniformsNeedUpdate = true;
     };
     this.on = true; mirrorsDone = 9;
+    setTimeout(() => thumbs.sharpen(), 600);
   },
   // Phones: once for every picture, everything that can be seen in the mirrors is worked out: each facet and each work is mirrored
   // and then cut along the edges of its mirror as seen from the eye. What is left are clean triangles, side by side
@@ -822,7 +837,8 @@ const glass = {
         for (let k = 0; k < 3; k++) P[k].subVectors(f[k], eye);
         M.copy(P[0]).add(P[1]).add(P[2]);
         for (let k = 0; k < 3; k++) { E[k].crossVectors(P[k], P[(k + 1) % 3]).normalize(); if (E[k].dot(M) < 0) E[k].negate(); }
-        const q = (3 * T + i) * 4, nx = fd[q], ny = fd[q + 1], nz = fd[q + 2], nd = fd[q + 3];
+        const q = (3 * T + i) * 4, nx = fd[q], ny = fd[q + 1], nz = fd[q + 2], ne = nx * eye.x + ny * eye.y + nz * eye.z, nf = ne + (fd[q + 3] - ne) * MIRROR_FACETS, nw = ne + (fd[q + 3] - ne) * MIRROR;
+        let nd = nf;
         const far = (x, y, z, R) => E[0].x * x + E[0].y * y + E[0].z * z < -R || E[1].x * x + E[1].y * y + E[1].z * z < -R || E[2].x * x + E[2].y * y + E[2].z * z < -R;
         const put = (n, x, y, z, u, v) => { const g = 2 * (nx * x + ny * y + nz * z - nd); set(n, x - g * nx - eye.x, y - g * ny - eye.y, z - g * nz - eye.z, u, v); };
         for (let j = 0; j < T; j++) {
@@ -843,6 +859,7 @@ const glass = {
           }
           fan(panes, n);
         }
+        nd = nw;
         for (let j = 0; j < W; j++) {
           const p = j * 4, e = (W + j) * 4;
           if (D[p + 3] < 0.5) continue;
@@ -850,7 +867,9 @@ const glass = {
           const g = 2 * (nx * wx + ny * wy + nz * wz - nd), x = wx - g * nx - eye.x, y = wy - g * ny - eye.y, z = wz - g * nz - eye.z;
           if (far(x, y, z, R)) continue;
           // a work of a few pixels only sparkles: it grows out of nothing while it comes nearer
-          const away = Math.hypot(x, y, z), t = Math.min(1, Math.max(0, (2 * R * tall / Math.max(0.1, away) - 30) / 8)), grown = t * t * (3 - 2 * t);
+          const away = Math.hypot(x, y, z);
+          if (away < 1.6) continue;
+          const t = Math.min(1, Math.max(0, (2 * R * tall / Math.max(0.1, away) - 30) / 8)), grown = t * t * (3 - 2 * t);
           if (grown <= 0) continue;
           to.set(eye.x - wx, eye.y - wy, eye.z - wz).normalize(); rt.crossVectors(up, to).normalize(); hi.crossVectors(to, rt);
           for (let k = 0; k < 4; k++) {
@@ -1090,75 +1109,58 @@ function chapterShow(n) {
   if (plan) plan.cat = null;   // the flight chooses anew as soon as it sets out again
   return size;
 }
-/* What you fly in to: through every window three works stand close before you, whole, none in front of another: one above
-   the other on an upright screen, side by side on a wide one. While the window comes nearer the view only draws slowly
-   towards them; the flight goes on from there once you are inside. */
-const stage = { on: false, at: new THREE.Vector3(), from: new THREE.Vector3(), side: 1, two: null, t: -1, v: 0, works: [], next: [] };
-const STAGE_BACK = 0.42, STAGE_FAR = 7;   // how far the view starts behind its place, for each step of the window
-// boxes on the screen: middle and size, as shares of its width and height
-const stageBoxes = () => innerWidth < innerHeight
-  ? [[0, 0.255, 0.86, 0.22], [0, 0.005, 0.9, 0.25], [0, -0.25, 0.86, 0.22]]
-  : [[-0.315, 0.025, 0.27, 0.6], [0, -0.005, 0.32, 0.7], [0.315, 0.025, 0.27, 0.6]];
-const STAGE_TURN = 0.85, STAGE_WAY = 4.2, STAGE_TIME = 6;   // the way on to the next three: how far it bends aside (radians), how long it is, how many seconds it takes
+/* What you fly in to: behind every window about ten works hang before you, scattered freely, some near, some further off, as
+   they do everywhere in the space; only that here each of them is seen whole and none hides another. While the window comes
+   nearer the view draws slowly towards them, and once you are inside the usual flight goes on among them. */
+const stage = { on: false, at: new THREE.Vector3(), v: 0, works: [] };
+const STAGE_BACK = 0.42, STAGE_FAR = 7, STAGE_WORKS = 10;   // how far the view starts behind its place, for each step of the window
 function stageSet(z) {
-  if (z !== undefined) { stage.at.set(0, 0, z); stage.side = Math.random() < 0.5 ? -1 : 1; }
+  if (z !== undefined) stage.at.set(0, 0, z);
   const pool = items.filter(o => !o.out && o.img && o.state !== 'failed' && !isHeavy(o) && has(o, chap.on ? (isDrawing(o) ? 'drawings' : 'all') : cat));
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
   if (cat !== 'exhibitions') pool.sort((a, b) => has(a, 'exhibitions') - has(b, 'exhibitions'));   // rather the works themselves than views of a room
   if (onlyFrom) pool.sort((a, b) => isFrom(b) - isFrom(a));   // the works of the page itself come first
-  // the three before the window, and three others a little further on, off to one side
-  const one = { eye: stage.at, yaw: 0, back: STAGE_BACK * STAGE_FAR }, way = -stage.side * STAGE_TURN, taken = [], names = new Set();
-  const two = { eye: stage.at.clone().add(new THREE.Vector3(-Math.sin(way), 0, -Math.cos(way)).multiplyScalar(STAGE_WAY)), yaw: way, back: STAGE_WAY };
-  stage.works = stageThree(one, pool, taken, names);
-  if (!stage.works.length) return;
-  stage.next = stageThree(two, pool, taken, names);
-  stage.two = stage.next.length ? two : null;
-  stageClear(one, taken);
-  if (stage.two) { stageClear(two, taken); stageClear(one, taken); }
-  for (const o of taken) loadImage(o);
+  const tall = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), wide = tall * innerWidth / innerHeight, eye = stage.at, area = wide * tall;
+  const size = o => { const at = thumbs.data && thumbs.data.works[o.img.split('?')[0].replace(/^\//, '')]; return at ? fitted(at[1], 1) : [o.w, o.h]; };
+  const boxes = [], names = new Set();   // on the screen, as seen from one metre: middle, half width, half height, how far
+  let films = 0;
+  for (const o of pool) {
+    if (boxes.length >= STAGE_WORKS) break;
+    const name = o.img.split('?')[0];
+    if (names.has(name) || o.clip && films > 1) continue;
+    const n = boxes.length, [w, h] = size(o);
+    let share = (n < 3 ? 0.085 : n < 6 ? 0.05 : 0.028) * (0.85 + 0.3 * Math.random()), spot = null;   // how much of the screen it takes: a few near, the others further off
+    for (let k = 0; k < 260 && !spot; k++) {
+      if (k % 40 === 39) share *= 0.85;
+      const d = Math.max(4.2, Math.sqrt(w * h / (share * area)), w / (0.86 * wide), h / (0.6 * tall)), a = w / d / 2, b = h / d / 2, mx = 0.47 * wide - a, my = 0.44 * tall - b;
+      if (mx < 0 || my < 0) continue;
+      const x = (Math.random() * 2 - 1) * mx, y = (Math.random() * 2 - 1) * my, gap = 0.018 * tall;
+      if (boxes.every(q => Math.abs(q.x - x) > q.a + a + gap || Math.abs(q.y - y) > q.b + b + gap * 2)) spot = { o, x, y, a, b, d };
+    }
+    if (!spot) continue;
+    boxes.push(spot); names.add(name); if (o.clip) films++;
+  }
+  stage.works = boxes.map(q => q.o);
+  if (!boxes.length) return;
+  let far = 0;
+  for (const q of boxes) { putAt(q.o, eye.x + q.x * q.d, eye.y + q.y * q.d, eye.z - q.d); far = Math.max(far, q.d); }
+  // whatever would hang in front of them goes deeper; all the others stay where they are
+  const back = STAGE_BACK * STAGE_FAR;
+  for (const o of items) {
+    if (o.out || stage.works.includes(o)) continue;
+    const p = o.group.position, d = eye.z - p.z;
+    if (d > far + 1 || d < -back - 1) continue;
+    const reach_ = Math.max(0, d + back), near = d < 4.5 && Math.abs(p.x - eye.x) < reach_ * wide / 2 + 1.6 && Math.abs(o.baseY - eye.y) < reach_ * tall / 2 + 1.6;
+    const R = 0.55 * Math.hypot(o.w, o.h) / Math.max(1, d), hides = d > 0 && boxes.some(q => q.d > d && Math.abs((p.x - eye.x) / d - q.x) < q.a + R && Math.abs((o.baseY - eye.y) / d - q.y) < q.b + R);
+    if (!near && !hides) continue;
+    const e = far + 1.5 + Math.random() * 7;
+    putAt(o, eye.x + (Math.random() - 0.5) * wide * e * 1.2, eye.y + (Math.random() - 0.5) * tall * e * 1.2, eye.z - e);
+  }
+  for (const q of boxes) if (q.d < 11) loadImage(q.o);
   if (tour) endTour();
   focus = glide = null; yaw = pitch = 0; vel.set(0, 0, 0);
-  stage.on = true; stage.t = -1;
+  stage.on = true;
   stageTick(0);
-}
-// three works round the view of a place (eye, yaw), each whole and as large as its box on the screen
-function stageThree(place_, pool, taken, names) {
-  const tall = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), wide = tall * innerWidth / innerHeight, { eye, yaw: a } = place_;
-  const size = o => { const at = thumbs.data && thumbs.data.works[o.img.split('?')[0].replace(/^\//, '')]; return at ? fitted(at[1], 1) : [o.w, o.h]; };
-  const boxes = stageBoxes(), three = [];
-  let film = false;
-  place_.far = 0;
-  for (const n of [1, 0, 2]) {
-    // out of a few drawn by lot the one that fills its place best
-    const [bx, by, bw, bh] = boxes[n], W = bw * wide, H = bh * tall;
-    let best = null, most = 0, seen = 0;
-    for (const o of pool) {
-      if (names.has(o.img.split('?')[0]) || o.clip && film) continue;
-      const [w, h] = size(o), d = Math.max(w / W, (h + 0.3) / H), fill = w * h / (d * d) / (W * H) * (onlyFrom && isFrom(o) ? 2 : 1);
-      if (fill > most) { most = fill; best = { o, w, h, d }; }
-      if (++seen >= 9) break;
-    }
-    if (!best) break;
-    const { o, w, d } = best, room_ = Math.max(0, W - w / d) / 2 * 0.7;   // a narrow one stands a little to the side, so the three do not hang in one line
-    three.push(o); taken.push(o); names.add(o.img.split('?')[0]); if (o.clip) film = true;
-    const x = (bx * wide + (innerWidth < innerHeight ? (n === 1 ? 1 : -1) * room_ : 0)) * d, y = by * tall * d + 0.15;
-    putAt(o, eye.x + Math.cos(a) * x - Math.sin(a) * d, eye.y + y, eye.z - Math.sin(a) * x - Math.cos(a) * d);
-    place_.far = Math.max(place_.far, d);
-  }
-  return three;
-}
-// nothing hangs before them or between them and you: what does goes deeper, along the same line
-function stageClear({ eye, yaw: a, back, far }, taken) {
-  const tall = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), wide = tall * innerWidth / innerHeight, c = Math.cos(a), n = Math.sin(a);
-  for (const o of items) {
-    if (o.out || taken.includes(o)) continue;
-    const p = o.group.position, px = p.x - eye.x, pz = p.z - eye.z, x = c * px - n * pz, d = -n * px - c * pz;
-    if (d > far + 1.5 || d < -back - 1) continue;
-    const reach_ = Math.max(0, d + back);
-    if (Math.abs(x) > reach_ * wide / 2 + 1.6 || Math.abs(o.baseY - eye.y) > reach_ * tall / 2 + 1.6) continue;
-    const e = far + 2 + Math.random() * 7, X = (Math.random() - 0.5) * wide * e * 1.1;
-    putAt(o, eye.x + c * X - n * e, eye.y + (Math.random() - 0.5) * tall * e * 1.1, eye.z - n * X - c * e);
-  }
 }
 function putAt(o, x, y, z) {
   if (!o.home) place(o, packed);
@@ -1167,33 +1169,18 @@ function putAt(o, x, y, z) {
   place(o, packed);
 }
 function stageTick(dt) {
-  const window_ = mode === 'free' && free.chain && nst.win;
-  if (focus || mode !== 'free' || !window_ && (free.chain || !stage.two || stage.t > STAGE_TIME + 2.4 || drag && drag.moved)) { stageEnd(); return; }
-  wheelPush = 0;
-  if (window_) {
-    const left = Math.min(STAGE_FAR, Math.max(0, nst.last - nst.z + 2)), was = camera.position.z;
-    camera.position.set(stage.at.x, stage.at.y, stage.at.z + STAGE_BACK * left * left / (left + 1.2));   // coming to rest softly
-    if (dt > 0.001) stage.v = Math.min(0.5, Math.max(0, (was - camera.position.z) / dt));
-    camera.rotation.set(0, 0, 0); yaw = pitch = 0;
-    if (left < 5) for (const o of stage.works) upgradeImage(o);
+  if (focus || mode !== 'free' || !free.chain || !nst.win) {   // inside: from here the flight goes on by itself, at the speed it came in with
+    const go_ = mode === 'free' && !focus && !(drag && drag.moved);
+    stage.on = false; stage.works = [];
+    if (go_) startTour({ head: new THREE.Vector3(0, 0, -1), speed: Math.max(0.12, stage.v), yawV: 0, pitchV: 0 });
     return;
   }
-  // inside: in one soft bend past the three to the next three, and slowly on towards them
-  const two = stage.two, T = stage.t < 0 ? 0 : stage.t, dir = fwd.set(-Math.sin(two.yaw), 0, -Math.cos(two.yaw));
-  if (stage.t < 0) { stage.from.copy(camera.position); for (const o of stage.next) upgradeImage(o); }
-  stage.t = T + dt;
-  const u = Math.min(1, stage.t / STAGE_TIME), e = 0.5 * (smooth(0, 1, u) + ease5(u)), v = 1 - e, A = stage.from, B = two.eye;
-  // a curve that sets out straight ahead and arrives in the direction of the next three
-  const at = (a, b, x, y) => v * v * v * a + 3 * v * v * e * (a + x) + 3 * v * e * e * (b - y) + e * e * e * b;
-  const more = Math.max(0, stage.t - STAGE_TIME * 0.7), on = 0.18 * more * more / (more + 1.2);
-  camera.position.set(at(A.x, B.x, 0, dir.x * 1.6) + dir.x * on, at(A.y, B.y, 0, 0), at(A.z, B.z, -1.6, dir.z * 1.6) + dir.z * on - stage.v * 0.9 * (1 - Math.exp(-stage.t / 0.9)));   // with the speed it came in with
-  yaw = two.yaw * e; pitch = 0;
-  camera.rotation.set(0, yaw, 0);
-}
-function stageEnd() {   // from here the flight goes on by itself
-  const free_ = mode === 'free' && !focus && !(drag && drag.moved);
-  stage.on = false; stage.works = []; stage.next = [];
-  if (free_) startTour({ head: new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), speed: 0.16, yawV: 0, pitchV: 0 });
+  const left = Math.min(STAGE_FAR, Math.max(-3, nst.last - nst.z + 2)), was = camera.position.z;
+  camera.position.set(stage.at.x, stage.at.y, stage.at.z + STAGE_BACK * left);
+  if (dt > 0.001) stage.v = Math.min(0.4, Math.max(0, (was - camera.position.z) / dt));
+  camera.rotation.set(0, 0, 0); yaw = pitch = 0;
+  if (left < 5) for (const o of stage.works.slice(0, 4)) upgradeImage(o);
+  wheelPush = 0;
 }
 // unseen, behind the works of the chain: the next chapter takes its place, and you stand before it as at the very beginning
 function chapterTurn() {
@@ -1224,7 +1211,7 @@ function freeEnter(form) {
   if (chap.on && form !== 'prism') free.hold = CHAPTER_HOLD;
   // after the opening the prism is clear for about two seconds, counted from when you are fully inside; then the fractal is already closing in from the edges
   free.soon = opened;
-  if (opened) { free.hold = stage.on && stage.two && !focus ? STAGE_TIME - 0.2 : Math.max(-0.35, 0.5 - nst.within); free.flow = 5.2; }   // with three more works to fly to, only after those
+  if (opened) { free.hold = Math.max(0.6, 1.4 - nst.within); free.flow = 5.2; }   // time to look around before the fractal closes in
   free.glide = freeVary(1, 0.65, 1.8);
 }
 function freeStart(from) {
@@ -1261,10 +1248,26 @@ const thumbs = {
       if (t.image.decode) t.image.decode().then(go, go); else go();
     }, undefined, () => { this.over = true; });
   },
+  // the same sheet larger, once the space stands: the reflections in the glass are big and should be just as clear
+  sharpen() {
+    if (this.sharp !== undefined || !this.tex) return;
+    this.sharp = null;
+    const cell = isTouch ? 192 : 256;
+    if (renderer.capabilities.maxTextureSize < cell * this.data.cols) return;
+    loader.load(this.data.src.replace('thumbs.webp', `thumbs-${cell}.webp`), t => {
+      t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = isTouch ? 2 : 4;
+      const go = () => {
+        renderer.initTexture(t);
+        glass.uni.sheet.value = this.sharp = t; glass.uni.grid.value.z = cell;
+        if (this.mat) { this.mat.map = t; this.tex.dispose(); }
+      };
+      if (t.image.decode) t.image.decode().then(go, go); else go();
+    });
+  },
   // every work that has no picture yet gets its small one
   hang() {
     if (!this.tex || !items.length || this.on) return;
-    const { cols, rows, cell, works } = this.data, mat = new THREE.MeshBasicMaterial({ map: this.tex, toneMapped: false });
+    const { cols, rows, cell, works } = this.data, mat = this.mat = new THREE.MeshBasicMaterial({ map: this.tex, toneMapped: false });
     for (const o of items) {
       const at = o.img && works[o.img.split('?')[0].replace(/^\//, '')];
       if (!at) continue;
@@ -1396,7 +1399,8 @@ function chainTick(dt) {
     const inside = nst.last - base <= 0 && nstFills(V, nst.last - base);
     if (inside) nst.within += dt;
     done = inside && (!stamp.name || stamp.done);
-    if (inside && !done) nst.z += dt * 0.35;   // through the window: the name flies past at once
+    nst.rush = inside && !done ? Math.min(1, (nst.rush || 0) + dt / 0.9) : 0;
+    if (nst.rush) nst.z += dt * 0.35 * smooth(0, 1, nst.rush);   // through the window: the name flies past at once
   } else {
     // infinity 2 comes softly: its works grow much more from one to the next, so it needs far more time than infinity 3
     // towards the window at its end it does not linger any more: it gathers speed all the way through
