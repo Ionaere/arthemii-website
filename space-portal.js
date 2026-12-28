@@ -66,6 +66,9 @@
     'clip-path:circle(0 at var(--x,100%) var(--y,100%));transition:clip-path .75s cubic-bezier(.65,0,.35,1)}' +
     '.sp-peel.is-go{clip-path:circle(150vmax at var(--x,100%) var(--y,100%))}' +
     '.sp-peel--apart{width:100vw;height:100%;background:none;clip-path:none;transition:none}' +
+    '.sp-space{position:fixed;inset:0;z-index:9998;background:#000;opacity:0;pointer-events:none}.sp-space iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}' +
+    'html.sp-inside{overflow:hidden!important;background:#000}html.sp-inside .sp-space{opacity:1;pointer-events:auto}.sp-space.is-leaving{opacity:0;transition:opacity .8s ease}' +
+    'html.sp-inside body>*:not(.sp-space):not(.sp-peel){visibility:hidden!important}' +
     '@media (max-width:640px){.sp-prism{right:10px;bottom:10px;width:90px;height:90px}.sp-prism__stage{transform:rotateX(-18deg) scale(.86)}}' +
     // Ray-traced glass prism (WebGL)
     '.sp-prism--gl .sp-prism__stage{transform:none!important}' +
@@ -522,7 +525,51 @@
     '  vec3 r=piece+sign_*ink*smoothstep(.2,.9,go)*(1.-.7*gone);',
     '  gl_FragColor=vec4(r*(1.-smoothstep(.86,1.,t)),1.)*smoothstep(0.,.2,s);',
     '}'].join('\n');
-  function comeApart(a, then) {
+  /* ---------- The space is laid over the page, so nothing is seen of another page loading ----------
+     Everything heavy is fetched while the page still stands there; the frame itself is opened in the dark half of the
+     dissolve, and begins its flight when that is over. The address changes along; "back" uncovers the page again. */
+  function openSpace(href) {
+    var root = document.documentElement, box = document.createElement('div'), frame = document.createElement('iframe'), shown = false, closed = false;
+    ['/space/content.json', '/space/thumbs.json'].forEach(function (u) { try { fetch(u, { cache: 'no-cache' }).catch(function () {}); } catch (e) {} });
+    [['modulepreload', 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js'], ['prefetch', href]].forEach(function (p) {
+      var l = document.createElement('link'); l.rel = p[0]; l.href = p[1]; if (p[0] === 'modulepreload') l.crossOrigin = 'anonymous'; document.head.appendChild(l);
+    });
+    box.className = 'sp-space'; frame.title = '3D Space'; frame.allow = 'fullscreen; autoplay; gyroscope; accelerometer';
+    box.appendChild(frame);
+    var raf = window.requestAnimationFrame, held = [], films = [], bar = document.querySelector('meta[name="theme-color"]'), was = bar && bar.content, title = document.title;
+    // the page underneath stands still meanwhile
+    function hush(e) { var v = e.target; if (shown && v && v.tagName === 'VIDEO') { if (films.indexOf(v) < 0) films.push(v); v.pause(); } }
+    function heard(e) { if (e.origin === location.origin && e.source === frame.contentWindow && e.data === 'space:leave') history.back(); }
+    function gone() { if (shown && !closed && !(history.state && history.state.space)) close(); }
+    function close() {
+      closed = true;
+      window.removeEventListener('message', heard); window.removeEventListener('popstate', gone); document.removeEventListener('playing', hush, true);
+      root.classList.remove('sp-inside'); document.title = title; if (bar) bar.content = was;
+      window.requestAnimationFrame = raf; held.forEach(function (f) { raf.call(window, f); });
+      films.forEach(function (v) { var p = v.play(); if (p && p.catch) p.catch(function () {}); });
+      box.classList.add('is-leaving'); going = false;
+      setTimeout(function () { box.remove(); }, 900);
+    }
+    return {
+      load: function () { if (!frame.src) { frame.src = href + (href.indexOf('?') < 0 ? '?' : '&') + 'over=1'; document.body.appendChild(box); } },
+      show: function () {
+        this.load(); shown = true;
+        root.classList.add('sp-inside'); if (bar) bar.content = '#000000';
+        document.querySelectorAll('video').forEach(function (v) { if (!v.paused) { films.push(v); v.pause(); } });
+        document.addEventListener('playing', hush, true);
+        window.requestAnimationFrame = function (f) { if (closed) return raf.call(window, f); held.push(f); return 0; };
+        window.addEventListener('message', heard); window.addEventListener('popstate', gone);
+        try { history.pushState({ space: 1 }, '', href); } catch (e) {}
+        document.title = '3D Space — Arthemii Ionaere';
+        try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: '/space/', title: '3D Space' }); } catch (e) {}
+        var tries = 0, tell = setInterval(function () { try { frame.contentWindow.postMessage('space:go', location.origin); } catch (e) {} if (++tries > 40) clearInterval(tell); }, 150);
+        try { frame.focus(); } catch (e) {}
+        setTimeout(function () { document.querySelectorAll('.sp-peel').forEach(function (n) { n.remove(); }); }, 60);
+      }
+    };
+  }
+  var going = false;
+  function comeApart(a, half, then) {
     var cv = document.createElement('canvas'), gl, pic, W = window.innerWidth, H = window.innerHeight, d = Math.min(2, window.devicePixelRatio || 1);
     try {
       gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false });
@@ -557,11 +604,12 @@
     cv.className = 'sp-peel sp-peel--apart';
     document.body.appendChild(cv);
     var ut = u('t'), from = 0, over = false;
-    function end() { if (!over) { over = true; then(); } }
+    function end() { if (!over) { over = true; then(); var x = gl.getExtension('WEBGL_lose_context'); if (x) setTimeout(function () { x.loseContext(); }, 400); } }
     function draw(now) {
       if (!from) from = now;
       var t = Math.min(1, (now - from) / 3200); t = t * (0.55 + 0.45 * t);   // begins gently
       gl.uniform1f(ut, t); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (t > 0.74) half();   // it is almost dark: now the space may be opened underneath
       if (t < 1) requestAnimationFrame(draw); else end();
     }
     requestAnimationFrame(draw);
@@ -607,18 +655,20 @@
       }
     } catch (e) {}
 
-    var going = false;
+    var room = null;
+    function lay() { room.load(); }
+    function show() { room.show(); }
     function go() {
       if (going) return;
       going = true;
       refresh();
+      room = openSpace(a.getAttribute('href'));
       // the space writes the title of a single work or exhibition on the frame you fly in through
       try {
         var h = document.querySelector('main h1, h1'), f = (a.href.match(/[?&]from=([^&]*)/) || [])[1] || '';
         sessionStorage.setItem('spFrom', JSON.stringify({ from: decodeURIComponent(f).toLowerCase(), name: h ? h.textContent.replace(/\s+/g, ' ').trim() : '' }));
       } catch (e) {}
-      var early = document.createElement('link'); early.rel = 'prefetch'; early.href = a.href; document.head.appendChild(early);
-      if (comeApart(a, function () { location.href = a.href; })) return;
+      if (comeApart(a, lay, show)) return;
       var r = a.getBoundingClientRect();
       var p = document.createElement('div');
       p.className = 'sp-peel';
@@ -635,6 +685,8 @@
       e.preventDefault();
       go();
     });
+    // forward again to a space that has been closed: then it is opened as a page of its own
+    window.addEventListener('popstate', function () { if (history.state && history.state.space && !document.documentElement.classList.contains('sp-inside')) location.reload(); });
     // Coming back with the browser's back button: remove the overlay
     window.addEventListener('pageshow', function () {
       going = false;
