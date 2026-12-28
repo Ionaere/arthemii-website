@@ -1826,6 +1826,9 @@ async function build(data) {
   data.sections.forEach(s => s.items.forEach(it => { if (it.img || it.clip) all.push({ ...it, section: s.id, kind: it.clip ? 'video' : 'image' }); }));
   for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
   RADIUS = Math.max(14, Math.cbrt(all.length * 260 * 3 / (4 * Math.PI)));
+  // with one theme only, its works stand closer together, so that the fewer of them still fill the space
+  const mine = onlyFrom ? all.filter(it => has(it, cat)) : all, near = onlyFrom ? Math.min(1, 1.25 * Math.cbrt(mine.length / all.length)) : 1;
+  if (onlyFrom) all.sort((a, b) => has(b, cat) - has(a, cat));
   const placed = [];
   all.forEach(it => {
     let p = new THREE.Vector3();
@@ -1833,7 +1836,7 @@ async function build(data) {
       // random point inside a sphere, keeping the middle free for the name
       p.set(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1);
       if (p.lengthSq() > 1) { tries--; continue; }
-      p.multiplyScalar(RADIUS);
+      p.multiplyScalar(RADIUS * (onlyFrom && has(it, cat) ? near : 1));
       if (p.length() < 5) continue;
       if (placed.every(q => q.distanceToSquared(p) > 22)) break;
     }
@@ -2172,6 +2175,30 @@ const CAT_L = CAT_NAMES[T[LANG] ? LANG : 'en'] || CAT_NAMES.en;
 const ONLY_DRAW = ({ en: 'Only drawings', de: 'Nur Zeichnungen', es: 'Solo dibujos', fr: 'Dessins seulement', it: 'Solo disegni', ru: 'Только рисунки',
   ar: 'الرسومات فقط', he: 'רק רישומים' })[T[LANG] ? LANG : 'en'] || 'Only drawings';
 const IDLE_START = 3000, IDLE_FOCUS = 8000;   // after flying up to a work there is time to tap it again and open it
+// Coming from a page of the site through its prism (?from=architecture, ?from=gallery/parus): the space opens with the works of
+// that page's theme only, those shown on the page itself first. It stays that way until a theme is chosen in the bar.
+const FROM = (params.get('from') || '').replace(/^\/+|\/+$/g, '').toLowerCase();
+const FROM_CAT = [
+  [/^architecture/, 'ai-arch'], [/^ai-content/, 'ai'], [/^drawings/, 'drawings'], [/^videos/, 'video'], [/^exhibitions/, 'exhibitions'],
+  [/^projects\/(kinetic-prizm|falling-shadows)|^falling-shadows/, 'prisms'], [/^projects\/tiffany-vitrage/, 'stained'],
+  [/^projects\/.|^metall-frame-sculpting/, 'sculpture'], [/^(projects|artworks|works|working-moments|technologies)/, 'photos'],
+  [/^gallery$/, 'photos'], [/^gallery\/./, null]   // null: the theme of the work shown there
+];
+let onlyFrom = false;
+const isFrom = it => !!FROM && (it.url || '').replace(/^\/+|[#?].*$|\/+$/g, '').toLowerCase() === FROM;
+function fromCat(data) {
+  const hit = FROM && FROM_CAT.find(([re]) => re.test(FROM));
+  if (!hit) return;
+  let c = hit[1];
+  if (!c) {
+    const own = data.sections.flatMap(s => s.items).filter(isFrom), t = x => own.some(it => (it.tags || []).includes(x));
+    c = t('drawings') ? 'drawings' : t('ai-arch') ? 'ai-arch' : t('prisms') ? 'prisms' : t('sculpture') ? 'sculpture' : t('stained') ? 'stained' : 'photos';
+  }
+  cat = c; onlyFrom = true;
+  showCat();
+  const b = nav.querySelector('.is-on');
+  if (b) nav.scrollLeft = b.offsetLeft - (nav.clientWidth - b.offsetWidth) / 2;
+}
 let tour = null, plan = null, cat = 'all', lastInput = 0, lastShown = null;
 const isDrawing = o => (o.tags || []).includes('drawings');
 // the drawings are never mixed in with the other works: they come only with the separate "Only drawings" button
@@ -2404,18 +2431,21 @@ drawBtn.querySelector('span').textContent = ONLY_DRAW;
 // the drawings, though, are taken out of space altogether, and with "Only drawings" everything else is taken out
 function applyCatScene() {
   for (const o of items) {
-    const out = cat === 'drawings' ? !isDrawing(o) : isDrawing(o);
+    const out = onlyFrom ? !has(o, cat) : cat === 'drawings' ? !isDrawing(o) : isDrawing(o);
     if (out === !!o.out) continue;
     o.out = out;
     if (out) { scene.remove(o.group); if (o.clip) stopVideo(o); if (focus && focus.o === o) focus = null; }
     else scene.add(o.group);
   }
 }
+function showCat() {
+  nav.querySelectorAll('button').forEach(x => x.classList.toggle('is-on', x.dataset.cat === cat));
+  drawBtn.classList.toggle('is-on', cat === 'drawings');
+  drawBtn.setAttribute('aria-pressed', cat === 'drawings' ? 'true' : 'false');
+}
 function setCat(c) {
-  cat = c;
-  nav.querySelectorAll('button').forEach(x => x.classList.toggle('is-on', x.dataset.cat === c));
-  drawBtn.classList.toggle('is-on', c === 'drawings');
-  drawBtn.setAttribute('aria-pressed', c === 'drawings' ? 'true' : 'false');
+  cat = c; onlyFrom = false;
+  showCat();
   applyCatScene();
   // switching theme mid-flight keeps the current speed and direction, so the flight bends over smoothly
   const carry = tour ? { head: tour.tan.clone(), speed: tour.speed, yawV: tour.yawV, pitchV: tour.pitchV } : null;
@@ -2486,7 +2516,7 @@ function cascadeWorks() {
     list.push(it);
   }));
   for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
-  return list;
+  return onlyFrom ? [...list.filter(isFrom), ...list.filter(it => !isFrom(it))] : list;
 }
 function cascadeTile(it, hidden) {
   const a = document.createElement('a');
@@ -2775,7 +2805,8 @@ function codeTick() {
   code.time = nst.t - code.from;
   // by the clock, but in any case done just before you are through the window; upright, that takes a little longer
   code.p = Math.min(1, Math.max(code.time / CODE_TIME, 1 - (nst.last - nst.z - (innerWidth < innerHeight ? -0.5 : 0)) / (innerWidth < innerHeight ? 4 : 3.5)));
-  if (!code.near && code.p > 0.84) { code.near = true; if (INTRO) parent.postMessage('intro:near', location.origin); }   // almost at the window: the home page shows its button
+  const across = winHalf(innerWidth, innerHeight)[0] * 0.5 * Math.min(innerWidth, innerHeight) * Math.pow(NST_S, nst.last - nst.z) * 2 / innerWidth;   // how much of the width of the screen the entry frame takes
+  if (!code.near && (across > 0.72 || code.p > 0.84)) { code.near = true; if (INTRO) parent.postMessage('intro:near', location.origin); }   // the name is about to fill the screen, before you fly in: the home page shows its button
   if (code.p >= 1 || !(mode === 'free' && free.chain === 'inf3' && nst.win)) { code.on = false; code.p = 1; if (code.tex) { code.tex.dispose(); code.tex = null; } }
   else if (!code.tex) code.tex = codeSigns();
 }
@@ -3354,7 +3385,7 @@ if (mode !== 'cascade' && !isEndless(mode)) fetch('thumbs.json', { cache: 'no-ca
 fetch('content.json', { cache: 'no-cache' })
   .then(r => r.json())
   .then(d => {
-    cascade.data = d;
+    cascade.data = d; fromCat(d);
     if (mode === 'free') nstStart();   // the three works it opens with are fetched before anything else
     return build(d);
   })
