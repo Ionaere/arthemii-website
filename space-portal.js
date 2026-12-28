@@ -65,6 +65,7 @@
     'radial-gradient(1px 1px at 55% 45%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 12% 82%,#fff 50%,transparent 51%),#000;' +
     'clip-path:circle(0 at var(--x,100%) var(--y,100%));transition:clip-path .75s cubic-bezier(.65,0,.35,1)}' +
     '.sp-peel.is-go{clip-path:circle(150vmax at var(--x,100%) var(--y,100%))}' +
+    '.sp-peel--apart{width:100vw;height:100%;background:none;clip-path:none;transition:none}' +
     '@media (max-width:640px){.sp-prism{right:10px;bottom:10px;width:90px;height:90px}.sp-prism__stage{transform:rotateX(-18deg) scale(.86)}}' +
     // Ray-traced glass prism (WebGL)
     '.sp-prism--gl .sp-prism__stage{transform:none!important}' +
@@ -416,6 +417,158 @@
     cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); if (raf) cancelAnimationFrame(raf); raf = 0; a.classList.remove('sp-prism--gl'); cv.remove(); });
   }
 
+  /* ---------- Leaving: the page itself comes apart into signs ----------
+     A picture is taken of what is on the screen (photos, videos, colours and the words, drawn again on a canvas). From the prism
+     outwards its columns begin to slide, break up and turn into the fine signs with which the space begins; behind them it is black. */
+  function snapshot(own) {
+    var W = window.innerWidth, H = window.innerHeight, k = Math.min(1.5, window.devicePixelRatio || 1, 1800 / Math.max(W, H));
+    var c = document.createElement('canvas'), x = c.getContext('2d'), late = [], n = 0;
+    c.width = Math.round(W * k); c.height = Math.round(H * k); x.setTransform(k, 0, 0, k, 0, 0);
+    function same(u) { try { return !!u && (/^data:/.test(u) || new URL(u, location.href).origin === location.origin); } catch (e) { return false; } }
+    function filled(q) { return q && q !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(q); }
+    x.fillStyle = '#fafafa'; x.fillRect(0, 0, W, H);
+    [document.documentElement, document.body].forEach(function (e) { var b = getComputedStyle(e).backgroundColor; if (filled(b)) { x.fillStyle = b; x.fillRect(0, 0, W, H); } });
+    function picture(src, w0, h0, r, how) {
+      if (!w0 || !h0) return;
+      // always the whole picture, larger than its box where it is cropped (its true size may differ from what naturalWidth says)
+      var a = r.width / r.height, b = w0 / h0, w = r.width, h = r.height;
+      if (how !== 'fill') { if ((b > a) === (how === 'contain')) h = w / b; else w = h * b; }
+      x.save(); x.beginPath(); x.rect(r.left, r.top, r.width, r.height); x.clip();
+      try { x.drawImage(src, r.left + (r.width - w) / 2, r.top + (r.height - h) / 2, w, h); } catch (e) {}
+      x.restore();
+    }
+    var rng = document.createRange();
+    function walk(el, clip, alpha, top) {
+      if (n++ > 6000 || el === own || el.nodeType !== 1) return;
+      var tag = el.tagName;
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'IFRAME') return;
+      var cs = getComputedStyle(el);
+      if (cs.display === 'none') return;
+      if (!top && cs.position === 'fixed') { late.push([el, alpha]); return; }
+      alpha *= +cs.opacity; if (alpha < 0.03) return;
+      var r = el.getBoundingClientRect(), box = cs.display !== 'contents' && r.width > 0 && r.height > 0;
+      if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {
+        clip = [Math.max(clip[0], r.left), Math.max(clip[1], r.top), Math.min(clip[2], r.right), Math.min(clip[3], r.bottom)];
+        if (clip[2] <= clip[0] || clip[3] <= clip[1]) return;
+      }
+      if (cs.visibility !== 'hidden') {
+        x.save(); x.beginPath(); x.rect(clip[0], clip[1], clip[2] - clip[0], clip[3] - clip[1]); x.clip(); x.globalAlpha = alpha;
+        if (box && r.bottom > 0 && r.top < H && r.right > 0 && r.left < W) {
+          if (el !== document.body && filled(cs.backgroundColor)) { x.fillStyle = cs.backgroundColor; x.fillRect(r.left, r.top, r.width, r.height); }
+          if (tag === 'IMG' && el.complete && same(el.currentSrc || el.src)) picture(el, el.naturalWidth, el.naturalHeight, r, cs.objectFit);
+          else if (tag === 'VIDEO' && el.readyState > 1 && same(el.currentSrc || el.src)) picture(el, el.videoWidth, el.videoHeight, r, cs.objectFit);
+        }
+        for (var t = el.firstChild; t; t = t.nextSibling) {
+          if (t.nodeType !== 3 || !t.nodeValue.trim()) continue;
+          rng.selectNodeContents(t);
+          var all = rng.getBoundingClientRect();
+          if (all.bottom < 0 || all.top > H || all.right < 0 || all.left > W) continue;
+          x.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily; x.fillStyle = cs.color; x.textBaseline = 'middle';
+          if ('letterSpacing' in x) x.letterSpacing = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing;
+          var re = /\S+/g, m;
+          while ((m = re.exec(t.nodeValue)) && n++ < 9000) {
+            rng.setStart(t, m.index); rng.setEnd(t, m.index + m[0].length);
+            var q = rng.getBoundingClientRect(), word = cs.textTransform === 'uppercase' ? m[0].toUpperCase() : m[0];
+            if (q.bottom > 0 && q.top < H && q.width) x.fillText(word, q.left, q.top + q.height / 2, q.width * 1.02);
+          }
+        }
+        x.restore();
+      }
+      for (var e = el.firstElementChild; e; e = e.nextElementSibling) walk(e, clip, alpha, false);
+    }
+    walk(document.body, [0, 0, W, H], 1, true);
+    late.forEach(function (l) { walk(l[0], [0, 0, W, H], l[1], true); });
+    return c;
+  }
+  function signs() {   // the same 8 x 8 signs as in the space
+    var c = document.createElement('canvas'), S = 64, g = c.getContext('2d'), seed = 11, i, j, x, y;
+    function rnd(n) { seed = (seed * 16807) % 2147483647; return seed % n; }
+    c.width = c.height = S * 8; g.fillStyle = '#000'; g.fillRect(0, 0, 512, 512);
+    g.strokeStyle = g.fillStyle = '#fff'; g.lineWidth = 5; g.lineCap = g.lineJoin = 'round'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '500 50px "Helvetica Neue", Arial, sans-serif';
+    function at() { return [x + 15 + rnd(3) * 17, y + 9 + rnd(4) * 15.3]; }
+    for (i = 0; i < 64; i++) {
+      x = (i % 8) * S; y = (i >> 3) * S;
+      if (i % 5 === 4) { g.fillText('IONAERE'[(i / 5 | 0) % 7], x + S / 2, y + S / 2 + 3); continue; }
+      var p = at(), q, n = 3 + rnd(2); g.beginPath(); g.moveTo(p[0], p[1]);
+      for (j = 0; j < n; j++) { q = at(); while (q[0] === p[0] && q[1] === p[1]) q = at(); if (j === 2 && rnd(2)) g.moveTo(q[0], q[1]); else g.lineTo(q[0], q[1]); p = q; }
+      g.stroke();
+    }
+    return c;
+  }
+  var APART = [
+    'precision highp float;uniform sampler2D pic;uniform sampler2D sig;uniform vec2 res;uniform vec2 cell;uniform vec2 o;uniform float t;uniform float far;',
+    'float hash(vec2 v){vec3 q=fract(vec3(v.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}',
+    'vec3 see(vec2 p){return texture2D(pic,clamp(p/res,0.001,0.999)).rgb;}',
+    'void main(){',
+    '  vec2 p=vec2(gl_FragCoord.x,res.y-gl_FragCoord.y);',           // from the top left corner
+    '  float col=floor(p.x/cell.x),a=hash(vec2(col,3.)),b=hash(vec2(col,17.));',
+    // when it starts here: a soft, uneven wave spreading from the prism
+    '  float n=p.x/cell.x/6.,k0=hash(vec2(floor(n),9.)),k1=hash(vec2(floor(n)+1.,9.)),wave=mix(k0,k1,smoothstep(0.,1.,fract(n)));',
+    '  float d=length((p-o)*vec2(1.,.8))/far,s=(t*1.75-d-.2*wave)/.52;',
+    '  if(s<=0.){gl_FragColor=vec4(0.);return;}',
+    '  float slide=s*s*mix(.02,.075,b)*res.y;',                       // the column slides down, faster and faster
+    '  vec2 q=vec2(p.x,p.y-slide),id=vec2(col,floor(q.y/cell.y)),f=fract(vec2(p.x/cell.x,q.y/cell.y));',
+    '  float h=hash(id),go=smoothstep(.15+.35*h,.65+.35*h,s);',         // 0 a piece of the page, 1 a sign
+    '  vec2 c=(id+.5)*cell;vec3 tone=.5*see(c)+.25*see(c+cell*.3)+.25*see(c-cell*.3);',
+    '  float dim=1.-smoothstep(.05,1.,s);vec3 piece=see(q)*dim*dim;',                   // the piece itself sinks into the dark
+    '  float turn=floor(t*9.*mix(.5,2.,h)+h*9.),k=floor(hash(id+turn*7.)*64.);',
+    '  float ink=smoothstep(.2,.8,texture2D(sig,(vec2(mod(k,8.),7.-floor(k/8.))+vec2(.04+.92*f.x,.96-.92*f.y))/8.).r);',
+    '  float hue=3.*fract(a*.22+.5*p.y/res.y+.3*p.x/res.x+.4*dot(tone,vec3(.33))+t*.1);',
+    '  vec3 V=vec3(.87,.44,1.),I=vec3(.35,.81,1.),G=vec3(1.,.73,.38);',
+    '  vec3 glass=hue<1.?mix(V,I,hue):hue<2.?mix(I,G,hue-1.):mix(G,V,hue-2.);',
+    '  float run=fract(q.y/res.y*1.3-t*1.6+a*7.);',
+    '  vec3 sign_=mix(tone*.75+.2,glass*(.42+.5*run*run*run),smoothstep(.6,1.7,s));',
+    '  float gone=smoothstep(1.6,3.4,s+.6*h);',                      // at the end they thin out into the dark, where the space begins
+    '  vec3 r=piece+sign_*ink*smoothstep(.2,.9,go)*(1.-.7*gone);',
+    '  gl_FragColor=vec4(r*(1.-smoothstep(.86,1.,t)),1.)*smoothstep(0.,.2,s);',
+    '}'].join('\n');
+  function comeApart(a, then) {
+    var cv = document.createElement('canvas'), gl, pic, W = window.innerWidth, H = window.innerHeight, d = Math.min(2, window.devicePixelRatio || 1);
+    try {
+      gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false });
+      if (!gl) return false;
+      var r = a.getBoundingClientRect(), pr = gl.createProgram(), ok = true;
+      [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, APART]].forEach(function (s) {
+        var o = gl.createShader(s[0]); gl.shaderSource(o, s[1]); gl.compileShader(o);
+        if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) { ok = false; if (window.console) console.warn('[space-portal]', gl.getShaderInfoLog(o)); }
+        gl.attachShader(pr, o);
+      });
+      gl.linkProgram(pr);
+      if (!ok || !gl.getProgramParameter(pr, gl.LINK_STATUS)) return false;
+      gl.useProgram(pr);
+      pic = snapshot(a);
+      cv.width = Math.round(W * d); cv.height = Math.round(H * d); gl.viewport(0, 0, cv.width, cv.height);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      var l = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0);
+      [pic, signs()].forEach(function (c, i) {
+        gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, i);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        if (i) gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, i ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+      });
+    } catch (e) { return false; }
+    function u(n) { return gl.getUniformLocation(pr, n); }
+    var ox = (r.left + r.width / 2) * d, oy = (r.top + r.height / 2) * d, w = cv.width / Math.round(W / 12);
+    gl.uniform1i(u('pic'), 0); gl.uniform1i(u('sig'), 1); gl.uniform2f(u('res'), cv.width, cv.height); gl.uniform2f(u('cell'), w, w * 1.35);
+    gl.uniform2f(u('o'), ox, oy); gl.uniform1f(u('far'), Math.hypot(Math.max(ox, cv.width - ox), 0.8 * Math.max(oy, cv.height - oy)));
+    cv.className = 'sp-peel sp-peel--apart';
+    document.body.appendChild(cv);
+    var ut = u('t'), from = 0, over = false;
+    function end() { if (!over) { over = true; then(); } }
+    function draw(now) {
+      if (!from) from = now;
+      var t = Math.min(1, (now - from) / 3200); t = t * (0.55 + 0.45 * t);   // begins gently
+      gl.uniform1f(ut, t); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (t < 1) requestAnimationFrame(draw); else end();
+    }
+    requestAnimationFrame(draw);
+    setTimeout(end, 5000);   // whatever happens, the way in stays open
+    return true;
+  }
+
   function init() {
     if (document.querySelector('.sp-prism')) return;
     var st = document.createElement('style');
@@ -459,6 +612,13 @@
       if (going) return;
       going = true;
       refresh();
+      // the space writes the title of a single work or exhibition on the frame you fly in through
+      try {
+        var h = document.querySelector('main h1, h1'), f = (a.href.match(/[?&]from=([^&]*)/) || [])[1] || '';
+        sessionStorage.setItem('spFrom', JSON.stringify({ from: decodeURIComponent(f).toLowerCase(), name: h ? h.textContent.replace(/\s+/g, ' ').trim() : '' }));
+      } catch (e) {}
+      var early = document.createElement('link'); early.rel = 'prefetch'; early.href = a.href; document.head.appendChild(early);
+      if (comeApart(a, function () { location.href = a.href; })) return;
       var r = a.getBoundingClientRect();
       var p = document.createElement('div');
       p.className = 'sp-peel';
