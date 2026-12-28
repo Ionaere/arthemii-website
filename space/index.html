@@ -1135,7 +1135,7 @@ function freeDraw(after, not) {
 /* The journey goes through the site chapter by chapter: first the works themselves, then the stained glass, the Kinetic Prizm,
    the architecture, the drawings, and round again. Each chapter begins with infinity 3 and its name on the frame of the
    window; behind the window there are only the works of that chapter, first in the prism, then in a fractal, each time another
-   one: round, horizon, crystal. Whoever picks a theme in the bar, or comes from a page of the site, stays with that theme. */
+   one: horizon, round, crystal. Whoever picks a theme in the bar, or comes from a page of the site, stays with that theme. */
 const CHAPTERS = [
   { name: () => 'Ionaere Studio', fit: o => !isDrawing(o) && !has(o, 'ai') },
   { name: () => CAT_L[CATS.indexOf('stained')], fit: o => has(o, 'stained') },
@@ -1143,7 +1143,7 @@ const CHAPTERS = [
   { name: () => CAT_L[CATS.indexOf('ai-arch')], fit: o => has(o, 'ai-arch') },
   { name: () => L.s.drawings, fit: o => isDrawing(o) }
 ];
-const CHAPTER_FORM = ['fractal', 'band', 'crystal'], CHAPTER_HOLD = 13;   // seconds the fractal stays whole
+const CHAPTER_FORM = ['band', 'fractal', 'crystal'], CHAPTER_HOLD = 13;   // seconds the fractal stays whole
 const chap = { on: false, n: 0, to: 0 };   // n: the chapter the space shows; to: the one whose works the chain holds
 const chapterWants = () => cat === 'all' && !onlyFrom;
 // only the works of this chapter are in the space, standing the closer together the fewer they are
@@ -1252,12 +1252,12 @@ function chapterEnd() {
   if (!stamp.done) stampEnd();
   for (const o of items) { o.nest = null; place(o, packed); }
 }
-const FIRST = { fractal: 'band', band: 'crystal' };   // after the opening: prism, round fractal, horizon, crystal; then by lot
+const FIRST = { band: 'fractal', fractal: 'crystal' };   // after the opening: prism, horizon, round fractal, crystal; then by lot
 function freeEnter(form) {
   free.form = form; free.t = 0; free.chain = null; free.over = 0;
   free.seen[form] = ++free.n;
-  const opened = nst.win && form === 'prism';   // just flown in through the window of the opening: from there it always goes on into the round fractal
-  free.next = opened ? 'fractal' : free.first && FIRST[form] || freeDraw(form);   // and the first time from there on in a fixed order
+  const opened = nst.win && form === 'prism';   // just flown in through the window of the opening: from there it always goes on into the horizon
+  free.next = opened ? 'band' : free.first && FIRST[form] || freeDraw(form);   // and the first time from there on in a fixed order
   free.first = opened || free.first && !!FIRST[form];
   if (chap.on) {
     free.next = form === 'prism' ? CHAPTER_FORM[chap.n % 3] : 'inf3';
