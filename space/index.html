@@ -1069,13 +1069,85 @@ function chapterShow(n) {
   if (plan) plan.cat = null;   // the flight chooses anew as soon as it sets out again
   return size;
 }
+/* What you fly in to: through every window three works stand close before you, whole, none in front of another: one above
+   the other on an upright screen, side by side on a wide one. While the window comes nearer the view only draws slowly
+   towards them; the flight goes on from there once you are inside. */
+const stage = { on: false, at: new THREE.Vector3(), works: [] };
+const STAGE_BACK = 0.42, STAGE_FAR = 7;   // how far the view starts behind its place, for each step of the window
+// boxes on the screen: middle and size, as shares of its width and height
+const stageBoxes = () => innerWidth < innerHeight
+  ? [[0, 0.255, 0.86, 0.22], [0, 0.005, 0.9, 0.25], [0, -0.25, 0.86, 0.22]]
+  : [[-0.315, 0.025, 0.27, 0.6], [0, -0.005, 0.32, 0.7], [0.315, 0.025, 0.27, 0.6]];
+function stageSet(z) {
+  if (z !== undefined) stage.at.set(0, 0, z);
+  const tall = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), wide = tall * innerWidth / innerHeight, eye = stage.at;
+  const pool = items.filter(o => !o.out && o.img && o.state !== 'failed' && !isHeavy(o) && has(o, chap.on ? (isDrawing(o) ? 'drawings' : 'all') : cat));
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  if (cat !== 'exhibitions') pool.sort((a, b) => has(a, 'exhibitions') - has(b, 'exhibitions'));   // rather the works themselves than views of a room
+  if (onlyFrom) pool.sort((a, b) => isFrom(b) - isFrom(a));   // the works of the page itself come first
+  const size = o => { const at = thumbs.data && thumbs.data.works[o.img.split('?')[0].replace(/^\//, '')]; return at ? fitted(at[1], 1) : [o.w, o.h]; };
+  const taken = [], names = new Set();
+  let film = false, far = 0;
+  const boxes = stageBoxes();
+  for (const n of [1, 0, 2]) {
+    // out of a few drawn by lot the one that fills its place best
+    const [bx, by, bw, bh] = boxes[n], W = bw * wide, H = bh * tall;
+    let best = null, most = 0, seen = 0;
+    for (const o of pool) {
+      if (taken.includes(o) || names.has(o.img.split('?')[0]) || o.clip && film) continue;
+      const [w, h] = size(o), d = Math.max(w / W, (h + 0.3) / H), fill = w * h / (d * d) / (W * H) * (onlyFrom && isFrom(o) ? 2 : 1);
+      if (fill > most) { most = fill; best = { o, w, h, d }; }
+      if (++seen >= 9) break;
+    }
+    if (!best) break;
+    const { o, w, d } = best, room_ = Math.max(0, W - w / d) / 2 * 0.7;   // a narrow one stands a little to the side, so the three do not hang in one line
+    taken.push(o); names.add(o.img.split('?')[0]); if (o.clip) film = true;
+    const x = bx * wide + (innerWidth < innerHeight ? (n === 1 ? 1 : -1) * room_ : 0), y = by * tall + 0.15 / d;
+    putAt(o, eye.x + x * d, eye.y + y * d, eye.z - d);
+    far = Math.max(far, d);
+  }
+  stage.works = taken;
+  if (!taken.length) return;
+  // nothing hangs before them or between them and you: what does goes deeper, along the same line
+  const back = STAGE_BACK * STAGE_FAR;
+  for (const o of items) {
+    if (o.out || taken.includes(o)) continue;
+    const p = o.group.position, d = eye.z - p.z;
+    if (d > far + 1.5 || d < -back - 1) continue;
+    const reach = Math.max(0, d + back);
+    if (Math.abs(p.x - eye.x) > reach * wide / 2 + 1.6 || Math.abs(o.baseY - eye.y) > reach * tall / 2 + 1.6) continue;
+    const e = far + 2 + Math.random() * 7;
+    putAt(o, eye.x + (Math.random() - 0.5) * wide * e * 1.1, eye.y + (Math.random() - 0.5) * tall * e * 1.1, eye.z - e);
+  }
+  for (const o of taken) loadImage(o);
+  if (tour) endTour();
+  focus = glide = null; yaw = pitch = 0; vel.set(0, 0, 0);
+  stage.on = true;
+  stageTick();
+}
+function putAt(o, x, y, z) {
+  if (!o.home) place(o, packed);
+  const at = { x: x / packed, y: y / packed, z: z / packed };
+  if (o.nest) o.nest = at; else o.home = at;
+  place(o, packed);
+}
+function stageTick() {
+  if (mode !== 'free' || !free.chain || !nst.win || focus) {   // inside: from here the flight goes on
+    stage.on = false; stage.works = [];
+    if (mode === 'free' && !focus) startTour({ head: new THREE.Vector3(0, 0, -1), speed: 0.15, yawV: 0, pitchV: 0 });
+    return;
+  }
+  const left = Math.min(STAGE_FAR, Math.max(0, nst.last - nst.z + 2));
+  camera.position.set(stage.at.x, stage.at.y, stage.at.z + STAGE_BACK * left);
+  camera.rotation.set(0, 0, 0); yaw = pitch = 0;
+  if (left < 5) for (const o of stage.works) upgradeImage(o);
+  wheelPush = 0;
+}
 // unseen, behind the works of the chain: the next chapter takes its place, and you stand before it as at the very beginning
 function chapterTurn() {
   if (tour) endTour();
-  focus = glide = null;
-  const size = chapterShow(chap.to);
-  camera.position.set(0, 0, size * packed + 5); yaw = pitch = 0; vel.set(0, 0, 0);
-  startTour();
+  nst.turned = true;
+  stageSet((chap.on ? chapterShow(chap.to) : RADIUS) * packed + 5);
 }
 function chapterEnd() {
   if (!chap.on) return;
@@ -1153,6 +1225,7 @@ const thumbs = {
       o.group.visible = true;
     }
     this.on = true; mirrorsDone = 0;
+    if (stage.on) stageSet();   // now their shapes are known
   }
 };
 // The flight waits a little in front of the window until enough of the works in the prism are there in full (or for 7 seconds)
@@ -1206,10 +1279,11 @@ function chainStart(which) {
     if (nst.near) { nstDrop(nst.near); nst.near = null; }
     nst.at = -1e9; nst.show = 1; nst.boost = 0;
     nst.first = Math.floor(nst.z) + 8; nst.last = nst.first + Math.round(freeVary(7, 5, 11));   // it starts a few pixels wide; usually seven works, then the window
-    if (chap.on && which === 'inf3') {   // into the next chapter: a window with its name, closed until the chapter has taken its place
+    if (which === 'inf3') {   // into the next chapter: a window with its name, closed until the chapter has taken its place
+      nst.turned = false;
       free.to = 'prism'; free.pace = 0.7;
       nst.last = nst.first + 8; nst.win = nst.mid = true; nst.open = 0; nst.within = 0; nst.live = true; nst.go = 1;
-      stampFor(CHAPTERS[chap.to].name());
+      stampFor(chap.on ? CHAPTERS[chap.to].name() : onlyFrom ? fromName(cat) : '');
     }
     if (which === 'inf1') {
       // it starts with the window: the first size at which it just fills the screen, so nothing is to be seen of it yet
@@ -1254,7 +1328,7 @@ function chainTick(dt) {
     const V = nstView(innerWidth, innerHeight), base = Math.floor(nst.z);
     if (free.over || nstFills(V, nst.first - base)) free.over += dt;
     if (nst.mid) {
-      if (chap.n !== chap.to) { if (free.over > 0.4) chapterTurn(); }
+      if (!nst.turned) { if (free.over > 0.4) chapterTurn(); }
       else nst.open = Math.min(1, nst.open + dt / 1.6);
     }
     const inside = nst.last - base <= 0 && nstFills(V, nst.last - base);
@@ -1930,6 +2004,7 @@ async function build(data) {
   if (mode === 'free') lastInput = -1e6;   // the flight through the prism is on its way already when it is first seen in the window
   // Start just outside the cloud of works, looking into it
   camera.position.set(0, 0, kalLike(mode) ? RADIUS * KAL_PACK + 5 : Math.min(RADIUS + 7, ROOM_IN - 1));   // right where the view belongs, so nothing has to pull it there
+  if (mode === 'free') stageSet(camera.position.z);
 }
 
 /* ---------- lazy textures and videos ---------- */
@@ -2482,7 +2557,7 @@ function tourTick(dt) {
 }
 // nobody touches anything for 3 seconds: the tour starts (again)
 function idleCheck(now) {
-  if (tour || !lastInput || drag || wheelPush) return;
+  if (tour || stage.on || !lastInput || drag || wheelPush) return;
   for (const k in keys) if (keys[k]) return;
   if (focus && !focus.done) return;
   if (kalLike(mode) && camera.position.length() > RADIUS * KAL_PACK + 6.6) return;   // first back to the works
@@ -2694,7 +2769,7 @@ const NST_STAY = 4;              // copies that arrive before the next works may
 const NST_DEEP = 10;             // how many copies deep nothing can be told apart any more
 // deep: the works in the depth; near: the works that follow them, from the level "at" outwards
 // first, last: in freestyle the works are a chain; outside its first and inside its last one you see the space behind
-const nst = { within: 0, win: false, mid: false, open: 1, first: -1e9, last: 1e9, cat: null, list: [], n: 0, deep: null, near: null, next: null, at: -1e9, z: 0, t: Math.random() * 60, stay: 0, show: 0, run: 0, boost: 0, mx: 0, my: 0, gl: null };
+const nst = { within: 0, win: false, mid: false, turned: true, open: 1, first: -1e9, last: 1e9, cat: null, list: [], n: 0, deep: null, near: null, next: null, at: -1e9, z: 0, t: Math.random() * 60, stay: 0, show: 0, run: 0, boost: 0, mx: 0, my: 0, gl: null };
 const nstDrop = set => { if (set) new Set(set.map(w => w.tex)).forEach(t => t.dispose()); };
 const nstGet = url => new Promise(done => picture(asset(url), tex => {
   const ratio = tex.image.width / tex.image.height, a = Math.sqrt(ratio);
@@ -3375,7 +3450,9 @@ function tick(at) {
   const run = keys.ShiftLeft || keys.ShiftRight ? 2.3 : 1;
   // any steering hands control back after flying up to a work
   if (focus && (f || s || u || turn || wheelPush)) focus = null;
-  if (tour) {
+  if (stage.on) stageTick();
+  if (stage.on) { /* before the window: the three works */ }
+  else if (tour) {
     tourTick(dt);
     vel.set(0, 0, 0);
   } else if (focus) {
@@ -3407,7 +3484,7 @@ function tick(at) {
     vel.lerp(target, 1 - Math.pow(0.002, dt));
     camera.position.addScaledVector(vel, dt);
   }
-  if (tour || focus) { lookYaw = yaw; lookPitch = pitch; }
+  if (tour || focus || stage.on) { lookYaw = yaw; lookPitch = pitch; }
   // prism view: stay inside the glass prism; cosmos and kaleidoscope: stay near the works.
   // Coming back from outside (after switching the view) is a soft glide, not a jump.
   const cp = camera.position, soft = 1 - Math.pow(0.02, dt);
@@ -3420,7 +3497,7 @@ function tick(at) {
     else { cp.x *= k; cp.z *= k; cp.y = y; }
   } else {
     const maxR = kalLike(mode) ? RADIUS * KAL_PACK + 6 : RADIUS + 28, r = cp.length();
-    if (tour) { /* the same */ }
+    if (tour || stage.on) { /* the same */ }
     else if (r > maxR + 0.5) cp.multiplyScalar(1 + (maxR / r - 1) * soft);
     else if (r > maxR) cp.multiplyScalar(maxR / r);
   }
