@@ -1194,6 +1194,13 @@
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
   }
 
+  // A single work asked for by the 3D space: the page opens it at once (see-work.js)
+  if (/^#see=/.test(location.hash)) {
+    var see = document.createElement('script');
+    see.src = BASE + 'see-work.js?v=20261228a';
+    document.head.appendChild(see);
+  }
+
   // The stained-glass prism in the corner that opens the 3D space (space-portal.js), on every page except the space itself
   if (!/^\/space(\/|$)/.test(location.pathname)) {
     var portal = document.createElement('script');
