@@ -23,6 +23,12 @@ for n, path in enumerate(works):
     shapes.append(round(im.width / im.height, 3))
     sheet.paste(im.resize((CELL, CELL), Image.LANCZOS), (n % COLS * CELL, n // COLS * CELL))   # squeezed square; the frame gives it its shape back
 sheet.save('space/thumbs.webp', quality=45, method=6)
+# the same sheet larger, for the big reflections in the glass: thumbs-256.webp for computers, thumbs-192.webp for phones
+for big in (256, 192):
+    large = Image.new('RGB', (COLS * big, rows * big))
+    for n, p in enumerate(works):
+        large.paste(Image.open(p).convert('RGB').resize((big, big), Image.LANCZOS), (n % COLS * big, n // COLS * big))
+    large.save(f'space/thumbs-{big}.webp', quality=62, method=6)
 v = hashlib.sha1(open('space/thumbs.webp', 'rb').read()).hexdigest()[:8]
 json.dump({'src': '/space/thumbs.webp?v=' + v, 'cell': CELL, 'cols': COLS, 'rows': rows, 'works': {p: [n, shapes[n]] for n, p in enumerate(works)}},
           open('space/thumbs.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))

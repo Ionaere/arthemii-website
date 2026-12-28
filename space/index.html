@@ -573,7 +573,11 @@ if (PROBE) {
 }
 // What a pane shows is itself a reflection: it lies far behind the pane, so it glides through it as soon as you move, in every pane
 // another way, and very slowly even while you rest. DEEP: how far behind; the pieces stay as sharp as they are, they only travel
-const DEEP = 330, REST = 0.5;
+const DEEP = 170, REST = 0.5;
+// How far away the mirrors stand for what they show: 1 is true to life, but in so large a prism every reflection is then tiny and all but
+// still. Drawn close to you the facets show the works you fly past large, and they run from facet to facet as you move
+const MIRROR = 0.12, MIRROR_FACETS = 0.42;   // the works, and the other facets behind them: these a good deal further off
+
 const glass = {
   on: false, panes: null, works: null, facets: null, count: 0, uni: null, data: null, tex: null, stale: true,
   build() {
@@ -602,10 +606,11 @@ const glass = {
       flat out int mirror; out vec3 cut;
       vec3 e0, e1, e2; vec4 wall;
       // the mirror this copy stands behind: its plane, and the three planes from the eye through its edges
-      void take(int n) {
+      void take(int n, float stands) {
         mirror = int(vis[n / 4][n % 4] + 0.5);
         vec3 a = texelFetch(facets, ivec2(mirror, 0), 0).xyz - eye, b = texelFetch(facets, ivec2(mirror, 1), 0).xyz - eye, c = texelFetch(facets, ivec2(mirror, 2), 0).xyz - eye, m = a + b + c;
         wall = texelFetch(facets, ivec2(mirror, 3), 0);
+        wall.w = mix(dot(wall.xyz, eye), wall.w, stands);
         e0 = normalize(cross(a, b)); e1 = normalize(cross(b, c)); e2 = normalize(cross(c, a));
         e0 *= sign(dot(e0, m)); e1 *= sign(dot(e1, m)); e2 *= sign(dot(e2, m));
       }
@@ -613,6 +618,13 @@ const glass = {
       vec3 inside(vec3 p) { p -= eye; return vec3(dot(e0, p), dot(e1, p), dot(e2, p)); }
       const vec4 NOWHERE = vec4(2.0, 2.0, 2.0, 1.0);
       bool gone(vec3 middle, float reach) { vec3 d = inside(middle); return min(d.x, min(d.y, d.z)) < -reach; }`;
+    // the reflections are drawn close, but stay behind everything real: first the works in the mirrors, then the other facets
+    const behindAll = `
+      // from the distance near on they keep their order; nearer than that nothing of them comes
+      vec4 deep(vec4 c, float from, float to, float near) {
+        float a = -projectionMatrix[2][2] + projectionMatrix[3][2] / from, b = -projectionMatrix[2][2] + projectionMatrix[3][2] / to;
+        return vec4(c.xy, b * c.w - near * (b - a), c.w);
+      }`;
     const seen = `
       precision highp float; precision highp sampler2D;
       uniform sampler2D sheet; uniform sampler2D ${isTouch ? 'cells' : 'works'}; uniform vec3 grid; ${PROBE ? 'uniform float plain;' : ''}
@@ -635,8 +647,9 @@ const glass = {
       }
       const float FINE = ${(isTouch ? 2.2 : FINE * 2).toFixed(3)};   // on phones the distance is calmer still
       vec3 average(vec2 c) {
+        float lod = log2(grid.z / 4.0);
         vec2 a = vec2(c.x + 0.5, grid.y - c.y - 0.5);
-        return 0.25 * (textureLod(sheet, (a + vec2(0.22, 0.22)) / grid.xy, 5.0).rgb + textureLod(sheet, (a + vec2(-0.22, 0.22)) / grid.xy, 5.0).rgb + textureLod(sheet, (a + vec2(0.22, -0.22)) / grid.xy, 5.0).rgb + textureLod(sheet, (a - vec2(0.22, 0.22)) / grid.xy, 5.0).rgb);
+        return 0.25 * (textureLod(sheet, (a + vec2(0.22, 0.22)) / grid.xy, lod).rgb + textureLod(sheet, (a + vec2(-0.22, 0.22)) / grid.xy, lod).rgb + textureLod(sheet, (a + vec2(0.22, -0.22)) / grid.xy, lod).rgb + textureLod(sheet, (a - vec2(0.22, 0.22)) / grid.xy, lod).rgb);
       }
       // a piece of a work from the sheet; at: 0 to 1 across it, dx and dy: how far that goes from pixel to pixel
       vec3 piece(float n, vec2 at, vec2 dx, vec2 dy) {
@@ -663,18 +676,19 @@ const glass = {
     const make = (verts, vertexShader, fragmentShader) => {
       let g, own = null;
       if (isTouch) {
-        own = solid(verts.length < 12 ? [['position', 3], ['cutAt', 3], ['whoAt', 3], ['shareAt', 3], ['flatAt', 2]] : [['position', 3], ['cutAt', 3], ['whoAt', 3], ['atAt', 2]], verts.length < 12 ? 24000 : 6000);
+        own = solid(verts.length < 12 ? [['position', 3], ['cutAt', 3], ['whoAt', 3], ['shareAt', 3], ['flatAt', 2]] : [['position', 3], ['cutAt', 3], ['whoAt', 3], ['atAt', 2]], verts.length < 12 ? 24000 : 12000);
         g = own.sets[0].g;
         vertexShader = `
       precision highp float;
       in vec3 cutAt; in vec3 whoAt; out vec3 cut; out vec3 who;
       ${verts.length < 12 ? 'in vec3 shareAt; in vec2 flatAt; out vec3 share; out vec2 flat_;' : 'in vec2 atAt; out vec2 at;'}
-      void main() { cut = cutAt; who = whoAt; ${verts.length < 12 ? 'share = shareAt; flat_ = flatAt;' : 'at = atAt;'} gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
+      ${behindAll}
+      void main() { cut = cutAt; who = whoAt; ${verts.length < 12 ? 'share = shareAt; flat_ = flatAt;' : 'at = atAt;'} gl_Position = deep(projectionMatrix * viewMatrix * vec4(position, 1.0), ${verts.length < 12 ? '330.0, 410.0, ' + NEAR.toFixed(2) : '75.0, 330.0, 0.8'}); }`;
       } else {
         g = new THREE.InstancedBufferGeometry();
         g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(verts), 3));
         g.instanceCount = 0;
-        vertexShader = common + vertexShader;
+        vertexShader = common + behindAll + vertexShader;
       }
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.uni, vertexShader, fragmentShader: 'layout(location = 0) out highp vec4 pc;\n' + seen + fragmentShader, side: THREE.DoubleSide }));
       m.frustumCulled = false; m.renderOrder = 1; m.visible = false;   // after the real works, so nothing is drawn that they cover
@@ -689,7 +703,7 @@ const glass = {
     this.panes = make([0, 0, 0, 1, 0, 0, 0, 1, 0], `
       out vec3 share; out vec2 flat_; flat out int other; flat out float size; uniform float time;
       void main() {
-        take(gl_InstanceID / ${T}); other = gl_InstanceID % ${T};
+        take(gl_InstanceID / ${T}, ${MIRROR_FACETS.toFixed(3)}); other = gl_InstanceID % ${T};
         vec3 a = texelFetch(facets, ivec2(other, 0), 0).xyz, b = texelFetch(facets, ivec2(other, 1), 0).xyz, c = texelFetch(facets, ivec2(other, 2), 0).xyz, m = (a + b + c) / 3.0;
         share = vec3(1.0 - position.x - position.y, position.xy);
         vec3 u = normalize(b - a), w = c - a; float along = dot(w, u);
@@ -700,7 +714,7 @@ const glass = {
         flat_ += mat2(own.x, own.y, -own.y, own.x) * way + ${REST.toFixed(2)} * time * own;
         vec3 p = behind(a * share.x + b * share.y + c * share.z);
         cut = inside(p);
-        gl_Position = other == mirror || gone(behind(m), max(distance(m, a), max(distance(m, b), distance(m, c)))) ? NOWHERE : projectionMatrix * viewMatrix * vec4(p, 1.0);
+        gl_Position = other == mirror || gone(behind(m), max(distance(m, a), max(distance(m, b), distance(m, c)))) ? NOWHERE : deep(projectionMatrix * viewMatrix * vec4(p, 1.0), 330.0, 410.0, ${NEAR.toFixed(2)});
       }`, `
       in vec3 share; in vec2 flat_; ${isTouch ? `
       #define other int(who.y + 0.5)
@@ -731,7 +745,7 @@ const glass = {
     this.works = make([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], `
       out vec2 at; flat out vec4 kind;
       void main() {
-        take(gl_InstanceID / ${W}); int n = gl_InstanceID % ${W};
+        take(gl_InstanceID / ${W}, ${MIRROR.toFixed(3)}); int n = gl_InstanceID % ${W};
         vec4 where = texelFetch(works, ivec2(n, 0), 0);
         kind = texelFetch(works, ivec2(n, 1), 0);
         if (where.w < 0.5) { gl_Position = NOWHERE; return; }
@@ -740,7 +754,7 @@ const glass = {
         vec3 m = behind(where.xyz), p = behind(where.xyz + right * position.x * half_.x + up * position.y * half_.y);
         at = position.xy * half_ / kind.xy + 0.5;
         cut = inside(p);
-        gl_Position = gone(m, length(half_) * 0.5) ? NOWHERE : projectionMatrix * viewMatrix * vec4(p, 1.0);
+        gl_Position = gone(m, length(half_) * 0.5) || distance(m, eye) < 1.6 ? NOWHERE : deep(projectionMatrix * viewMatrix * vec4(p, 1.0), 75.0, 330.0, 0.8);
       }`, `
       in vec2 at; ${isTouch ? `
       #define kind vec4(0.0, 0.0, floor(who.y + 0.5), 0.0)` : 'flat in vec4 kind;'}
@@ -769,6 +783,7 @@ const glass = {
       mat.uniformsNeedUpdate = true;
     };
     this.on = true; mirrorsDone = 9;
+    setTimeout(() => thumbs.sharpen(), 600);
   },
   // Phones: once for every picture, everything that can be seen in the mirrors is worked out: each facet and each work is mirrored
   // and then cut along the edges of its mirror as seen from the eye. What is left are clean triangles, side by side
@@ -822,7 +837,8 @@ const glass = {
         for (let k = 0; k < 3; k++) P[k].subVectors(f[k], eye);
         M.copy(P[0]).add(P[1]).add(P[2]);
         for (let k = 0; k < 3; k++) { E[k].crossVectors(P[k], P[(k + 1) % 3]).normalize(); if (E[k].dot(M) < 0) E[k].negate(); }
-        const q = (3 * T + i) * 4, nx = fd[q], ny = fd[q + 1], nz = fd[q + 2], nd = fd[q + 3];
+        const q = (3 * T + i) * 4, nx = fd[q], ny = fd[q + 1], nz = fd[q + 2], ne = nx * eye.x + ny * eye.y + nz * eye.z, nf = ne + (fd[q + 3] - ne) * MIRROR_FACETS, nw = ne + (fd[q + 3] - ne) * MIRROR;
+        let nd = nf;
         const far = (x, y, z, R) => E[0].x * x + E[0].y * y + E[0].z * z < -R || E[1].x * x + E[1].y * y + E[1].z * z < -R || E[2].x * x + E[2].y * y + E[2].z * z < -R;
         const put = (n, x, y, z, u, v) => { const g = 2 * (nx * x + ny * y + nz * z - nd); set(n, x - g * nx - eye.x, y - g * ny - eye.y, z - g * nz - eye.z, u, v); };
         for (let j = 0; j < T; j++) {
@@ -843,6 +859,7 @@ const glass = {
           }
           fan(panes, n);
         }
+        nd = nw;
         for (let j = 0; j < W; j++) {
           const p = j * 4, e = (W + j) * 4;
           if (D[p + 3] < 0.5) continue;
@@ -850,7 +867,9 @@ const glass = {
           const g = 2 * (nx * wx + ny * wy + nz * wz - nd), x = wx - g * nx - eye.x, y = wy - g * ny - eye.y, z = wz - g * nz - eye.z;
           if (far(x, y, z, R)) continue;
           // a work of a few pixels only sparkles: it grows out of nothing while it comes nearer
-          const away = Math.hypot(x, y, z), t = Math.min(1, Math.max(0, (2 * R * tall / Math.max(0.1, away) - 30) / 8)), grown = t * t * (3 - 2 * t);
+          const away = Math.hypot(x, y, z);
+          if (away < 1.6) continue;
+          const t = Math.min(1, Math.max(0, (2 * R * tall / Math.max(0.1, away) - 30) / 8)), grown = t * t * (3 - 2 * t);
           if (grown <= 0) continue;
           to.set(eye.x - wx, eye.y - wy, eye.z - wz).normalize(); rt.crossVectors(up, to).normalize(); hi.crossVectors(to, rt);
           for (let k = 0; k < 4; k++) {
@@ -1229,10 +1248,26 @@ const thumbs = {
       if (t.image.decode) t.image.decode().then(go, go); else go();
     }, undefined, () => { this.over = true; });
   },
+  // the same sheet larger, once the space stands: the reflections in the glass are big and should be just as clear
+  sharpen() {
+    if (this.sharp !== undefined || !this.tex) return;
+    this.sharp = null;
+    const cell = isTouch ? 192 : 256;
+    if (renderer.capabilities.maxTextureSize < cell * this.data.cols) return;
+    loader.load(this.data.src.replace('thumbs.webp', `thumbs-${cell}.webp`), t => {
+      t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = isTouch ? 2 : 4;
+      const go = () => {
+        renderer.initTexture(t);
+        glass.uni.sheet.value = this.sharp = t; glass.uni.grid.value.z = cell;
+        if (this.mat) { this.mat.map = t; this.tex.dispose(); }
+      };
+      if (t.image.decode) t.image.decode().then(go, go); else go();
+    });
+  },
   // every work that has no picture yet gets its small one
   hang() {
     if (!this.tex || !items.length || this.on) return;
-    const { cols, rows, cell, works } = this.data, mat = new THREE.MeshBasicMaterial({ map: this.tex, toneMapped: false });
+    const { cols, rows, cell, works } = this.data, mat = this.mat = new THREE.MeshBasicMaterial({ map: this.tex, toneMapped: false });
     for (const o of items) {
       const at = o.img && works[o.img.split('?')[0].replace(/^\//, '')];
       if (!at) continue;
