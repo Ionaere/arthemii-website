@@ -3008,7 +3008,8 @@ function nstTick(dt) {
    every later chapter the name stands in the same way on the first work that comes flying. It belongs to that work: it comes
    closer with it and leaves over the edge of the screen. The window you fly in through carries no name. */
 // Coming from a page of the site, the work carries the name of that page instead: Architecture, Drawings, the title of the work.
-const stamp = { name: INTRO ? 'IONAERE STUDIO' : '', tex: null, asked: false, done: false, gl: null, tall: 1, cap: 0.06, seated: false, bright: 0, from: -1 };
+const stamp = { name: INTRO ? 'IONAERE STUDIO' : '', tex: null, asked: false, done: false, gl: null, tall: 1, cap: 0.06, seated: false, bright: 0, from: -1, mids: null, count: 0 };
+const STAMP_LETTERS = 48, STAMP_NARROW = 0.82;   // the letters start this much closer together and drift slowly apart, to the full width
 const STAMP_FY = 0.1;
 // the name's place on a work with the half size h, in front of which hangs one with the half height inner: half width of the row, height of its middle
 function stampRow(h, inner) {
@@ -3083,13 +3084,15 @@ function stampTex() {
   const fit = Math.min(1.45, ...lines.map(text => 1900 / wide(text, 1)));
   font(fit);
   const cap = g.measureText('E').actualBoundingBoxAscent;
+  stamp.mids = Array.from({ length: STAMP_LETTERS }, () => new THREE.Vector2()); stamp.count = 0;   // of each letter the middle and where the next one begins
   const write = (dx, color) => lines.forEach((text, n) => {
-    let x = 1024 - wide(text, fit) / 2;
+    let x = 1024 - wide(text, fit) / 2, i = 0;
     const y = c.height / 2 + cap / 2 + (n - (lines.length - 1) / 2) * cap * 1.5;   // the capitals stand exactly round the middle
     g.fillStyle = color;
     g.strokeStyle = color; g.lineWidth = 2; g.lineJoin = 'round';
     if (joined) { g.fillText(text, x + dx, y); g.strokeText(text, x + dx, y); return; }   // Hebrew and Arabic stay in one piece
-    for (const ch of text) { g.fillText(ch, x + dx, y); g.strokeText(ch, x + dx, y); x += g.measureText(ch).width + gap * fit; }
+    if (text.length > STAMP_LETTERS) stamp.count = 0; else stamp.count = [...text].length;
+    for (const ch of text) { if (i < STAMP_LETTERS) stamp.mids[i++].set((x + g.measureText(ch).width / 2) / 2048, (x + g.measureText(ch).width + gap * fit / 2) / 2048); g.fillText(ch, x + dx, y); g.strokeText(ch, x + dx, y); x += g.measureText(ch).width + gap * fit; }
   });
   write(0, '#f00');
   g.shadowOffsetX = 4096;   // only the shadows fall onto the canvas
@@ -3145,12 +3148,13 @@ function stampDraw(film = false) {   // film: into a picture of the chain, not o
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         tx: { value: stamp.tex }, film: { value: 0 }, v: { value: new THREE.Vector2() }, m: { value: new THREE.Vector2() },
-        f: { value: new THREE.Vector2() }, h: { value: new THREE.Vector2() }, row: { value: new THREE.Vector3() }, px: { value: 1 }, time: { value: 0 }, on: { value: 0 }, pen: { value: 0 }, paper: { value: 0 }, shade: { value: 0.64 }
+        f: { value: new THREE.Vector2() }, h: { value: new THREE.Vector2() }, row: { value: new THREE.Vector3() }, px: { value: 1 }, time: { value: 0 }, on: { value: 0 }, pen: { value: 0 }, spread: { value: 1 }, count: { value: 0 }, mids: { value: stamp.mids }, paper: { value: 0 }, shade: { value: 0.64 }
       },
       vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         uniform sampler2D tx; uniform float film; uniform vec2 v; uniform vec2 m; uniform vec2 f; uniform vec2 h; uniform vec3 row; uniform float px; uniform float time; uniform float on;
         uniform float pen; uniform float paper; uniform float shade;   // pen: how far the name is written; paper: 1 on a light picture, there the name is dark
+        uniform float spread; uniform int count; uniform vec2 mids[${STAMP_LETTERS}];   // how far the letters have drifted apart (1: all the way)
         vec3 tone(vec3 c) { return film > 0.5 ? pow(c, vec3(2.2)) : c; }
         void main() {
           // the place on the work, from its middle; one pixel is px
@@ -3158,7 +3162,11 @@ function stampDraw(film = false) {   // film: into a picture of the chain, not o
           vec2 t = vec2(p.x, p.y - row.z);
           if (abs(t.x) > row.x || abs(t.y) > row.y || abs(p.x) > h.x - 0.012 || p.y > h.y - 0.012) discard;
           vec2 uv = t / row.xy * 0.5 + 0.5;
-          vec2 k = textureGrad(tx, uv, vec2(px * 0.5 / row.x, 0.0), vec2(0.0, px * 0.5 / row.y)).rg;
+          uv.x = 0.5 + (uv.x - 0.5) / spread;
+          if (uv.x <= 0.0 || uv.x >= 1.0) discard;
+          vec2 dx = vec2(px * 0.5 / row.x, 0.0), dy = vec2(0.0, px * 0.5 / row.y), k = textureGrad(tx, uv, dx, dy).rg;
+          // only the space between the letters grows, each letter keeps its shape
+          for (int i = 0; i < count; i++) if (uv.x < mids[i].y || i == count - 1) { k.r = textureGrad(tx, vec2(mids[i].x + (uv.x - mids[i].x) * spread, uv.y), dx, dy).r; break; }
           float far = clamp(1.4 - row.x / px / 420.0, 0.0, 1.0);               // 1: the name is small, its hairlines need help
           float ink = min(1.0, k.r * (1.0 + 1.9 * far));
           // it writes itself from left to right; where it is being written, it glows in the colours of the glass
@@ -3186,6 +3194,8 @@ function stampDraw(film = false) {   // film: into a picture of the chain, not o
   u.film.value = film ? 1 : 0; u.v.value.set(V.vx, V.vy); u.m.value.set(Math.cos(a) * k, Math.sin(a) * k);
   u.f.value.set(V.fx, V.fy); u.h.value.fromArray(h); u.row.value.set(wide, wide * stamp.tall, high); u.px.value = k;
   u.paper.value = nst.mid && stamp.bright > 0.6 ? 1 : 0; u.shade.value = 0.6 + 0.25 * smooth(0.4, 0.8, stamp.bright);
+  const drift = Math.min(1, (nst.t - stamp.from) / (nst.mid ? 7 : 12));
+  u.spread.value = STAMP_NARROW + (1 - STAMP_NARROW) * (1 - Math.pow(1 - drift, 1.5)); u.count.value = stamp.count;
   u.pen.value = Math.min(1, (nst.t - stamp.from) / (nst.mid ? 1.4 : 2.4));
   u.time.value = nst.t; u.on.value = ease5(nst.show) * smooth(14, 30, size) * (reach.on ? 1 - smooth(0.05, 0.6, reach.k) : 1);
   renderer.autoClear = false;
