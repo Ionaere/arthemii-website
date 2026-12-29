@@ -3009,7 +3009,7 @@ function nstTick(dt) {
    first work that comes flying, belongs to that work and comes closer with it. The window you fly in through carries no name. */
 // Coming from a page of the site, the work carries the name of that page instead: Architecture, Drawings, the title of the work.
 const stamp = { name: INTRO ? 'IONAERE STUDIO' : '', tex: null, asked: false, done: false, gl: null, tall: 1, cap: 0.06, seated: false, bright: 0, from: -1, mids: null, count: 0 };
-const STAMP_LETTERS = 48, STAMP_NARROW = 0.82;   // the letters start this much closer together and drift slowly apart, to the full width
+const STAMP_LETTERS = 48, STAMP_NARROW = 0.76;   // the letters start this much closer together and drift slowly apart, to the full width
 const STAMP_FY = 0.1;
 // the name's place on a work with the half size h, in front of which hangs one with the half height inner: half width of the row, height of its middle
 function stampRow(h, inner) {
@@ -3205,7 +3205,7 @@ function stampDraw(film = false) {   // film: into a picture of the chain, not o
     // the opening: measured in halves of the screen. It comes nearer very slowly, and in the end flies past with the works
     const d = nst.z + 1.05 - nst.last, near = d < -0.5 ? 0 : d < 0.5 ? (d + 0.5) * (d + 0.5) / 2 : d;
     h = [99, 99]; a = 0; wide = 0.985; high = (W < H ? 0.62 : 0.72) * H / W;
-    k = 2 / W / (1 + 0.004 * (nst.t - stamp.from)) * Math.pow(NST_S, near);
+    k = 2 / W / (1 + 0.008 * (nst.t - stamp.from)) * Math.pow(NST_S, near);
     V.vx = W / 2; V.vy = H / 2; V.fx = V.fy = 0; e = 1;
   }
   if (e > 0 && V.vy + (high - 2 * stamp.cap * wide - V.fy * h[1]) / k > H * 1.15) { stampEnd(); return; }   // out over the edge of the screen
@@ -3214,8 +3214,9 @@ function stampDraw(film = false) {   // film: into a picture of the chain, not o
   u.paper.value = nst.mid && stamp.bright > 0.6 ? 1 : 0; u.shade.value = nst.mid ? 0.6 + 0.25 * smooth(0.4, 0.8, stamp.bright) : 0.75;
   { const D = nstView(W, H); u.mid.value.set(D.vx, D.vy, D.unit); }
   u.code.value = nst.mid ? 1 : code.p; u.codeT.value = code.time; u.signs.value = code.tex; u.cell.value = 7 * W / innerWidth;
-  const drift = Math.min(1, (nst.t - stamp.from) / (nst.mid ? 7 : 12));
-  u.spread.value = nst.mid ? STAMP_NARROW + (1 - STAMP_NARROW) * (1 - Math.pow(1 - drift, 1.5)) : 0.92 + 0.08 * (1 - Math.pow(1 - drift, 1.5)); u.count.value = stamp.count;
+  // always moving, at an even pace from the first moment until it has left the screen: it never stands still
+  const since = nst.t - stamp.from;
+  u.spread.value = nst.mid ? Math.min(1.06, STAMP_NARROW + 0.044 * since) : Math.min(1.07, 0.88 + 0.018 * since); u.count.value = stamp.count;
   u.pen.value = Math.min(1, (nst.t - stamp.from) / 1.4);
   if (!nst.mid) u.pen.value = 9;   // there all at once
   u.time.value = nst.t; u.on.value = ease5(nst.show) * (nst.mid ? smooth(14, 30, size) : 1) * (reach.on ? 1 - smooth(0.05, 0.6, reach.k) : 1);
