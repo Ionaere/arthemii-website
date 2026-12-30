@@ -573,10 +573,11 @@ if (PROBE) {
 }
 // What a pane shows is itself a reflection: it lies far behind the pane, so it glides through it as soon as you move, in every pane
 // another way, and very slowly even while you rest. DEEP: how far behind; the pieces stay as sharp as they are, they only travel
-const DEEP = 170, REST = 0.5;
+const DEEP = 90, REST = 0.5;
 // How far away the mirrors stand for what they show: 1 is true to life, but in so large a prism every reflection is then tiny and all but
 // still. Drawn close to you the facets show the works you fly past large, and they run from facet to facet as you move
-const MIRROR = 0.12, MIRROR_FACETS = 0.42;   // the works, and the other facets behind them: these a good deal further off
+const MIRROR = 0.12, MIRROR_FACETS = isTouch ? 0.42 : 0.2;   // the works, and the other facets behind them: these further off, but not so far that they crumble into
+// hundreds of tiny splinters, which run together into one restless texture
 
 const glass = {
   on: false, panes: null, works: null, facets: null, count: 0, uni: null, data: null, tex: null, stale: true,
@@ -636,13 +637,13 @@ const glass = {
       : 'float hash(float n) { return fract(sin(n * 127.1 + 3.7) * 43758.5453); }'}
       const vec3 LEAD = vec3(0.006, 0.005, 0.010);
       // exactly up to the edge of the mirror; along it a touch darker, so the cut is smooth on both sides
-      // (only remembered here and thrown away at the very end: after a discard many phones measure the neighbouring pixels at random)
-      bool outside = false; float line = 1.0;   // line: 0 on the very edge of the mirror, 1 inside
+      // (cover: how much of the pixel belongs to this mirror)
+      float cover = 1.0; float line = 1.0;   // line: 0 on the very edge of the mirror, 1 inside
       float seam() {
         vec3 px = cut / max(fwidth(cut), vec3(1e-6));
         float in_ = min(px.x, min(px.y, px.z));
-        ${isTouch ? '' : 'outside = in_ < -0.6;'}   // two mirrors overlap by half a pixel, so nothing ever shines through between them
-        ${isTouch ? 'line = smoothstep(0.5, 1.4, in_);' : ''}
+        ${isTouch ? '' : 'cover = clamp(in_ + 1.0, 0.0, 1.0);'}   // two mirrors overlap by a pixel, so nothing ever shines through between them; there the edge runs out smoothly (alphaToCoverage), without stairs that would crawl along it
+        line = smoothstep(${isTouch ? '0.5, 1.4' : '0.0, 1.1'}, in_);
         return smoothstep(0.0, 1.2, in_);
       }
       const float FINE = ${(isTouch ? 2.2 : FINE * 2).toFixed(3)};   // on phones the distance is calmer still
@@ -690,15 +691,15 @@ const glass = {
         g.instanceCount = 0;
         vertexShader = common + behindAll + vertexShader;
       }
-      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.uni, vertexShader, fragmentShader: 'layout(location = 0) out highp vec4 pc;\n' + seen + fragmentShader, side: THREE.DoubleSide }));
+      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.uni, vertexShader, fragmentShader: 'layout(location = 0) out highp vec4 pc;\n' + seen + fragmentShader, side: THREE.DoubleSide, alphaToCoverage: !isTouch }));
       m.frustumCulled = false; m.renderOrder = 1; m.visible = false;   // after the real works, so nothing is drawn that they cover
       m.userData.own = own;
       scene.add(m);
       return m;
     };
-    // phones: neighbouring mirrors meet in a hairline of one common colour, so it makes no difference which of the two wins
+    // neighbouring mirrors meet in a hairline of one common colour, so it makes no difference which of the two wins
     // a pixel there (that quarrel was a dotted line, black and white, running along every edge)
-    const lined = isTouch ? 'mix(vec3(0.03), col * mix(0.85, 1.0, max(edge, 1.0 - line)), line)' : 'col * mix(0.5, 1.0, edge)';
+    const lined = isTouch ? 'mix(vec3(0.03), col * mix(0.85, 1.0, max(edge, 1.0 - line)), line)' : 'mix(vec3(0.03), col * mix(0.6, 1.0, max(edge, 1.0 - line)), line)';
     // the other facets, cut into panes
     this.panes = make([0, 0, 0, 1, 0, 0, 0, 1, 0], `
       out vec3 share; out vec2 flat_; flat out int other; flat out float size; uniform float time;
@@ -723,7 +724,7 @@ const glass = {
       void main() {
         float edge = seam();
         // every facet is cut into triangles, some finer, some coarser; each shows a piece of a work, turned its own way
-        float n = 1.0 + floor(hash(float(other)) * ${isTouch ? '1.99' : '2.99'});   // larger panes on phones
+        float n = 1.0 + floor(hash(float(other)) * 1.99);   // never finer than that: small splinters glitter
         vec3 g = share * n, k = ${isTouch ? 'min(floor(clamp(share, 0.0, 1.0) * n), n - 1.0)' : 'floor(g)'}, f = g - k, w = max(fwidth(g), vec3(1e-6)), px = min(f, 1.0 - f) / w;
         edge = min(edge, max(smoothstep(0.0, 1.2, min(px.x, min(px.y, px.z))), smoothstep(0.08, 0.3, max(w.x, max(w.y, w.z)))));   // panes of a few pixels have no seams
         float id = float(other) * 61.0 + k.x * 7.0 + k.y * 53.0 + k.z * 19.0;
@@ -738,8 +739,7 @@ const glass = {
         float far = smoothstep(0.025, 0.09, max(w.x, max(w.y, w.z)));
         col = mix(col, mix(average(vec2(mod(work.x, grid.x), floor(work.x / grid.x))), vec3(0.16, 0.15, 0.17), 0.35), far);` : ''}
         col *= mix(0.72, 1.08, hash(id + 0.91)) * mix(0.82, 1.06, hash(float(mirror) + 0.5));   // every pane catches the light a little differently
-        ${isTouch ? '' : 'if (outside) discard;'}
-        pc = linearToOutputTexel(vec4(${lined}, 1.0));
+        pc = linearToOutputTexel(vec4(${lined}, cover));
       }`);
     // the works themselves
     this.works = make([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], `
@@ -751,8 +751,12 @@ const glass = {
         if (where.w < 0.5) { gl_Position = NOWHERE; return; }
         vec3 toEye = normalize(eye - where.xyz), right = normalize(cross(vec3(0.0, 1.0, 0.0), toEye)), up = cross(toEye, right);
         vec2 half_ = kind.xy + 0.08;
-        vec3 m = behind(where.xyz), p = behind(where.xyz + right * position.x * half_.x + up * position.y * half_.y);
-        at = position.xy * half_ / kind.xy + 0.5;
+        vec3 m = behind(where.xyz);
+        float away = distance(m, eye);
+        half_ *= smoothstep(1.6, 4.5, away);   // right in front of you it draws together instead of vanishing with a flash
+        half_ *= smoothstep(0.045, 0.075, length(kind.xy) / away);   // and very small ones, which would only glitter, are left out
+        vec3 p = behind(where.xyz + right * position.x * half_.x + up * position.y * half_.y);
+        at = position.xy * (kind.xy + 0.08) / kind.xy + 0.5;
         cut = inside(p);
         gl_Position = gone(m, length(half_) * 0.5) || distance(m, eye) < 1.6 ? NOWHERE : deep(projectionMatrix * viewMatrix * vec4(p, 1.0), 75.0, 330.0, 0.8);
       }`, `
@@ -762,9 +766,8 @@ const glass = {
         float edge = seam();
         vec2 dx = dFdx(at), dy = dFdy(at), rim = min(at, 1.0 - at) / max(fwidth(at), vec2(1e-6));
         vec3 col = piece(kind.z, clamp(at, 0.0, 1.0), dx, dy) * mix(0.82, 1.06, hash(float(mirror) + 0.5));
-        ${isTouch ? '' : 'if (outside) discard;'}
         col = mix(LEAD, col, smoothstep(-0.5, 0.5, min(rim.x, rim.y)));
-        pc = linearToOutputTexel(vec4(${lined}, 1.0));
+        pc = linearToOutputTexel(vec4(${lined}, cover));
       }`);
     if (isTouch) { const m = this.works.material; m.polygonOffset = true; m.polygonOffsetFactor = 0; m.polygonOffsetUnits = -8; }
     // for every picture anew: where the eye is, and which facets it can see
@@ -1079,7 +1082,7 @@ const CHAPTER_L = ({ en: ['Artworks', 'Workshop'], de: ['Kunstwerke', 'Werkstatt
 /* The journey goes through the site chapter by chapter: first the works themselves, then the stained glass, the architecture,
    the Kinetic Prizm, the exhibitions, the workshop, the drawings, and round again. Each chapter begins with infinity 3 and its name on the frame of the
    window; behind the window there are only the works of that chapter, first in the prism, then in a fractal, each time another
-   one: round, horizon, crystal. Whoever picks a theme in the bar, or comes from a page of the site, stays with that theme. */
+   one: horizon, round, crystal. Whoever picks a theme in the bar, or comes from a page of the site, stays with that theme. */
 const CHAPTERS = [
   { name: () => CHAPTER_L[0], fit: o => !isDrawing(o) && !has(o, 'ai') && !has(o, 'workshop') },   // the very first time it is the opening, with the name of the studio; every time round again "Artworks"
   { name: () => CAT_L[CATS.indexOf('stained')], fit: o => has(o, 'stained') },
@@ -1089,7 +1092,7 @@ const CHAPTERS = [
   { name: () => CHAPTER_L[1], fit: o => has(o, 'workshop') },
   { name: () => L.s.drawings, fit: o => isDrawing(o) }
 ];
-const CHAPTER_FORM = ['fractal', 'band', 'crystal'], CHAPTER_HOLD = 13;   // seconds the fractal stays whole
+const CHAPTER_FORM = ['band', 'fractal', 'crystal'], CHAPTER_HOLD = 13;   // seconds the fractal stays whole
 const chap = { on: false, n: 0, to: 0 };   // n: the chapter the space shows; to: the one whose works the chain holds
 const chapterWants = () => cat === 'all' && !onlyFrom;
 // only the works of this chapter are in the space, standing the closer together the fewer they are
@@ -1198,12 +1201,12 @@ function chapterEnd() {
   if (!stamp.done) stampEnd();
   for (const o of items) { o.nest = null; place(o, packed); }
 }
-const FIRST = { fractal: 'band', band: 'crystal' };   // after the opening: prism, round fractal, horizon, crystal; then by lot
+const FIRST = { band: 'fractal', fractal: 'crystal' };   // after the opening: prism, horizon, round fractal, crystal; then by lot
 function freeEnter(form) {
   free.form = form; free.t = 0; free.chain = null; free.over = 0;
   free.seen[form] = ++free.n;
-  const opened = nst.win && form === 'prism';   // just flown in through the window of the opening: from there it always goes on into the round fractal
-  free.next = opened ? 'fractal' : free.first && FIRST[form] || freeDraw(form);   // and the first time from there on in a fixed order
+  const opened = nst.win && form === 'prism';   // just flown in through the window of the opening: from there it always goes on into the horizon
+  free.next = opened ? 'band' : free.first && FIRST[form] || freeDraw(form);   // and the first time from there on in a fixed order
   free.first = opened || free.first && !!FIRST[form];
   if (chap.on) {
     free.next = form === 'prism' ? CHAPTER_FORM[chap.n && chap.n === CHAPTERS.length - 1 ? 1 : chap.n % 3] : 'inf3';
@@ -1350,7 +1353,8 @@ function chainStart(which) {
     if (which === 'inf3') {   // into the next chapter: the first work carries its name; the window stays closed until the chapter has taken its place
       nst.turned = false;
       free.to = 'prism'; free.pace = 0.7;
-      nst.last = nst.first + 8; nst.win = nst.mid = true; nst.open = 0; nst.within = 0; nst.live = true; nst.go = 1;
+      nst.last = nst.first + 4; nst.win = nst.mid = true;   // five frames in all: four works and the window
+      nst.open = 0; nst.within = 0; nst.live = true; nst.go = 1;
       stampFor(chap.on ? CHAPTERS[chap.to].name() : onlyFrom ? fromName(cat) : '');
     }
     if (which === 'inf1') {
@@ -1369,8 +1373,8 @@ function chainStart(which) {
 // the window in the middle of the journey: closed until the next chapter has taken its place, then it opens. over: time to be counted here
 function midTick(over, dt = over) {
   if (over && (free.over || nstFills(nstView(innerWidth, innerHeight), nst.first - Math.floor(nst.z)))) free.over += over;
-  if (!nst.turned) { if (free.over > 0.4) chapterTurn(); }
-  else nst.open = Math.min(1, nst.open + dt / 1.6);
+  if (!nst.turned) { if (free.over > 0.15) chapterTurn(); }
+  else nst.open = Math.min(1, nst.open + dt / 0.9);
 }
 // The space a chain set out from, still alive in its window: filmed by itself, as it was, into a picture of its own
 const past = { beat: 0, form: null, fr: 0, bd: 0, cr: 0, rt: null };
