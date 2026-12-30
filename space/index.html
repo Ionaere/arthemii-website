@@ -1074,12 +1074,12 @@ function freeDraw(after, not) {
   for (let i = 0; i < all.length; i++) { r -= w[i]; if (r <= 0) return all[i]; }
   return all[all.length - 1];
 }
+const CHAPTER_L = ({ en: ['Artworks', 'Workshop'], de: ['Kunstwerke', 'Werkstatt'], es: ['Obras', 'Taller'], fr: ['Œuvres', 'Atelier'], it: ['Opere', 'Laboratorio'],
+  ru: ['Работы', 'Мастерская'], ar: ['أعمال فنية', 'الورشة'], he: ['יצירות', 'סדנה'] })[T[LANG] ? LANG : 'en'] || ['Artworks', 'Workshop'];
 /* The journey goes through the site chapter by chapter: first the works themselves, then the stained glass, the architecture,
    the Kinetic Prizm, the exhibitions, the workshop, the drawings, and round again. Each chapter begins with infinity 3 and its name on the frame of the
    window; behind the window there are only the works of that chapter, first in the prism, then in a fractal, each time another
    one: round, horizon, crystal. Whoever picks a theme in the bar, or comes from a page of the site, stays with that theme. */
-const CHAPTER_L = ({ en: ['Artworks', 'Workshop'], de: ['Kunstwerke', 'Werkstatt'], es: ['Obras', 'Taller'], fr: ['Œuvres', 'Atelier'], it: ['Opere', 'Laboratorio'],
-  ru: ['Работы', 'Мастерская'], ar: ['أعمال فنية', 'الورشة'], he: ['יצירות', 'סדנה'] })[T[LANG] ? LANG : 'en'] || ['Artworks', 'Workshop'];
 const CHAPTERS = [
   { name: () => CHAPTER_L[0], fit: o => !isDrawing(o) && !has(o, 'ai') && !has(o, 'workshop') },   // the very first time it is the opening, with the name of the studio; every time round again "Artworks"
   { name: () => CAT_L[CATS.indexOf('stained')], fit: o => has(o, 'stained') },
