@@ -132,7 +132,7 @@
 <div class="ui err" id="err"><p id="errTxt"></p></div>
 
 <!-- small pictures of all the works on one sheet: with them the prism is alive from the first moment (made by _tools/space_thumbs.py) -->
-<link rel="preload" as="image" type="image/webp" href="/space/thumbs.webp?v=9f58d840" crossorigin fetchpriority="high">
+<link rel="preload" as="image" type="image/webp" href="/space/thumbs.webp?v=238b44f0" crossorigin fetchpriority="high">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
 </script>
@@ -1074,15 +1074,19 @@ function freeDraw(after, not) {
   for (let i = 0; i < all.length; i++) { r -= w[i]; if (r <= 0) return all[i]; }
   return all[all.length - 1];
 }
-/* The journey goes through the site chapter by chapter: first the works themselves, then the stained glass, the Kinetic Prizm,
-   the architecture, the drawings, and round again. Each chapter begins with infinity 3 and its name on the frame of the
+/* The journey goes through the site chapter by chapter: first the works themselves, then the stained glass, the architecture,
+   the Kinetic Prizm, the exhibitions, the workshop, the drawings, and round again. Each chapter begins with infinity 3 and its name on the frame of the
    window; behind the window there are only the works of that chapter, first in the prism, then in a fractal, each time another
    one: round, horizon, crystal. Whoever picks a theme in the bar, or comes from a page of the site, stays with that theme. */
+const CHAPTER_L = ({ en: ['Artworks', 'Workshop'], de: ['Kunstwerke', 'Werkstatt'], es: ['Obras', 'Taller'], fr: ['Œuvres', 'Atelier'], it: ['Opere', 'Laboratorio'],
+  ru: ['Работы', 'Мастерская'], ar: ['أعمال فنية', 'الورشة'], he: ['יצירות', 'סדנה'] })[T[LANG] ? LANG : 'en'] || ['Artworks', 'Workshop'];
 const CHAPTERS = [
-  { name: () => 'Ionaere Studio', fit: o => !isDrawing(o) && !has(o, 'ai') },
+  { name: () => CHAPTER_L[0], fit: o => !isDrawing(o) && !has(o, 'ai') && !has(o, 'workshop') },   // the very first time it is the opening, with the name of the studio; every time round again "Artworks"
   { name: () => CAT_L[CATS.indexOf('stained')], fit: o => has(o, 'stained') },
-  { name: () => 'Kinetic Prizm', fit: o => has(o, 'prisms') && !/falling shadows/i.test(o.t || '') },
   { name: () => CAT_L[CATS.indexOf('ai-arch')], fit: o => has(o, 'ai-arch') },
+  { name: () => 'Kinetic Prizm', fit: o => has(o, 'prisms') && !/falling shadows/i.test(o.t || '') },
+  { name: () => L.s.exhibitions, fit: o => has(o, 'exhibitions') },
+  { name: () => CHAPTER_L[1], fit: o => has(o, 'workshop') },
   { name: () => L.s.drawings, fit: o => isDrawing(o) }
 ];
 const CHAPTER_FORM = ['fractal', 'band', 'crystal'], CHAPTER_HOLD = 13;   // seconds the fractal stays whole
@@ -1202,7 +1206,7 @@ function freeEnter(form) {
   free.next = opened ? 'fractal' : free.first && FIRST[form] || freeDraw(form);   // and the first time from there on in a fixed order
   free.first = opened || free.first && !!FIRST[form];
   if (chap.on) {
-    free.next = form === 'prism' ? CHAPTER_FORM[chap.n % 3] : 'inf3';
+    free.next = form === 'prism' ? CHAPTER_FORM[chap.n && chap.n === CHAPTERS.length - 1 ? 1 : chap.n % 3] : 'inf3';
     if (form !== 'prism') chap.to = (chap.n + 1) % CHAPTERS.length;
   }
   // the prism stays only half as long as the others, and turns into the rings more quickly, too
