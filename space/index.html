@@ -1208,7 +1208,8 @@ function freeEnter(form) {
   // the prism stays only half as long as the others, and turns into the rings more quickly, too
   free.hold = form === 'kaleido' ? 0 : freeVary(FREE_HOLD, 4, 20) * (form === 'prism' ? 0.5 : 1);
   free.flow = freeFlow(form, free.next) * (form === 'kaleido' || free.next === 'kaleido' ? 1 : freeVary(1, 0.55, 1.6)) * (form === 'prism' && (free.next === 'fractal' || free.next === 'band') ? 0.6 : 1);
-  if (chap.on && form !== 'prism') free.hold = CHAPTER_HOLD;
+  if (chap.on && form !== 'prism') free.hold = free.brief ? 0 : CHAPTER_HOLD;   // right after the opening the next window sets out at once: it is far away and takes about three seconds to come into sight
+  free.brief = opened;
   // after the opening the prism is clear for about two seconds, counted from when you are fully inside; then the fractal is already closing in from the edges
   free.soon = opened;
   if (opened) { free.hold = Math.max(0.6, 1.4 - nst.within); free.flow = 5.2; }   // time to look around before the fractal closes in
@@ -1324,7 +1325,8 @@ function freeTick(dt) {
       if (works.cur || works.deep) chainStart(b);
       else if (free.t > free.hold + 20) { free.next = a === 'prism' ? 'fractal' : 'prism'; free.flow = freeFlow(a, free.next); free.t = free.hold; }   // no works came: on without them
     }
-  } else if (free.t >= free.hold + free.flow) {
+  } else if (free.brief && chap.on && free.t > 1 && free.t < free.hold + free.flow) nstStart((chap.n + 1) % CHAPTERS.length);   // the works of the next window are fetched already now, so that it need not wait for them
+  else if (free.t >= free.hold + free.flow) {
     if (a === 'kaleido') free.peak = FREE_GLIMPSE;
     freeEnter(b);
   }
@@ -2905,13 +2907,13 @@ async function nstLoad(run) {
   for (let i = 0; set.length < NST_SET; i++) set.push(set[i]);
   if (!nst.deep) { nst.deep = set; if (!chap.on) nstLoad(run); } else nst.next = set;
 }
-function nstStart() {
-  const theme = chap.on ? 'chapter' + chap.to : cat;
+function nstStart(to = chap.to) {
+  const theme = chap.on ? 'chapter' + to : cat;
   if (nst.cat === theme) return;   // coming back: it goes on from where it was
   nst.cat = theme; nst.run++;
   nstDrop(nst.deep); nstDrop(nst.near); nstDrop(nst.next);
   nst.deep = nst.near = nst.next = null; nst.at = -1e9; nst.z = 0; nst.stay = 0; nst.show = 0; nst.n = 0;
-  nst.list = cascadeWorks(chap.on ? CHAPTERS[chap.to].fit : null);
+  nst.list = cascadeWorks(chap.on ? CHAPTERS[to].fit : null);
   nstLoad(nst.run);
 }
 // where everything stands now, for a picture w x h: the point fallen towards (f, as a share of the work's half size) and its place on the screen
