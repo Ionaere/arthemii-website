@@ -3012,11 +3012,12 @@ function nstTick(dt) {
 /* The name on the opening of the site, like the title on a cover: "Ionaere Studio" stands high on the screen, across
    almost its whole width from the first moment, and comes out of the dark together with the works: first as fine signs, then
    with the light. In the end it flies past over the edge of the screen. In every later chapter the name is written on the
-   first work that comes flying, belongs to that work and comes closer with it. The window you fly in through carries no name. */
+   first work that comes flying, belongs to that work and comes closer with it. Under each of these names, on the right, stands small "Ionaere Studio". The window you fly in through carries no name. */
 // Coming from a page of the site, the work carries the name of that page instead: Architecture, Drawings, the title of the work.
-const stamp = { name: INTRO && !FROM ? 'IONAERE STUDIO' : '', tex: null, asked: false, done: false, gl: null, tall: 1, cap: 0.06, seated: false, bright: 0, from: -1, mids: null, count: 0 };
+const stamp = { name: INTRO && !FROM ? 'IONAERE STUDIO' : '', tex: null, asked: false, done: false, gl: null, tall: 1, cap: 0.06, seated: false, bright: 0, from: -1, mids: null, count: 0, subs: null, low: 0 };
 const STAMP_LETTERS = 48, STAMP_NARROW = 0.76;   // the letters start this much closer together and drift slowly apart, to the full width
 const STAMP_FY = 0.1;
+const STUDIO = 'IONAERE STUDIO';   // stands small under every other name, at its right end
 // the name's place on a work with the half size h, in front of which hangs one with the half height inner: half width of the row, height of its middle
 function stampRow(h, inner) {
   const gap = (1 - STAMP_FY) * (h[1] - NST_S * inner), full = h[0] * 0.97, fits = 0.5 * gap / (2 * stamp.cap), wide = Math.min(full, Math.max(0.82 * full, fits));   // it always runs across the work, even if it then touches the one in front
@@ -3076,10 +3077,10 @@ function stampFor(name) {   // the name of the next chapter
   stampEnd();
   stamp.name = (name || '').toLocaleUpperCase(LANG); stamp.asked = stamp.done = stamp.seated = false; stamp.from = -1;
 }
-// red: the letters; green: their wide soft shadow
+// red: the letters; green: their wide soft shadow; blue: the name of the studio below them on the right
 function stampTex() {
   const lines = [stamp.name], size = 200, joined = /[\u0590-\u08ff]/.test(stamp.name), c = document.createElement('canvas'), g = c.getContext('2d');
-  c.width = 2048; c.height = 400;
+  c.width = 2048; c.height = 560;
   g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);   // opaque, or the soft edges of the shadow would turn hard
   g.textBaseline = 'alphabetic'; g.globalCompositeOperation = 'lighter';
   const gap = size * 0.36;
@@ -3101,11 +3102,33 @@ function stampTex() {
     for (const ch of text) { if (i < STAMP_LETTERS) stamp.mids[i++].set((x + g.measureText(ch).width / 2) / 2048, (x + g.measureText(ch).width + gap * fit / 2) / 2048); g.fillText(ch, x + dx, y); g.strokeText(ch, x + dx, y); x += g.measureText(ch).width + gap * fit; }
   });
   write(0, '#f00');
+  // the studio's name ends where the name above it ends, and drifts apart in the same way
+  const long = wide(stamp.name, fit), below = stamp.name !== STUDIO, phone = innerWidth < innerHeight;
+  stamp.subs = Array.from({ length: STUDIO.length }, () => new THREE.Vector2());
+  font(1);
+  let span = -gap;   // its length at full size
+  for (const ch of STUDIO) span += g.measureText(ch).width + gap;
+  const one = g.measureText('E').actualBoundingBoxAscent;
+  const small = Math.min(Math.min(phone ? 58 : 46, Math.max(0.3 * cap, phone ? 50 : 34)) / one, (phone ? 0.8 : 0.62) * long / span), subCap = one * small;
+  const under = (dx, color) => {
+    font(small);
+    const y = c.height / 2 + cap / 2 + 2.05 * subCap;
+    let x = 1024 + long / 2 - span * small, i = 0;
+    g.fillStyle = g.strokeStyle = color; g.lineWidth = 0.5;
+    for (const ch of STUDIO) {
+      const w = g.measureText(ch).width;
+      stamp.subs[i++].set((x + w / 2) / 2048, (x + w + gap * small / 2) / 2048);
+      g.fillText(ch, x + dx, y); g.strokeText(ch, x + dx, y);
+      x += w + gap * small;
+    }
+  };
+  if (below) under(0, '#00f');
   g.shadowOffsetX = 4096;   // only the shadows fall onto the canvas
-  g.shadowColor = '#0f0'; g.shadowBlur = 56; write(-4096, '#0f0'); write(-4096, '#0f0');
+  g.shadowColor = '#0f0'; g.shadowBlur = 56; font(fit); write(-4096, '#0f0'); write(-4096, '#0f0');
+  if (below) { g.shadowBlur = 34; under(-4096, '#0f0'); under(-4096, '#0f0'); }
   const t = new THREE.CanvasTexture(c);
   t.anisotropy = 4;
-  stamp.tall = c.height / c.width; stamp.cap = cap / c.width;
+  stamp.tall = c.height / c.width; stamp.cap = cap / c.width; stamp.low = (cap / 2 + (below ? 2.05 * subCap : 0)) / c.width;   // low: from the middle of the name down to its last line
   return t;
 }
 // The very beginning: the works come out of the dark, from the window outwards, and while they do, fine signs run over
@@ -3154,13 +3177,14 @@ function stampDraw(film = false) {   // film: into a picture of the chain, not o
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         tx: { value: stamp.tex }, film: { value: 0 }, v: { value: new THREE.Vector2() }, m: { value: new THREE.Vector2() },
-        f: { value: new THREE.Vector2() }, h: { value: new THREE.Vector2() }, row: { value: new THREE.Vector3() }, px: { value: 1 }, time: { value: 0 }, on: { value: 0 }, pen: { value: 0 }, code: { value: 1 }, codeT: { value: 0 }, signs: { value: null }, mid: { value: new THREE.Vector3() }, cell: { value: 7 }, spread: { value: 1 }, count: { value: 0 }, mids: { value: stamp.mids }, paper: { value: 0 }, shade: { value: 0.64 }
+        f: { value: new THREE.Vector2() }, h: { value: new THREE.Vector2() }, row: { value: new THREE.Vector3() }, px: { value: 1 }, time: { value: 0 }, on: { value: 0 }, pen: { value: 0 }, code: { value: 1 }, codeT: { value: 0 }, signs: { value: null }, mid: { value: new THREE.Vector3() }, cell: { value: 7 }, spread: { value: 1 }, count: { value: 0 }, mids: { value: stamp.mids }, subs: { value: stamp.subs }, paper: { value: 0 }, shade: { value: 0.64 }
       },
       vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         uniform sampler2D tx; uniform float film; uniform vec2 v; uniform vec2 m; uniform vec2 f; uniform vec2 h; uniform vec3 row; uniform float px; uniform float time; uniform float on;
         uniform float pen; uniform float paper; uniform float shade;   // pen: how far the name is written; paper: 1 on a light picture, there the name is dark
         uniform float spread; uniform int count; uniform vec2 mids[${STAMP_LETTERS}];   // how far the letters have drifted apart (1: all the way)
+        uniform vec2 subs[${STUDIO.length}];   // the same for the studio's name below
         uniform float code; uniform float codeT; uniform sampler2D signs; uniform vec3 mid; uniform float cell;   // the opening: how far it has come, its time, its signs; the middle of the depth and the unit there; size of a sign
         float hash(vec2 a) { vec3 q = fract(vec3(a.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
         vec3 tone(vec3 c) { return film > 0.5 ? pow(c, vec3(2.2)) : c; }
@@ -3172,11 +3196,12 @@ function stampDraw(film = false) {   // film: into a picture of the chain, not o
           vec2 uv = t / row.xy * 0.5 + 0.5;
           uv.x = 0.5 + (uv.x - 0.5) / spread;
           if (uv.x <= 0.0 || uv.x >= 1.0) discard;
-          vec2 dx = vec2(px * 0.5 / row.x, 0.0), dy = vec2(0.0, px * 0.5 / row.y), k = textureGrad(tx, uv, dx, dy).rg;
+          vec2 dx = vec2(px * 0.5 / row.x, 0.0), dy = vec2(0.0, px * 0.5 / row.y), k = textureGrad(tx, uv, dx, dy).rg; float low = 0.0;
           // only the space between the letters grows, each letter keeps its shape
           for (int i = 0; i < count; i++) if (uv.x < mids[i].y || i == count - 1) { k.r = textureGrad(tx, vec2(mids[i].x + (uv.x - mids[i].x) * spread, uv.y), dx, dy).r; break; }
+          if (uv.y < 0.5) for (int i = 0; i < ${STUDIO.length}; i++) if (uv.x < subs[i].y || i == ${STUDIO.length - 1}) { low = textureGrad(tx, vec2(subs[i].x + (uv.x - subs[i].x) * spread, uv.y), dx, dy).b; break; }
           float far = clamp(1.4 - row.x / px / 420.0, 0.0, 1.0);               // 1: the name is small, its hairlines need help
-          float ink = min(1.0, k.r * (1.0 + 1.9 * far));
+          float ink = min(1.0, max(k.r * (1.0 + 1.9 * far), low * (1.0 + 1.4 * clamp(1.4 - row.x / px / 800.0, 0.0, 1.0))));
           // it writes itself from left to right; where it is being written, it glows in the colours of the glass
           float edge = pen * 1.25 - uv.x - 0.03 * uv.y, there = smoothstep(0.0, 0.05, edge), tip = there * exp(-max(edge, 0.0) * 9.0) * (1.0 - smoothstep(0.85, 1.0, pen));
           float dawn = code < 1.0 ? smoothstep(0.0, 1.0, (code - 0.10 - 0.03 * min(length((gl_FragCoord.xy - mid.xy) / mid.z), 2.5)) / 0.62) : 1.0;   // the same light as on the works
@@ -3214,7 +3239,7 @@ function stampDraw(film = false) {   // film: into a picture of the chain, not o
     k = 2 / W / (1 + 0.008 * (nst.t - stamp.from)) * Math.pow(NST_S, near);
     V.vx = W / 2; V.vy = H / 2; V.fx = V.fy = 0; e = 1;
   }
-  if (e > 0 && V.vy + (high - 2 * stamp.cap * wide - V.fy * h[1]) / k > H * 1.15) { stampEnd(); return; }   // out over the edge of the screen
+  if (e > 0 && V.vy + (high - wide * Math.max(2 * stamp.cap, 2 * stamp.low + 0.02) - V.fy * h[1]) / k > H * 1.15) { stampEnd(); return; }   // out over the edge of the screen
   u.film.value = film ? 1 : 0; u.v.value.set(V.vx, V.vy); u.m.value.set(Math.cos(a) * k, Math.sin(a) * k);
   u.f.value.set(V.fx, V.fy); u.h.value.fromArray(h); u.row.value.set(wide, wide * stamp.tall, high); u.px.value = k;
   u.paper.value = nst.mid && stamp.bright > 0.6 ? 1 : 0; u.shade.value = nst.mid ? 0.6 + 0.25 * smooth(0.4, 0.8, stamp.bright) : 0.75;
