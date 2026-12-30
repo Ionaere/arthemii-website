@@ -578,6 +578,64 @@ const DEEP = 170, REST = 0.5;
 // still. Drawn close to you the facets show the works you fly past large, and they run from facet to facet as you move
 const MIRROR = 0.12, MIRROR_FACETS = 0.42;   // the works, and the other facets behind them: these a good deal further off
 
+/* The prism is of bent glass: no edge in it is straight, they all run in arcs. The facets are drawn on a picture of their own, and
+   that is laid behind the works, bent. The bends belong to the directions round you, not to the screen: turning, you look along them,
+   and they sway very slowly. What the glass shows bends with it; the works themselves hang before it as they are. */
+const BENT = 1.06;   // the picture reaches this much further than the view, so there is something to bend in from the edge
+const bent = {
+  scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(), rt: null, quad: null,
+  // the scene as cam sees it, into a picture (or onto the screen: null)
+  shoot(target, cam) {
+    const q = this.quad, on = glass.on && glass.panes.visible;
+    if (q) q.visible = on;
+    if (on) {
+      renderer.getDrawingBufferSize(size2);
+      const V = target ? target.viewport : null, w = V ? V.z : size2.x, h = V ? V.w : size2.y, W = Math.ceil(w * BENT), H = Math.ceil(h * BENT);
+      if (!this.rt) {
+        this.rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4 });
+        this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+          uniforms: { t: { value: null }, part: { value: new THREE.Vector2() }, look: { value: new THREE.Vector4() }, round: { value: new THREE.Matrix3() }, time: { value: 0 } },
+          vertexShader: 'varying vec2 at; void main() { at = position.xy; gl_Position = vec4(position.xy, 1.0, 1.0); }',
+          fragmentShader: `
+            varying vec2 at; uniform sampler2D t; uniform vec2 part; uniform vec4 look; uniform mat3 round; uniform float time;
+            void main() {
+              vec3 d = normalize(round * vec3((at + look.zw) / look.xy, -1.0));
+              float s = time * 0.06;
+              // long bends for the big facets, shorter ones for the pieces in them
+              d += 0.082 * vec3(sin(dot(d, vec3(1.1, 6.6, 2.3)) + 0.7 + s), sin(dot(d, vec3(6.1, -1.2, 3.4)) + 2.1 - s), sin(dot(d, vec3(2.7, 5.2, -4.8)) + 4.0 + s))
+                 + 0.016 * vec3(sin(dot(d, vec3(4.0, 17.0, -9.0)) + 1.9 - s), sin(dot(d, vec3(16.0, 5.0, 8.0)) + 5.2 + s), sin(dot(d, vec3(-8.0, 14.0, 11.0)) + 0.4 - s));
+              vec3 v = d * round;
+              vec2 p = (look.xy * v.xy / max(-v.z, 0.05) - look.zw) / ${BENT.toFixed(3)};
+              p = 1.0 - abs(1.0 - abs(0.5 + 0.5 * p));   // beyond the edge it is mirrored
+              gl_FragColor = vec4(texture2D(t, clamp(p, 0.002, 0.998) * part).rgb, 1.0);
+              #include <colorspace_fragment>
+            }`,
+          depthTest: false, depthWrite: false, toneMapped: false
+        }));
+        this.quad.frustumCulled = false; this.quad.renderOrder = -5;
+        scene.add(this.quad);
+      }
+      const rt = this.rt;
+      if (rt.width < W || rt.height < H || target === null && (rt.width > W * 1.5 && rt.height > H * 1.5)) rt.setSize(Math.max(W, rt.width), Math.max(H, rt.height));
+      rt.viewport.set(0, 0, W, H); rt.scissor.set(0, 0, W, H); rt.scissorTest = true;
+      if (target && target.scissorTest) {   // only a piece of the picture is wanted
+        const S = target.scissor, m = 0.16 * Math.min(w, h), x = Math.max(0, S.x - m + (W - w) / 2), y = Math.max(0, S.y - m + (H - h) / 2);
+        rt.scissor.set(Math.floor(x), Math.floor(y), Math.ceil(Math.min(W - x, S.z + 2 * m)), Math.ceil(Math.min(H - y, S.w + 2 * m)));
+      }
+      const c = this.cam, e = c.projectionMatrix.copy(cam.projectionMatrix).elements, u = this.quad.material.uniforms;
+      cam.updateMatrixWorld();
+      u.look.value.set(e[0], e[5], e[8], e[9]);
+      for (const i of [0, 4, 8, 12, 1, 5, 9, 13]) e[i] /= BENT;
+      c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
+      cam.matrixWorld.decompose(c.position, c.quaternion, c.scale);
+      u.round.value.setFromMatrix4(cam.matrixWorld); u.t.value = rt.texture; u.part.value.set(W / rt.width, H / rt.height); u.time.value = performance.now() / 1000 % 6283.185;
+      this.quad.visible = true;
+      renderer.setRenderTarget(rt); renderer.render(this.scene, c);
+    }
+    renderer.setRenderTarget(target); renderer.render(scene, cam);
+  }
+};
+const size2 = new THREE.Vector2();
 const glass = {
   on: false, panes: null, works: null, facets: null, count: 0, uni: null, data: null, tex: null, stale: true,
   build() {
@@ -693,7 +751,7 @@ const glass = {
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.uni, vertexShader, fragmentShader: 'layout(location = 0) out highp vec4 pc;\n' + seen + fragmentShader, side: THREE.DoubleSide }));
       m.frustumCulled = false; m.renderOrder = 1; m.visible = false;   // after the real works, so nothing is drawn that they cover
       m.userData.own = own;
-      scene.add(m);
+      bent.scene.add(m);
       return m;
     };
     // phones: neighbouring mirrors meet in a hairline of one common colour, so it makes no difference which of the two wins
@@ -819,7 +877,7 @@ const glass = {
       eye.setFromMatrixPosition(camera.matrixWorld);
       // as wide as the widest picture taken from here
       const half = a => Math.tan(THREE.MathUtils.degToRad(a) / 2), wide = kalLike(mode) ? past.form ? 1 : lens() : 0, h = half(camera.fov) + (half(KAL_FOV) - half(camera.fov)) * wide;
-      see.fov = THREE.MathUtils.radToDeg(2 * Math.atan(h * 1.03)); see.aspect = camera.aspect; see.near = NEAR; see.far = 420; see.updateProjectionMatrix();
+      see.fov = THREE.MathUtils.radToDeg(2 * Math.atan(h * 1.03 * BENT)); see.aspect = camera.aspect; see.near = NEAR; see.far = 420; see.updateProjectionMatrix();
       frustum.setFromProjectionMatrix(m4.multiplyMatrices(see.projectionMatrix, camera.matrixWorldInverse));
       const tall = innerHeight * pr / (2 * h), D = this.data;
       const open = mesh => { const own = mesh.userData.own, s = own.sets[own.at = (own.at + 1) % 3]; mesh.geometry = s.g; return { s, a: s.b.array, x: s.g.index.array, v: 0, i: 0 }; };
@@ -1079,7 +1137,7 @@ const CHAPTER_L = ({ en: ['Artworks', 'Workshop'], de: ['Kunstwerke', 'Werkstatt
 /* The journey goes through the site chapter by chapter: first the works themselves, then the stained glass, the architecture,
    the Kinetic Prizm, the exhibitions, the workshop, the drawings, and round again. Each chapter begins with infinity 3 and its name on the frame of the
    window; behind the window there are only the works of that chapter, first in the prism, then in a fractal, each time another
-   one: round, horizon, crystal. Whoever picks a theme in the bar, or comes from a page of the site, stays with that theme. */
+   one: horizon, round, crystal. Whoever picks a theme in the bar, or comes from a page of the site, stays with that theme. */
 const CHAPTERS = [
   { name: () => CHAPTER_L[0], fit: o => !isDrawing(o) && !has(o, 'ai') && !has(o, 'workshop') },   // the very first time it is the opening, with the name of the studio; every time round again "Artworks"
   { name: () => CAT_L[CATS.indexOf('stained')], fit: o => has(o, 'stained') },
@@ -1089,7 +1147,7 @@ const CHAPTERS = [
   { name: () => CHAPTER_L[1], fit: o => has(o, 'workshop') },
   { name: () => L.s.drawings, fit: o => isDrawing(o) }
 ];
-const CHAPTER_FORM = ['fractal', 'band', 'crystal'], CHAPTER_HOLD = 13;   // seconds the fractal stays whole
+const CHAPTER_FORM = ['band', 'fractal', 'crystal'], CHAPTER_HOLD = 13;   // seconds the fractal stays whole
 const chap = { on: false, n: 0, to: 0 };   // n: the chapter the space shows; to: the one whose works the chain holds
 const chapterWants = () => cat === 'all' && !onlyFrom;
 // only the works of this chapter are in the space, standing the closer together the fewer they are
@@ -1198,12 +1256,12 @@ function chapterEnd() {
   if (!stamp.done) stampEnd();
   for (const o of items) { o.nest = null; place(o, packed); }
 }
-const FIRST = { fractal: 'band', band: 'crystal' };   // after the opening: prism, round fractal, horizon, crystal; then by lot
+const FIRST = { band: 'fractal', fractal: 'crystal' };   // after the opening: prism, horizon, round fractal, crystal; then by lot
 function freeEnter(form) {
   free.form = form; free.t = 0; free.chain = null; free.over = 0;
   free.seen[form] = ++free.n;
-  const opened = nst.win && form === 'prism';   // just flown in through the window of the opening: from there it always goes on into the round fractal
-  free.next = opened ? 'fractal' : free.first && FIRST[form] || freeDraw(form);   // and the first time from there on in a fixed order
+  const opened = nst.win && form === 'prism';   // just flown in through the window of the opening: from there it always goes on into the horizon
+  free.next = opened ? 'band' : free.first && FIRST[form] || freeDraw(form);   // and the first time from there on in a fixed order
   free.first = opened || free.first && !!FIRST[form];
   if (chap.on) {
     free.next = form === 'prism' ? CHAPTER_FORM[chap.n && chap.n === CHAPTERS.length - 1 ? 1 : chap.n % 3] : 'inf3';
@@ -1471,6 +1529,9 @@ function freeMirrors(w, h) {
 // The tube turns very slowly, and the triangle inside turns the other way, so the pattern keeps changing.
 const KAL_SEG = 16;          // slices of the rosette (an even number)
 const KAL_IN = isTouch ? 0.15 : 0.12;  // inradius of the triangle, as a share of the shorter side of the screen (a bit larger on phones)
+const KAL_SWING = 0.42, KAL_BOW = 0.034;   // how far the mirrors are bent: the slices (radians), the triangles (share of the shorter side)
+const kalSwing = (x, y, m, k) => { const a = k * KAL_SWING * Math.sin(Math.hypot(x, y) / m * 5.2), c = Math.cos(a), s = Math.sin(a); return [c * x - s * y, s * x + c * y]; };
+const kalBow = (x, y, m, k) => [x + k * KAL_BOW * m * Math.sin(y / m * 8.5 + 0.6), y + k * KAL_BOW * m * Math.sin(x / m * 8.5 + 2.2)];
 const KAL_TURN = 0.018;      // radians per second (the whole rosette)
 const KAL_SPIN = -0.035;     // radians per second (the triangle inside it)
 const KAL_FOV = 100;         // the wider lens that films the picture of the works
@@ -1484,6 +1545,7 @@ const kalSize = new THREE.Vector2();
 // than the one inside it. New facets grow out of the edge of the clear triangle as thin slivers and open outwards
 // without end, so nothing is ever cross-faded.
 const CR_IN = isTouch ? 0.3 : 0.27;   // inradius of the clear triangle, as a share of the shorter side of the screen
+const CR_BOW = 3.4;          // how round the sides of the triangles are: the smaller, the rounder
 const CR_GROW = 1.6;         // each triangle is this much larger than the one inside it
 const CR_TWIST = 0.26;       // and turned by so much (radians)
 const CR_LEVEL = 8;          // seconds for a triangle to grow into the next one
@@ -1591,13 +1653,16 @@ function ensureKal() {
           return vec2(sin(ph), cos(ph2)) * a;
         }
         vec2 slide(vec2 p, vec2 n, float d) { return p - 2.0 * min(dot(p, n) + d, 0.0) * n; }
+        // bent mirrors: the slices of the rosette swing in arcs, and so do the sides of the triangles in them
+        vec2 swing(vec2 p, float k) { return turn(p, k * ${KAL_SWING.toFixed(3)} * sin(length(p) / min(res.x, res.y) * 5.2)); }
+        vec2 bowed(vec2 p, float k) { float m = min(res.x, res.y); return p + k * ${KAL_BOW.toFixed(4)} * m * vec2(sin(p.y / m * 8.5 + 0.6), sin(p.x / m * 8.5 + 2.2)); }
         // freestyle: the picture seen in the kaleidoscope's mirrors, wherever they have got to (p is measured from the middle)
         vec3 mirrors(vec2 p) {
           float n = 0.0;
           if (kk > 0.0) {
-            p = turn(p, -rot);
+            p = turn(swing(p, kk), -rot);
             ${FREE_N.map((v, i) => `p = slide(p, vec2(${v[0].toFixed(7)}, ${v[1].toFixed(7)}), md[${i}]);`).join(' ')}
-            p = turn(p, -spin);
+            p = bowed(turn(p, -spin), kk);
             for (int i = 0; i < 64; i++) {
               float d0 = dot(p, N0) - r, d1 = dot(p, N1) - r, d2 = dot(p, N2) - r;
               float mm = max(d0, max(d1, d2));
@@ -1616,6 +1681,10 @@ function ensureKal() {
           float b = floor((atan(p.y, p.x) - a) / T + 0.5) * T + a, c = cos(b), s = sin(b);
           return vec4(c * p.x + s * p.y, c * p.y - s * p.x, c, s);
         }
+        // its sides are bowed: each is a piece of a circle through its two corners. bow: the size of the triangle on whose side q lies; edge: how far out that side is there
+        const float BOW = ${CR_BOW.toFixed(2)};
+        float bow(vec4 q) { return (BOW * q.x + sqrt(BOW * BOW * q.x * q.x + (2.0 * BOW + 4.0) * dot(q.xy, q.xy))) / (2.0 * BOW + 4.0); }
+        float edge(vec4 q, float size) { return sqrt(max(0.0, size * size * (BOW * BOW + 2.0 * BOW + 4.0) - q.y * q.y)) - BOW * size; }
         // freestyle: what the fractal or the horizon show at this place of the screen
         vec3 rings(vec2 at) {
           float m = min(res.x, res.y);
@@ -1643,21 +1712,21 @@ function ensureKal() {
         vec3 look(vec2 uv) { return frac > 1.5 && fk > 0.0 ? rings(uv * res) : tex(uv); }
         vec3 wrapped(vec2 uv) { return look(1.0 - abs(1.0 - mod(uv, 2.0))); }
         vec3 stone(vec2 p, vec2 F) {
-          if (side(p, crA).x <= cr) return look((p + F) / res);
+          if (bow(side(p, crA)) <= cr) return look((p + F) / res);
           float inner = cr, m = min(res.x, res.y), age = crPh;
           for (int i = 0; i < 12; i++) {
             float outer = cr * pow(${CR_GROW.toFixed(3)}, age);
-            if (side(p, crA + ${CR_TWIST.toFixed(3)} * age).x <= outer) break;
+            if (bow(side(p, crA + ${CR_TWIST.toFixed(3)} * age)) <= outer) break;
             inner = outer; age += 1.0;
           }
           vec4 f = side(p, crA + ${CR_TWIST.toFixed(3)} * max(0.0, age - 1.0));
-          float k = pow(${CR_SHRINK.toFixed(3)}, age), u = (2.0 * inner - f.x) * k, v = f.y * k;
+          float k = pow(${CR_SHRINK.toFixed(3)}, age), rim = edge(f, inner), u = (2.0 * rim - f.x) * k, v = f.y * k;
           vec2 q = vec2(u * f.z - v * f.w, u * f.w + v * f.z);
           // glass bends each colour a little differently
           float g = 0.0005 * min(age, 2.0);
           vec3 c = wrapped((q + F) / res);
           if (fk <= 0.0) c = vec3(wrapped((q * (1.0 - g) + F) / res).r, c.g, wrapped((q * (1.0 + g) + F) / res).b);
-          float grown = min(1.0, age * 3.0), d = max(f.x - inner, 0.0);
+          float grown = min(1.0, age * 3.0), d = max(f.x - rim, 0.0);
           c *= (1.0 + 0.16 * grown * (f.z * -0.42 + f.w * 0.91)) * pow(0.97, age);   // light from above
           float px = max(1.0, m / 900.0);
           return c + (0.2 * (1.0 - smoothstep(0.6 * px, 1.8 * px, d)) + 0.05 * exp(-d / (m * 0.01))) * grown;   // the cut edge
@@ -1689,12 +1758,12 @@ function ensureKal() {
             gl_FragColor = vec4(mix(straight, ring, smoothstep(r * 0.9, r * 1.12, rho)), 1.0);
           } else {
             vec2 c0 = gl_FragCoord.xy - 0.5 * res;
-            vec2 p = turn(c0, -rot);
+            vec2 p = turn(swing(c0, 1.0), -rot);
             // the rosette: fold the angle into one slice, every second slice mirrored
             float w = 6.2831853 / ${KAL_SEG.toFixed(1)};
             float a = mod(atan(p.y, p.x), 2.0 * w);
             if (a > w) a = 2.0 * w - a;
-            p = turn(vec2(length(p), 0.0), a - spin);
+            p = bowed(turn(vec2(length(p), 0.0), a - spin), 1.0);
             float n = 0.0;
             for (int i = 0; i < 64; i++) {
               float d0 = dot(p, N0) - r, d1 = dot(p, N1) - r, d2 = dot(p, N2) - r;
@@ -1749,10 +1818,11 @@ function stoneFold(x, y) {
   const w = innerWidth, h = innerHeight;
   const Fx = FR_FX * w, Fy = FR_FY * h, px = x - Fx, py = (h - y) - Fy, r = crSize(w, h), turn = crTurn(), T = 2 * Math.PI / 3;
   const side = a => { const b = Math.round((Math.atan2(py, px) - a) / T) * T + a, c = Math.cos(b), s = Math.sin(b); return [c * px + s * py, c * py - s * px, c, s]; };
-  if (side(turn)[0] <= r) return [x, y];
+  const B = CR_BOW, bow = q => (B * q[0] + Math.sqrt(B * B * q[0] * q[0] + (2 * B + 4) * (q[0] * q[0] + q[1] * q[1]))) / (2 * B + 4);
+  if (bow(side(turn)) <= r) return [x, y];
   let inner = r, age = crPhase;
-  for (let i = 0; i < 12; i++, age++) { const outer = r * Math.pow(CR_GROW, age); if (side(turn + CR_TWIST * age)[0] <= outer) break; inner = outer; }
-  const f = side(turn + CR_TWIST * Math.max(0, age - 1)), k = Math.pow(CR_SHRINK, age), u = (2 * inner - f[0]) * k, v = f[1] * k;
+  for (let i = 0; i < 12; i++, age++) { const outer = r * Math.pow(CR_GROW, age); if (bow(side(turn + CR_TWIST * age)) <= outer) break; inner = outer; }
+  const f = side(turn + CR_TWIST * Math.max(0, age - 1)), k = Math.pow(CR_SHRINK, age), rim = Math.sqrt(Math.max(0, inner * inner * (B * B + 2 * B + 4) - f[1] * f[1])) - B * inner, u = (2 * rim - f[0]) * k, v = f[1] * k;
   const back = (q, l) => { q = ((q % (2 * l)) + 2 * l) % (2 * l); return q > l ? 2 * l - q : q; };
   return [back(u * f[2] - v * f[3] + Fx, w), h - back(u * f[3] + v * f[2] + Fy, h)];
 }
@@ -1772,10 +1842,11 @@ function kalFold(x, y) {
     px += Fx - w / 2; py += Fy - h / 2;
     if (free.kal > 0) {
       const spin = (a, b, t) => [Math.cos(t) * a - Math.sin(t) * b, Math.sin(t) * a + Math.cos(t) * b];
+      [px, py] = kalSwing(px, py, m, free.kal);
       [px, py] = spin(px, py, -kalRot);
       FREE_N.forEach((n, i) => { const k = 2 * Math.min(px * n[0] + py * n[1] + M.d[i], 0); px -= k * n[0]; py -= k * n[1]; });
       [px, py] = spin(px, py, -kalSpin);
-      [px, py] = triFold(px, py, M.tri);
+      [px, py] = triFold(...kalBow(px, py, m, free.kal), M.tri);
       [px, py] = spin(px, py, kalRot + kalSpin);
     }
     return [w / 2 + px, h / 2 - py];
@@ -1794,13 +1865,14 @@ function kalFold(x, y) {
   const r = KAL_IN * m;
   const c = Math.cos(-kalRot), s = Math.sin(-kalRot);
   let px = x - w / 2, py = h / 2 - y;
+  [px, py] = kalSwing(px, py, m, 1);
   let rx = c * px - s * py, ry = s * px + c * py;
   // the rosette: the same slice folding as in the picture
   const wd = 2 * Math.PI / KAL_SEG;
   let a = Math.atan2(ry, rx); a = ((a % (2 * wd)) + 2 * wd) % (2 * wd);
   if (a > wd) a = 2 * wd - a;
   const rho = Math.hypot(rx, ry), aa = a - kalSpin;
-  let [qx, qy] = triFold(rho * Math.cos(aa), rho * Math.sin(aa), r);
+  let [qx, qy] = triFold(...kalBow(rho * Math.cos(aa), rho * Math.sin(aa), m, 1), r);
   const c2 = Math.cos(kalRot + kalSpin), s2 = Math.sin(kalRot + kalSpin);
   px = c2 * qx - s2 * qy; py = s2 * qx + c2 * qy;
   return [w / 2 + px, h / 2 - py];
@@ -1908,7 +1980,7 @@ function filmClose() {
     if (!closeRt) closeRt = closeNew(w, h);
     if (closeRt.width !== w || closeRt.height !== h) closeRt.setSize(w, h);
     kalCam.setViewOffset(W, kalSize.y, 0, kalSize.y - y - H, W, H);
-    renderer.setRenderTarget(closeRt); renderer.render(scene, kalCam);
+    bent.shoot(closeRt, kalCam);
     kalCam.clearViewOffset();
     u.close.value = closeRt.texture; u.closeAt.value.set(0, y / kalSize.y, 1, H / kalSize.y); u.closeBy.value = fine;
     // the narrower the band, the larger the outermost copies: they come from a picture of its middle taken closer still
@@ -1919,7 +1991,7 @@ function filmClose() {
       if (near2Rt.width !== CLOSE || near2Rt.height !== CLOSE) near2Rt.setSize(CLOSE, CLOSE);
       near2Rt.scissorTest = false;
       kalCam.setViewOffset(W, kalSize.y, x, kalSize.y - low - 2 * c, 2 * c, 2 * c);
-      renderer.setRenderTarget(near2Rt); renderer.render(scene, kalCam);
+      bent.shoot(near2Rt, kalCam);
       kalCam.clearViewOffset();
       u.near2.value = near2Rt.texture; u.near2At.value.set(x / W, low / kalSize.y, 2 * c / W, 2 * c / kalSize.y); u.near2By.value = CLOSE / (2 * c); u.near2Top.value = 1; u.near2On.value = 1 - smooth(0.05, 0.4, free.bd);
     } else if (on > 0) {
@@ -1928,7 +2000,7 @@ function filmClose() {
       if (near2Rt.width !== w2 || near2Rt.height !== h2) near2Rt.setSize(w2, h2);
       near2Rt.viewport.set(0, 0, w2, part * h2); near2Rt.scissor.set(0, 0, w2, part * h2); near2Rt.scissorTest = true;
       kalCam.setViewOffset(W, kalSize.y, x, kalSize.y - low - high, W * 0.52, high);
-      renderer.setRenderTarget(near2Rt); renderer.render(scene, kalCam);
+      bent.shoot(near2Rt, kalCam);
       kalCam.clearViewOffset();
       u.near2.value = near2Rt.texture; u.near2At.value.set(x / W, low / kalSize.y, 0.52, high / kalSize.y); u.near2By.value = z; u.near2Top.value = part; u.near2On.value = on;
     }
@@ -1939,8 +2011,7 @@ function filmClose() {
   if (closeRt.width !== CLOSE || closeRt.height !== CLOSE) closeRt.setSize(CLOSE, CLOSE);
   const x = FR_FX * kalSize.x - half, y = FR_FY * kalSize.y - half;
   kalCam.setViewOffset(kalSize.x, kalSize.y, x, kalSize.y - y - 2 * half, 2 * half, 2 * half);
-  renderer.setRenderTarget(closeRt);
-  renderer.render(scene, kalCam);
+  bent.shoot(closeRt, kalCam);
   kalCam.clearViewOffset();
   u.close.value = closeRt.texture; u.closeAt.value.set(x / kalSize.x, y / kalSize.y, 2 * half / kalSize.x, 2 * half / kalSize.y); u.closeBy.value = by;
 }
@@ -1954,8 +2025,7 @@ function film(target) {
   const fov = THREE.MathUtils.radToDeg(2 * Math.atan(half(camera.fov) + (half(KAL_FOV) - half(camera.fov)) * lens()));
   if (kalCam.aspect !== camera.aspect || kalCam.fov !== fov) { kalCam.aspect = camera.aspect; kalCam.fov = fov; kalCam.updateProjectionMatrix(); }
   if (mode === 'free' && !past.filming) soakTick(); else if (soak.quad) soak.quad.visible = false;
-  renderer.setRenderTarget(kal.rt);
-  renderer.render(scene, kalCam);
+  bent.shoot(kal.rt, kalCam);
   filmClose();
   renderer.setRenderTarget(target);
   renderer.render(kal.scene, kal.cam);
@@ -2036,7 +2106,7 @@ function present() {
     if (mode === 'free' && free.chain && soak.solid > 0) { chainDraw(); stampDraw(); }
   } else {
     if (soak.quad) soak.quad.visible = false;
-    renderer.render(scene, camera);
+    bent.shoot(null, camera);
   }
 }
 
