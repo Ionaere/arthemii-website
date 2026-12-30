@@ -2421,7 +2421,7 @@ const FROM = (params.get('from') || '').replace(/^\/+|\/+$/g, '').toLowerCase();
 const FROM_CAT = [
   [/^architecture/, 'ai-arch'], [/^ai-content/, 'ai'], [/^drawings/, 'drawings'], [/^videos/, 'video'], [/^exhibitions/, 'exhibitions'],
   [/^projects\/(kinetic-prizm|falling-shadows)|^falling-shadows/, 'prisms'], [/^projects\/tiffany-vitrage/, 'stained'],
-  [/^projects\/.|^metall-frame-sculpting/, 'sculpture'], [/^(projects|artworks|works|working-moments|technologies)/, 'photos'],
+  [/^projects\/.|^metall-frame-sculpting/, 'sculpture'], [/^(projects|artworks|works|technologies)/, 'photos'], [/^working-moments/, 'workshop'],
   [/^gallery$/, 'photos'], [/^gallery\/./, null]   // null: the theme of the work shown there
 ];
 // what the frame says that you fly in through
@@ -2430,7 +2430,7 @@ function fromName(c) {
   let name = FROM_NAMES[FROM.split('/').pop()];
   // a single work or exhibition: its title, which the page has left for us
   if (!name && /^(gallery|exhibitions|works)\/./.test(FROM)) try { const p = JSON.parse(sessionStorage.getItem('spFrom') || 'null'); if (p && p.from === FROM) name = String(p.name).split(/\s*[:|]\s|\s[—–]\s/)[0].trim().slice(0, 40); } catch (e) {}
-  if (!name) name = c === 'drawings' ? L.s.drawings : /^projects/.test(FROM) ? L.s.projects : c === 'photos' ? L.s.gallery : CAT_L[CATS.indexOf(c)];
+  if (!name) name = c === 'workshop' ? CHAPTER_L[1] : FROM === 'artworks' ? CHAPTER_L[0] : c === 'drawings' ? L.s.drawings : /^projects/.test(FROM) ? L.s.projects : c === 'photos' ? L.s.gallery : CAT_L[CATS.indexOf(c)];
   return (name || '').toLocaleUpperCase(LANG);
 }
 let onlyFrom = false;
@@ -2444,7 +2444,7 @@ function fromCat(data) {
     c = t('drawings') ? 'drawings' : t('ai-arch') ? 'ai-arch' : t('prisms') ? 'prisms' : t('sculpture') ? 'sculpture' : t('stained') ? 'stained' : 'photos';
   }
   cat = c; onlyFrom = true;
-  if (!INTRO) stamp.name = fromName(c);
+  stamp.name = fromName(c);
   showCat();
   const b = nav.querySelector('.is-on');
   if (b) nav.scrollLeft = b.offsetLeft - (nav.clientWidth - b.offsetWidth) / 2;
@@ -3014,7 +3014,7 @@ function nstTick(dt) {
    with the light. In the end it flies past over the edge of the screen. In every later chapter the name is written on the
    first work that comes flying, belongs to that work and comes closer with it. The window you fly in through carries no name. */
 // Coming from a page of the site, the work carries the name of that page instead: Architecture, Drawings, the title of the work.
-const stamp = { name: INTRO ? 'IONAERE STUDIO' : '', tex: null, asked: false, done: false, gl: null, tall: 1, cap: 0.06, seated: false, bright: 0, from: -1, mids: null, count: 0 };
+const stamp = { name: INTRO && !FROM ? 'IONAERE STUDIO' : '', tex: null, asked: false, done: false, gl: null, tall: 1, cap: 0.06, seated: false, bright: 0, from: -1, mids: null, count: 0 };
 const STAMP_LETTERS = 48, STAMP_NARROW = 0.76;   // the letters start this much closer together and drift slowly apart, to the full width
 const STAMP_FY = 0.1;
 // the name's place on a work with the half size h, in front of which hangs one with the half height inner: half width of the row, height of its middle
