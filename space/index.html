@@ -3014,13 +3014,14 @@ function nstTick(dt) {
   }
 }
 /* The name on the opening of the site, like the title on a cover: "Ionaere Studio" stands high on the screen, across
-   almost its whole width from the first moment, and comes out of the dark together with the works: first as fine signs, then
-   with the light. In the end it flies past over the edge of the screen. In every later chapter the name is written on the
+   almost its whole width from the first moment, and comes out of the dark together with the works: it gathers out of smoke,
+   and before the window is reached it dissolves into smoke again. In every later chapter the name is written on the
    first work that comes flying, belongs to that work and comes closer with it. Under each of these names, on the right, stands small "Ionaere Studio". The window you fly in through carries no name. */
 // Coming from a page of the site, the work carries the name of that page instead: Architecture, Drawings, the title of the work.
 const stamp = { name: INTRO && !FROM ? 'IONAERE STUDIO' : '', tex: null, asked: false, done: false, gl: null, tall: 1, cap: 0.06, seated: false, bright: 0, from: -1, mids: null, count: 0, subs: null, low: 0 };
 const STAMP_LETTERS = 48, STAMP_NARROW = 0.76;   // the letters start this much closer together and drift slowly apart, to the full width
 const STAMP_FY = 0.1;
+const SMOKE = [2.2, 0.75];   // the name of the opening dissolves while the window is this many frames away
 const STUDIO = 'IONAERE STUDIO';   // stands small under every other name, at its right end
 // the name's place on a work with the half size h, in front of which hangs one with the half height inner: half width of the row, height of its middle
 function stampRow(h, inner) {
@@ -3181,7 +3182,7 @@ function stampDraw(film = false) {   // film: into a picture of the chain, not o
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         tx: { value: stamp.tex }, film: { value: 0 }, v: { value: new THREE.Vector2() }, m: { value: new THREE.Vector2() },
-        f: { value: new THREE.Vector2() }, h: { value: new THREE.Vector2() }, row: { value: new THREE.Vector3() }, px: { value: 1 }, time: { value: 0 }, on: { value: 0 }, pen: { value: 0 }, code: { value: 1 }, codeT: { value: 0 }, signs: { value: null }, mid: { value: new THREE.Vector3() }, cell: { value: 7 }, spread: { value: 1 }, count: { value: 0 }, mids: { value: stamp.mids }, subs: { value: stamp.subs }, paper: { value: 0 }, shade: { value: 0.64 }
+        f: { value: new THREE.Vector2() }, h: { value: new THREE.Vector2() }, row: { value: new THREE.Vector3() }, px: { value: 1 }, time: { value: 0 }, on: { value: 0 }, pen: { value: 0 }, haze: { value: 0 }, rise: { value: 0 }, spread: { value: 1 }, count: { value: 0 }, mids: { value: stamp.mids }, subs: { value: stamp.subs }, paper: { value: 0 }, shade: { value: 0.64 }
       },
       vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
@@ -3189,8 +3190,17 @@ function stampDraw(film = false) {   // film: into a picture of the chain, not o
         uniform float pen; uniform float paper; uniform float shade;   // pen: how far the name is written; paper: 1 on a light picture, there the name is dark
         uniform float spread; uniform int count; uniform vec2 mids[${STAMP_LETTERS}];   // how far the letters have drifted apart (1: all the way)
         uniform vec2 subs[${STUDIO.length}];   // the same for the studio's name below
-        uniform float code; uniform float codeT; uniform sampler2D signs; uniform vec3 mid; uniform float cell;   // the opening: how far it has come, its time, its signs; the middle of the depth and the unit there; size of a sign
+        uniform float haze; uniform float rise;   // the opening: 0 the name is clear, 1 it is all smoke and gone; which way the smoke drifts (-1 it still gathers, from below; 1 it rises and goes)
         float hash(vec2 a) { vec3 q = fract(vec3(a.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+        float cloud(vec2 a) {
+          float sum = 0.0, part = 0.5;
+          for (int i = 0; i < 5; i++) {
+            vec2 c = floor(a), w = a - c; w = w * w * w * (w * (w * 6.0 - 15.0) + 10.0);
+            sum += part * mix(mix(hash(c), hash(c + vec2(1.0, 0.0)), w.x), mix(hash(c + vec2(0.0, 1.0)), hash(c + 1.0), w.x), w.y);
+            a = mat2(1.6, 1.2, -1.2, 1.6) * a + 7.3; part *= 0.5;
+          }
+          return sum;
+        }
         vec3 tone(vec3 c) { return film > 0.5 ? pow(c, vec3(2.2)) : c; }
         void main() {
           // the place on the work, from its middle; one pixel is px
@@ -3199,6 +3209,15 @@ function stampDraw(film = false) {   // film: into a picture of the chain, not o
           if (abs(t.x) > row.x || abs(t.y) > row.y || abs(p.x) > h.x - 0.012 || p.y > h.y - 0.012) discard;
           vec2 uv = t / row.xy * 0.5 + 0.5;
           uv.x = 0.5 + (uv.x - 0.5) / spread;
+          // the smoke: each place has its own moment, the wisps curl and carry the letters off with them
+          float gone = 0.0, wisp = 0.0; vec2 curl = vec2(0.0), still = uv;
+          if (haze > 0.0) {
+            vec2 a = vec2(uv.x, uv.y * row.y / row.x) * 9.0;
+            curl = vec2(cloud(a + vec2(0.0, -time * 0.22)), cloud(a + vec2(31.7, -time * 0.28))) - 0.48;
+            wisp = cloud(a * vec2(2.2, 1.2) + curl * 4.0 + vec2(0.0, -time * 0.4));
+            gone = clamp(haze * 1.45 - 0.45 * clamp(0.5 + 1.2 * (cloud(a * 0.45 + 11.0) - 0.48) + 0.5 * (uv.x - 0.5), 0.0, 1.0), 0.0, 1.0);
+            uv += (curl * vec2(0.10, 0.34) - vec2(0.012, 0.10) * rise) * gone * sqrt(gone);
+          }
           if (uv.x <= 0.0 || uv.x >= 1.0) discard;
           vec2 dx = vec2(px * 0.5 / row.x, 0.0), dy = vec2(0.0, px * 0.5 / row.y), k = textureGrad(tx, uv, dx, dy).rg; float low = 0.0;
           // only the space between the letters grows, each letter keeps its shape
@@ -3208,20 +3227,25 @@ function stampDraw(film = false) {   // film: into a picture of the chain, not o
           float ink = min(1.0, max(k.r * (1.0 + 1.9 * far), low * (1.0 + 1.4 * clamp(1.4 - row.x / px / 800.0, 0.0, 1.0))));
           // it writes itself from left to right; where it is being written, it glows in the colours of the glass
           float edge = pen * 1.25 - uv.x - 0.03 * uv.y, there = smoothstep(0.0, 0.05, edge), tip = there * exp(-max(edge, 0.0) * 9.0) * (1.0 - smoothstep(0.85, 1.0, pen));
-          float dawn = code < 1.0 ? smoothstep(0.0, 1.0, (code - 0.10 - 0.03 * min(length((gl_FragCoord.xy - mid.xy) / mid.z), 2.5)) / 0.62) : 1.0;   // the same light as on the works
-          float dark = (paper > 0.5 ? 0.78 : shade) * k.g * on * there * dawn, full = ink * 0.93 * on * there * dawn;
+          float clear_ = 1.0 - smoothstep(0.08, 0.55, gone), puff = 0.0;
+          if (gone > 0.0) {   // the letters grown soft, torn into wisps
+            float soft = 0.0;
+            for (int i = 0; i < 10; i++) {   // drawn out into trails: the further up, the wider and thinner
+              float n = float(i) / 9.0;
+              soft += textureLod(tx, uv + gone * n * vec2(curl.x * 0.07, -0.30 + curl.y * 0.2), 2.4 + 2.5 * gone + 1.5 * n).r * (1.0 - 0.7 * n) * 0.6;
+            }
+            float fine = 1.0 - abs(2.0 * wisp - 0.96) * 2.2;
+            puff = 1.0 - exp(-soft * 1.25 * (smoothstep(0.25, 0.7, wisp) + 0.8 * max(fine, 0.0) * max(fine, 0.0)));
+            vec2 edge_ = smoothstep(vec2(0.0), vec2(0.02, 0.16), min(still, 1.0 - still));
+            puff *= smoothstep(0.0, 0.18, gone) * (1.0 - smoothstep(0.4, 1.0, gone)) * edge_.x * edge_.y;
+          }
+          float dark = (paper > 0.5 ? 0.78 : shade) * k.g * on * there * (1.0 - smoothstep(0.3, 1.0, gone)), full = max(ink * 0.93 * clear_, puff * 0.8) * on * there;
+          dark = max(dark, 0.4 * sqrt(puff) * on);   // a breath of shade, so that the smoke can be seen on white too
           // clear, almost white; a little of what lies behind shows through, and the light on it changes very slowly
           float light = 0.95 + 0.05 * sin(time * 0.5 - uv.x * 3.2);
           vec3 glass = 0.62 + 0.38 * cos(6.2831853 * (uv.x * 0.9 + vec3(0.62, 0.28, 0.0)));
           vec3 letter = mix(mix(vec3(1.0, 0.995, 0.985), vec3(0.035, 0.03, 0.045), paper) * light, glass, 0.75 * tip);
           vec3 col = mix(tone(vec3(paper)) * dark, tone(letter), full) + tone(glass) * k.g * tip * on * 0.35 * (1.0 - paper);
-          if (code < 0.75) {   // before the light there are only the signs, running down in the shape of the letters
-            vec2 c = gl_FragCoord.xy / (cell * vec2(1.0, 1.35)), id = floor(c);
-            float a = hash(vec2(id.x, 3.0)), n = floor(hash(id + floor(codeT * mix(0.8, 3.0, hash(id + 5.0)) + hash(id) * 9.0) * 7.0) * 64.0), run = fract(c.y * 0.12 + codeT * mix(0.25, 0.5, a) + a * 7.0);
-            float sign_ = smoothstep(0.2, 0.8, textureLod(signs, (vec2(mod(n, 8.0), floor(n / 8.0)) + 0.04 + 0.92 * fract(c)) / 8.0, max(0.0, log2(64.0 / cell))).r);
-            float when = smoothstep(0.0, 0.05, code - 0.07 - 0.10 * a) * (1.0 - smoothstep(0.4, 0.75, code));
-            col += tone(glass) * sign_ * (0.3 + 0.7 * run * run) * max(ink, smoothstep(0.3, 0.75, k.g)) * when * 0.8 * on;
-          }
           gl_FragColor = vec4(col, 1.0 - (1.0 - dark) * (1.0 - full));
         }`,
       transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false
@@ -3237,18 +3261,20 @@ function stampDraw(film = false) {   // film: into a picture of the chain, not o
   const V = nstView(W, H);
   let h = nstHalf(level, W, H), e = nst.z - level, k = Math.pow(NST_S, e) / V.unit, a = V.turn * e, [wide, high] = stampRow(h, nstHalf(level + 1, W, H)[1]);
   if (!nst.mid) {
-    // the opening: measured in halves of the screen. It comes nearer very slowly, and in the end flies past with the works
+    // the opening: measured in halves of the screen. It comes nearer very slowly, and a little faster while it dissolves
     const d = nst.z + 1.05 - nst.last, near = d < -0.5 ? 0 : d < 0.5 ? (d + 0.5) * (d + 0.5) / 2 : d;
     h = [99, 99]; a = 0; wide = 0.985; high = (W < H ? 0.62 : 0.72) * H / W;
-    k = 2 / W / (1 + 0.008 * (nst.t - stamp.from)) * Math.pow(NST_S, near);
+    k = 2 / W / (1 + 0.008 * (nst.t - stamp.from)) * Math.pow(NST_S, 0.35 * near);
     V.vx = W / 2; V.vy = H / 2; V.fx = V.fy = 0; e = 1;
   }
   if (e > 0 && V.vy + (high - wide * Math.max(2 * stamp.cap, 2 * stamp.low + 0.02) - V.fy * h[1]) / k > H * 1.15) { stampEnd(); return; }   // out over the edge of the screen
   u.film.value = film ? 1 : 0; u.v.value.set(V.vx, V.vy); u.m.value.set(Math.cos(a) * k, Math.sin(a) * k);
   u.f.value.set(V.fx, V.fy); u.h.value.fromArray(h); u.row.value.set(wide, wide * stamp.tall, high); u.px.value = k;
   u.paper.value = nst.mid && stamp.bright > 0.6 ? 1 : 0; u.shade.value = nst.mid ? 0.6 + 0.25 * smooth(0.4, 0.8, stamp.bright) : 0.75;
-  { const D = nstView(W, H); u.mid.value.set(D.vx, D.vy, D.unit); }
-  u.code.value = nst.mid ? 1 : code.p; u.codeT.value = code.time; u.signs.value = code.tex; u.cell.value = 7 * W / innerWidth;
+  // the opening: it gathers out of smoke while the works come out of the dark, and is gone in smoke before the window is reached
+  const left = nst.last - nst.z, melt = nst.mid ? 0 : 1 - Math.min(1, Math.max(0, (left - SMOKE[1]) / (SMOKE[0] - SMOKE[1]))), form = nst.mid ? 1 : Math.min(1, Math.max(0, (code.p - 0.06) / 0.34));
+  if (melt >= 1) { stampEnd(); return; }
+  u.haze.value = Math.max(melt, 1 - form); u.rise.value = melt > 0 ? 1 : -1;
   // always moving, at an even pace from the first moment until it has left the screen: it never stands still
   const since = nst.t - stamp.from;
   u.spread.value = nst.mid ? Math.min(1.06, STAMP_NARROW + 0.044 * since) : Math.min(1.07, 0.88 + 0.018 * since); u.count.value = stamp.count;
