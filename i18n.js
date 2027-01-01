@@ -51,7 +51,7 @@
   var IDX = { de: 0, 'de-at': 0, 'de-ch': 0, es: 1, fr: 2, ru: 3, zh: 4, ja: 5 };
   // Languages kept in their own file (i18n/<code>.js), loaded on demand
   var EXT = { it: 1, nl: 1, pt: 1, ko: 1, fi: 1, sv: 1, ro: 1, pl: 1, da: 1, tr: 1, ar: 1, he: 1 };
-  var EXT_VERSION = 'v20261226pp';
+  var EXT_VERSION = '20270101a';
   var HTML_LANG = { zh: 'zh-Hans', 'de-at': 'de-AT', 'de-ch': 'de-CH' };
   // Regional variants: the short code shown in the menu
   var CODE_LABEL = { 'de-at': 'AT', 'de-ch': 'CH' };
@@ -869,15 +869,23 @@
   }
 
   var titleOrig = null;
+  var titlePart = null;   // "Artworks — Arthemii Ionaere" -> "Artworks", when the whole title has no entry of its own
+  var NAME_END = ' — Arthemii Ionaere';
   function applyTitle() {
     // The English <title> is written for search engines; other languages translate the short key in <meta name="i18n-title">
-    if (titleSrc === null) {
+    if (titleOrig === null) {
       titleOrig = document.title;
       var tm = document.querySelector('meta[name="i18n-title"]');
-      titleSrc = keyFor(tm ? tm.getAttribute('content') : document.title);
+      var key = norm(tm ? tm.getAttribute('content') : document.title);
+      titleSrc = keyFor(key);
+      if (!titleSrc && key.slice(-NAME_END.length) === NAME_END) titlePart = keyFor(key.slice(0, -NAME_END.length));
     }
     if (current === 'en') { document.title = titleOrig; return; }
     var out = translate(titleSrc, current);
+    if (!out && titlePart) {
+      var part = translate(titlePart, current);
+      if (part) out = part + NAME_END;
+    }
     document.title = out || titleOrig;
   }
 
@@ -1220,6 +1228,9 @@
   document.head.appendChild(wm);
   // Visitor statistics: GoatCounter (no cookies, no personal data stored)
   if (location.hostname === 'ionaere.com' && !document.querySelector('script[data-goatcounter]')) {
+    // Count every page under its own title, not under the translation the visitor happens to see
+    window.goatcounter = window.goatcounter || {};
+    window.goatcounter.title = function (t) { return titleOrig || t; };
     var gc = document.createElement('script');
     gc.async = true;
     gc.setAttribute('data-goatcounter', 'https://ionaere.goatcounter.com/count');
