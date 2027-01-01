@@ -3014,14 +3014,14 @@ function nstTick(dt) {
   }
 }
 /* The name on the opening of the site, like the title on a cover: "Ionaere Studio" stands high on the screen, across
-   almost its whole width from the first moment, and comes out of the dark together with the works: it gathers out of smoke,
-   and before the window is reached it dissolves into smoke again. In every later chapter the name is written on the
+   almost its whole width from the first moment, and comes out of the dark together with the works: living smoke in the
+   colours of the glass wells up across the whole width and leaves the letters behind; before the window is reached it tears them off and carries them away. In every later chapter the name is written on the
    first work that comes flying, belongs to that work and comes closer with it. Under each of these names, on the right, stands small "Ionaere Studio". The window you fly in through carries no name. */
 // Coming from a page of the site, the work carries the name of that page instead: Architecture, Drawings, the title of the work.
 const stamp = { name: INTRO && !FROM ? 'IONAERE STUDIO' : '', tex: null, asked: false, done: false, gl: null, tall: 1, cap: 0.06, seated: false, bright: 0, from: -1, mids: null, count: 0, subs: null, low: 0 };
 const STAMP_LETTERS = 48, STAMP_NARROW = 0.76;   // the letters start this much closer together and drift slowly apart, to the full width
 const STAMP_FY = 0.1;
-const SMOKE = [2.2, 0.75];   // the name of the opening dissolves while the window is this many frames away
+const SMOKE = [1.95, 1.05, 0.85, 0.35];   // the name of the opening: how many frames away the window is when the smoke begins to carry it off and when the last letter is gone; then the smoke thins out
 const STUDIO = 'IONAERE STUDIO';   // stands small under every other name, at its right end
 // the name's place on a work with the half size h, in front of which hangs one with the half height inner: half width of the row, height of its middle
 function stampRow(h, inner) {
@@ -3077,6 +3077,7 @@ function stampEnd() {
   if (stamp.tex) stamp.tex.dispose();
   if (stamp.gl) stamp.gl.mat.dispose();
   stamp.tex = stamp.gl = null;
+  if (smoke.gl) smokeEnd();
 }
 function stampFor(name) {   // the name of the next chapter
   stampEnd();
@@ -3182,7 +3183,7 @@ function stampDraw(film = false) {   // film: into a picture of the chain, not o
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         tx: { value: stamp.tex }, film: { value: 0 }, v: { value: new THREE.Vector2() }, m: { value: new THREE.Vector2() },
-        f: { value: new THREE.Vector2() }, h: { value: new THREE.Vector2() }, row: { value: new THREE.Vector3() }, px: { value: 1 }, time: { value: 0 }, on: { value: 0 }, pen: { value: 0 }, haze: { value: 0 }, rise: { value: 0 }, spread: { value: 1 }, count: { value: 0 }, mids: { value: stamp.mids }, subs: { value: stamp.subs }, paper: { value: 0 }, shade: { value: 0.64 }
+        f: { value: new THREE.Vector2() }, h: { value: new THREE.Vector2() }, row: { value: new THREE.Vector3() }, px: { value: 1 }, time: { value: 0 }, on: { value: 0 }, pen: { value: 0 }, sweep: { value: new THREE.Vector2(9, -9) }, mid_: { value: 1 }, emit: { value: 0 }, grid: { value: 1 }, spread: { value: 1 }, count: { value: 0 }, mids: { value: stamp.mids }, subs: { value: stamp.subs }, paper: { value: 0 }, shade: { value: 0.64 }
       },
       vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
@@ -3190,7 +3191,7 @@ function stampDraw(film = false) {   // film: into a picture of the chain, not o
         uniform float pen; uniform float paper; uniform float shade;   // pen: how far the name is written; paper: 1 on a light picture, there the name is dark
         uniform float spread; uniform int count; uniform vec2 mids[${STAMP_LETTERS}];   // how far the letters have drifted apart (1: all the way)
         uniform vec2 subs[${STUDIO.length}];   // the same for the studio's name below
-        uniform float haze; uniform float rise;   // the opening: 0 the name is clear, 1 it is all smoke and gone; which way the smoke drifts (-1 it still gathers, from below; 1 it rises and goes)
+        uniform float mid_; uniform vec2 sweep; uniform float emit; uniform float grid;   // the opening: how far the smoke has come that brings the letters, and the one that takes them; emit: drawn as the source of the smoke, on its own coarser grid
         float hash(vec2 a) { vec3 q = fract(vec3(a.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
         float cloud(vec2 a) {
           float sum = 0.0, part = 0.5;
@@ -3204,21 +3205,15 @@ function stampDraw(film = false) {   // film: into a picture of the chain, not o
         vec3 tone(vec3 c) { return film > 0.5 ? pow(c, vec3(2.2)) : c; }
         void main() {
           // the place on the work, from its middle; one pixel is px
-          vec2 q = gl_FragCoord.xy - v, p = vec2(m.x * q.x - m.y * q.y, m.y * q.x + m.x * q.y) + f * h;
+          vec2 q = gl_FragCoord.xy * grid - v, p = vec2(m.x * q.x - m.y * q.y, m.y * q.x + m.x * q.y) + f * h;
           vec2 t = vec2(p.x, p.y - row.z);
           if (abs(t.x) > row.x || abs(t.y) > row.y || abs(p.x) > h.x - 0.012 || p.y > h.y - 0.012) discard;
           vec2 uv = t / row.xy * 0.5 + 0.5;
           uv.x = 0.5 + (uv.x - 0.5) / spread;
-          // the smoke: each place has its own moment, the wisps curl and carry the letters off with them
-          float gone = 0.0, wisp = 0.0; vec2 curl = vec2(0.0), still = uv;
-          if (haze > 0.0) {
-            vec2 a = vec2(uv.x, uv.y * row.y / row.x) * 9.0;
-            curl = vec2(cloud(a + vec2(0.0, -time * 0.22)), cloud(a + vec2(31.7, -time * 0.28))) - 0.48;
-            wisp = cloud(a * vec2(2.2, 1.2) + curl * 4.0 + vec2(0.0, -time * 0.4));
-            gone = clamp(haze * 1.45 - 0.45 * clamp(0.5 + 1.2 * (cloud(a * 0.45 + 11.0) - 0.48) + 0.5 * (uv.x - 0.5), 0.0, 1.0), 0.0, 1.0);
-            uv += (curl * vec2(0.10, 0.34) - vec2(0.012, 0.10) * rise) * gone * sqrt(gone);
-          }
-          if (uv.x <= 0.0 || uv.x >= 1.0) discard;
+          // the ragged front of the smoke: how far it has gone past this place, when it came and when it goes
+          vec2 a_ = vec2(uv.x, uv.y * row.y / row.x);
+          float rag = mid_ > 0.5 ? 0.0 : 0.16 * (cloud(a_ * 7.0 + vec2(0.0, -time * 0.3)) - 0.48) + 0.05 * (cloud(a_ * 30.0) - 0.48);
+          float came = sweep.x * 1.25 - 0.12 - clamp(0.5 + 1.1 * (cloud(a_ * 15.0 + 3.0) - 0.48), 0.1, 0.9) + 0.5 * rag, went = sweep.y * 1.3 - 0.12 - uv.x + rag;
           vec2 dx = vec2(px * 0.5 / row.x, 0.0), dy = vec2(0.0, px * 0.5 / row.y), k = textureGrad(tx, uv, dx, dy).rg; float low = 0.0;
           // only the space between the letters grows, each letter keeps its shape
           for (int i = 0; i < count; i++) if (uv.x < mids[i].y || i == count - 1) { k.r = textureGrad(tx, vec2(mids[i].x + (uv.x - mids[i].x) * spread, uv.y), dx, dy).r; break; }
@@ -3227,25 +3222,22 @@ function stampDraw(film = false) {   // film: into a picture of the chain, not o
           float ink = min(1.0, max(k.r * (1.0 + 1.9 * far), low * (1.0 + 1.4 * clamp(1.4 - row.x / px / 800.0, 0.0, 1.0))));
           // it writes itself from left to right; where it is being written, it glows in the colours of the glass
           float edge = pen * 1.25 - uv.x - 0.03 * uv.y, there = smoothstep(0.0, 0.05, edge), tip = there * exp(-max(edge, 0.0) * 9.0) * (1.0 - smoothstep(0.85, 1.0, pen));
-          float clear_ = 1.0 - smoothstep(0.08, 0.55, gone), puff = 0.0;
-          if (gone > 0.0) {   // the letters grown soft, torn into wisps
-            float soft = 0.0;
-            for (int i = 0; i < 10; i++) {   // drawn out into trails: the further up, the wider and thinner
-              float n = float(i) / 9.0;
-              soft += textureLod(tx, uv + gone * n * vec2(curl.x * 0.07, -0.30 + curl.y * 0.2), 2.4 + 2.5 * gone + 1.5 * n).r * (1.0 - 0.7 * n) * 0.6;
-            }
-            float fine = 1.0 - abs(2.0 * wisp - 0.96) * 2.2;
-            puff = 1.0 - exp(-soft * 1.25 * (smoothstep(0.25, 0.7, wisp) + 0.8 * max(fine, 0.0) * max(fine, 0.0)));
-            vec2 edge_ = smoothstep(vec2(0.0), vec2(0.02, 0.16), min(still, 1.0 - still));
-            puff *= smoothstep(0.0, 0.18, gone) * (1.0 - smoothstep(0.4, 1.0, gone)) * edge_.x * edge_.y;
+          float clear_ = smoothstep(0.0, 0.05, came) * (1.0 - smoothstep(0.0, 0.05, went)), heat = mid_ > 0.5 ? 0.0 : exp(-max(came, 0.0) * 7.0) + exp(min(went, 0.0) * 16.0) * 0.8;   // near the front the letters glow
+          if (emit > 0.5) {
+            // what feeds the smoke: the front itself as it sweeps along, and the letters it has just reached
+            float body = max(ink, 0.35 * k.g), lane = exp(-pow((uv.y - 0.5) * 4.2, 2.0)) * smoothstep(0.4, 0.62, cloud(a_ * 11.0 + vec2(-time * 1.3, time * 0.7)));
+            float in_ = exp(-pow((came - 0.01) / 0.09, 2.0)), out_ = exp(-pow((went - 0.02) / 0.04, 2.0));
+            vec3 hue = 0.66 + 0.34 * cos(6.2831853 * (uv.x * 1.1 + 0.25 * (cloud(a_ * 5.0 + time * 0.2) - 0.48) + vec3(0.62, 0.28, 0.0)));
+            float feed = clamp((in_ * (0.6 * body + 0.5 * lane) + 0.05 * ink * clear_ * exp(-max(came, 0.0) * 3.0)) * 0.30 + out_ * (0.95 * body + 0.5 * lane) * 0.6, 0.0, 1.0);
+            gl_FragColor = vec4(mix(hue, vec3(1.0), 0.15 + 0.35 * ink) * feed, feed);
+            return;
           }
-          float dark = (paper > 0.5 ? 0.78 : shade) * k.g * on * there * (1.0 - smoothstep(0.3, 1.0, gone)), full = max(ink * 0.93 * clear_, puff * 0.8) * on * there;
-          dark = max(dark, 0.4 * sqrt(puff) * on);   // a breath of shade, so that the smoke can be seen on white too
+          float dark = (paper > 0.5 ? 0.78 : shade) * k.g * on * there * clear_, full = ink * 0.93 * on * there * clear_;
           // clear, almost white; a little of what lies behind shows through, and the light on it changes very slowly
           float light = 0.95 + 0.05 * sin(time * 0.5 - uv.x * 3.2);
           vec3 glass = 0.62 + 0.38 * cos(6.2831853 * (uv.x * 0.9 + vec3(0.62, 0.28, 0.0)));
-          vec3 letter = mix(mix(vec3(1.0, 0.995, 0.985), vec3(0.035, 0.03, 0.045), paper) * light, glass, 0.75 * tip);
-          vec3 col = mix(tone(vec3(paper)) * dark, tone(letter), full) + tone(glass) * k.g * tip * on * 0.35 * (1.0 - paper);
+          vec3 letter = mix(mix(vec3(1.0, 0.995, 0.985), vec3(0.035, 0.03, 0.045), paper) * light, glass * 1.1, max(0.75 * tip, 0.8 * min(heat, 1.0)));
+          vec3 col = mix(tone(vec3(paper)) * dark, tone(letter), full) + tone(glass) * k.g * tip * on * 0.35 * (1.0 - paper) + tone(glass) * k.g * min(heat, 1.0) * clear_ * on * 0.5;
           gl_FragColor = vec4(col, 1.0 - (1.0 - dark) * (1.0 - full));
         }`,
       transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false
@@ -3271,10 +3263,12 @@ function stampDraw(film = false) {   // film: into a picture of the chain, not o
   u.film.value = film ? 1 : 0; u.v.value.set(V.vx, V.vy); u.m.value.set(Math.cos(a) * k, Math.sin(a) * k);
   u.f.value.set(V.fx, V.fy); u.h.value.fromArray(h); u.row.value.set(wide, wide * stamp.tall, high); u.px.value = k;
   u.paper.value = nst.mid && stamp.bright > 0.6 ? 1 : 0; u.shade.value = nst.mid ? 0.6 + 0.25 * smooth(0.4, 0.8, stamp.bright) : 0.75;
-  // the opening: it gathers out of smoke while the works come out of the dark, and is gone in smoke before the window is reached
-  const left = nst.last - nst.z, melt = nst.mid ? 0 : 1 - Math.min(1, Math.max(0, (left - SMOKE[1]) / (SMOKE[0] - SMOKE[1]))), form = nst.mid ? 1 : Math.min(1, Math.max(0, (code.p - 0.06) / 0.34));
-  if (melt >= 1) { stampEnd(); return; }
-  u.haze.value = Math.max(melt, 1 - form); u.rise.value = melt > 0 ? 1 : -1;
+  // the opening: the smoke brings it while the works come out of the dark, and has taken it away before the window is reached
+  const left = nst.last - nst.z, cl = x => Math.min(1, Math.max(0, x));
+  if (!nst.mid && left <= SMOKE[3]) { stampEnd(); return; }
+  u.mid_.value = nst.mid ? 1 : 0;
+  u.sweep.value.set(nst.mid ? 9 : cl((code.p - 0.06) / 0.30), nst.mid ? -9 : cl((SMOKE[0] - left) / (SMOKE[0] - SMOKE[1])));
+  if (nst.mid) u.sweep.value.y = -9;
   // always moving, at an even pace from the first moment until it has left the screen: it never stands still
   const since = nst.t - stamp.from;
   u.spread.value = nst.mid ? Math.min(1.06, STAMP_NARROW + 0.044 * since) : Math.min(1.07, 0.88 + 0.018 * since); u.count.value = stamp.count;
@@ -3282,8 +3276,95 @@ function stampDraw(film = false) {   // film: into a picture of the chain, not o
   if (!nst.mid) u.pen.value = 9;   // there all at once
   u.time.value = nst.t; u.on.value = ease5(nst.show) * (nst.mid ? smooth(14, 30, size) : 1) * (reach.on ? 1 - smooth(0.05, 0.6, reach.k) : 1);
   renderer.autoClear = false;
+  if (!nst.mid) smokeStep(G, u, W, H);
   renderer.render(G.scene, G.cam);
+  if (!nst.mid && smoke.gl) {
+    const q = smoke.gl.show.uniforms;
+    q.tx.value = smoke.gl.a.texture; q.res.value.set(W, H); q.film.value = film ? 1 : 0;
+    q.on.value = u.on.value * smooth(SMOKE[3], SMOKE[2], left);
+    smoke.gl.quad.material = smoke.gl.show; renderer.render(smoke.gl.scene, G.cam);
+  }
   renderer.autoClear = true;
+}
+/* The smoke of the opening. A picture of it is kept from frame to frame and carried along by a field of whirls (the curl of
+   a noise, so nothing is squeezed or torn apart by it), while the name feeds it. That way it curls and draws out into threads as real smoke does. */
+const smoke = { gl: null, at: -1 };
+function smokeEnd() {
+  const S = smoke.gl;
+  if (S) { S.a.dispose(); S.b.dispose(); S.move.dispose(); S.show.dispose(); S.quad.geometry.dispose(); }
+  smoke.gl = null; smoke.at = -1;
+}
+function smokeStep(G, u, W, H) {
+  const k = Math.min(1, (isTouch ? 560 : 1100) / Math.max(W, H)), w = Math.round(W * k), h = Math.round(H * k);
+  if (smoke.gl && (smoke.gl.a.width !== w || smoke.gl.a.height !== h)) smokeEnd();
+  if (!smoke.gl) {
+    const rt = () => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
+    const noise = `
+      float hash(vec2 a) { vec3 q = fract(vec3(a.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      float soft(vec2 a) { vec2 c = floor(a), w = a - c; w = w * w * w * (w * (w * 6.0 - 15.0) + 10.0); return mix(mix(hash(c), hash(c + vec2(1.0, 0.0)), w.x), mix(hash(c + vec2(0.0, 1.0)), hash(c + 1.0), w.x), w.y); }`;
+    const vertexShader = 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }';
+    const move = new THREE.ShaderMaterial({
+      uniforms: { tx: { value: null }, res: { value: new THREE.Vector2(w, h) }, time: { value: 0 }, dt: { value: 0 }, wind: { value: 0 } },
+      vertexShader, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
+      fragmentShader: `
+        uniform sampler2D tx; uniform vec2 res; uniform float time; uniform float dt; uniform float wind;${noise}
+        float field(vec2 a) {
+          return soft(a * 3.2 + vec2(0.0, -time * 0.25)) * 0.11 + soft(a * 8.0 + vec2(time * 0.3, -time * 0.5) + 17.0) * 0.045 + soft(a * 19.0 + vec2(-time * 0.6, -time * 0.9) + 41.0) * 0.015;
+        }
+        // sharper than the plain look-up: otherwise the threads would blur away within a second
+        vec4 crisp(vec2 uv) {
+          vec2 a = uv * res - 0.5, c = floor(a), f = a - c, w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
+          vec2 w12 = w1 + w2, t0 = (c - 0.5) / res, t3 = (c + 2.5) / res, t12 = (c + 0.5 + w2 / w12) / res;
+          vec4 sum = texture2D(tx, vec2(t12.x, t0.y)) * w12.x * w0.y + texture2D(tx, vec2(t0.x, t12.y)) * w0.x * w12.y + texture2D(tx, t12) * w12.x * w12.y + texture2D(tx, vec2(t3.x, t12.y)) * w3.x * w12.y + texture2D(tx, vec2(t12.x, t3.y)) * w12.x * w3.y;
+          return max(sum / (w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y), 0.0);
+        }
+        void main() {
+          float wide = max(res.x, res.y * 0.9);
+          vec2 uv = gl_FragCoord.xy / res, a = gl_FragCoord.xy / wide * 1.6;
+          const float E = 0.004;
+          float n = field(a);
+          vec2 v = vec2(field(a + vec2(0.0, E)) - n, n - field(a + vec2(E, 0.0))) / E;
+          v = v * 0.34 + vec2(0.03 * wind, 0.016);
+          vec4 c = crisp(uv - v * dt * wide / res);
+          gl_FragColor = max(c * exp(-dt * (0.34 + 0.4 * exp(-c.a * 5.0))) - 0.0004 * dt, 0.0);
+        }`
+    });
+    const show = new THREE.ShaderMaterial({
+      uniforms: { tx: { value: null }, res: { value: new THREE.Vector2() }, film: { value: 0 }, on: { value: 0 } },
+      vertexShader, transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false,
+      fragmentShader: `
+        uniform sampler2D tx; uniform vec2 res; uniform float film; uniform float on;
+        float thick(vec2 uv) { return texture2D(tx, uv).a; }
+        void main() {
+          vec2 uv = gl_FragCoord.xy / res, e = 2.5 / vec2(textureSize(tx, 0));
+          vec4 c = texture2D(tx, uv);
+          if (c.a < 0.002) discard;
+          // lit from above on the left: that gives it body
+          float lit = (thick(uv + vec2(e.x, -e.y)) - thick(uv + vec2(-e.x, e.y))) / (c.a + 0.12), a = (1.0 - exp(-c.a * 1.9)) * on;
+          vec3 col = c.rgb / c.a * clamp(0.85 + 0.45 * lit, 0.3, 1.5);
+          col = mix(col, vec3(1.0), 0.35 * smoothstep(0.5, 1.6, c.a));
+          if (film > 0.5) col = pow(col, vec3(2.2));
+          gl_FragColor = vec4(col * a, a * 0.9);
+        }`
+    });
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), move), scene = new THREE.Scene();
+    quad.frustumCulled = false; scene.add(quad);
+    smoke.gl = { a: rt(), b: rt(), move, show, quad, scene };
+  }
+  const S = smoke.gl, dt = smoke.at < 0 ? 0 : Math.min(0.05, nst.t - smoke.at);
+  if (smoke.at >= 0 && dt <= 0) return;
+  const back = renderer.getRenderTarget(), first = smoke.at < 0;
+  smoke.at = nst.t;
+  if (first) for (const t of [S.a, S.b]) { renderer.setRenderTarget(t); const old = renderer.getClearAlpha(), c = renderer.getClearColor(new THREE.Color()); renderer.setClearColor(0, 0); renderer.clear(); renderer.setClearColor(c, old); }
+  S.move.uniforms.tx.value = S.a.texture; S.move.uniforms.time.value = nst.t; S.move.uniforms.dt.value = dt;
+  S.move.uniforms.wind.value = u.sweep.value.y > 0 ? 2.2 : 0;   // what carries the letters off blows along with the front
+  S.quad.material = S.move;
+  renderer.setRenderTarget(S.b); renderer.render(S.scene, G.cam);
+  const rate = G.mat.uniforms; rate.emit.value = 1; rate.grid.value = W / w;
+  renderer.render(G.scene, G.cam);
+  rate.emit.value = 0; rate.grid.value = 1;
+  renderer.setRenderTarget(back);
+  [S.a, S.b] = [S.b, S.a];
 }
 // the pictures at hand while drawing: from four levels in front of the view to seven into the depth; beyond, where they are only dots, the last three repeat
 const NST_OUT = 4, NST_VIEW = 12;
